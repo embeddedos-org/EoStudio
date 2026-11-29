@@ -258,8 +258,8 @@ class StateMachine:
             elif len(parts) == 1:
                 return bool(self.get_variable(parts[0]))
         except (ValueError, TypeError):
-            pass
-        return True
+            return False
+        return False
 
     def _execute_action(self, action: Dict[str, Any]) -> None:
         action_type = action.get("type", "")
