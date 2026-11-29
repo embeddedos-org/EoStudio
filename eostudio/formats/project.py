@@ -35,9 +35,7 @@ class EoStudioProject:
     active_scene: str = ""
     components: List[Dict[str, Any]] = field(default_factory=list)
     metadata: Dict[str, Any] = field(default_factory=dict)
-    settings: Dict[str, Any] = field(
-        default_factory=lambda: dict(_DEFAULT_SETTINGS)
-    )
+    settings: Dict[str, Any] = field(default_factory=lambda: dict(_DEFAULT_SETTINGS))
 
     def __post_init__(self) -> None:
         if not self.project_name:
