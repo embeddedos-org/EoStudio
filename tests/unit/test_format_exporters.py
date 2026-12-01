@@ -182,3 +182,38 @@ class TestFunctionFormsExist:
         body = out.read_text()
         assert body.startswith("<svg")
         assert 'width="64"' in body
+
+
+class TestComposeQuoteEscape:
+    """ComposeGenerator must escape double quotes and dollar signs in Kotlin strings."""
+
+    def test_label_with_double_quote_is_escaped(self):
+        from eostudio.codegen.compose import ComposeGenerator
+
+        files = ComposeGenerator().generate(
+            components=[{"type": "Text", "label": 'She said "hi"'}],
+            screens=[],
+        )
+        screen_code = list(files.values())[2]
+        assert r'She said \"hi\"' in screen_code
+        assert 'She said "hi"' not in screen_code
+
+    def test_label_with_dollar_is_escaped(self):
+        from eostudio.codegen.compose import ComposeGenerator
+
+        files = ComposeGenerator().generate(
+            components=[{"type": "Button", "label": "Pay $5"}],
+            screens=[],
+        )
+        screen_code = list(files.values())[2]
+        assert r"Pay \$5" in screen_code
+
+    def test_plain_label_unchanged(self):
+        from eostudio.codegen.compose import ComposeGenerator
+
+        files = ComposeGenerator().generate(
+            components=[{"type": "Text", "label": "Hello World"}],
+            screens=[],
+        )
+        screen_code = list(files.values())[2]
+        assert "Hello World" in screen_code
