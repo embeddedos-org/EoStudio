@@ -184,10 +184,11 @@ class ComposeGenerator:
             elif ctype == "Container" and children:
                 direction = comp.get("direction", "column")
                 wrapper = "Row" if direction == "row" else "Column"
+                arr = "horizontalArrangement" if direction == "row" else "verticalArrangement"
                 child_body = self._render_composables(children, indent + 4)
                 lines.append(
                     f"{pad}{wrapper}(\n"
-                    f"{pad}    horizontalArrangement = Arrangement.spacedBy(8.dp)\n"
+                    f"{pad}    {arr} = Arrangement.spacedBy(8.dp)\n"
                     f"{pad}) {{\n"
                     f"{child_body}"
                     f"{pad}}}\n"
