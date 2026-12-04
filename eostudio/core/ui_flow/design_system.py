@@ -6,7 +6,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from eostudio.core.ui_flow.design_tokens import DesignTokenSet
+from eostudio.core.ui_flow.design_tokens import DesignTokenSet, ShadowToken, TypographyToken
 from eostudio.core.ui_flow.variants import VariantSet
 from eostudio.core.ui_flow.responsive import ResponsiveConfig, BREAKPOINTS
 
@@ -104,6 +104,19 @@ class DesignSystem:
             elif token.category == "radius":
                 key = token.name.replace("radius.", "")
                 config["borderRadius"][key] = token.value
+            elif isinstance(token, TypographyToken):
+                key = token.name.replace("type.", "").replace(".", "-")
+                config["fontSize"][key] = [
+                    f"{token.font_size}px",
+                    {
+                        "lineHeight": str(token.line_height),
+                        "letterSpacing": f"{token.letter_spacing}em",
+                        "fontWeight": str(token.font_weight),
+                    },
+                ]
+            elif isinstance(token, ShadowToken):
+                key = token.name.replace("shadow.", "").replace(".", "-")
+                config["boxShadow"][key] = token.to_css()
         return {"theme": {"extend": config}}
 
     def export_style_dictionary(self) -> Dict[str, Any]:
