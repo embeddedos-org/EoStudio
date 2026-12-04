@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Fixed
+- **A slow drag no longer ends as a tap**: `GestureRecognizer.on_touch_end()`
+  reported `TAP` (or `DOUBLE_TAP` within 300 ms of a tap) for any touch that
+  was neither a long press nor a swipe, so a 200 px drag over two seconds,
+  too slow to be a swipe, fired the tap handler. A touch that moved the swipe
+  distance or more no longer counts as a tap; its `PAN` events describe it
+  (`eostudio/core/prototyping/gestures.py`).
 - **Reversed auto-layouts describe each child in order**:
   `AutoLayout.compute_layout()` with `row-reverse` or `column-reverse`
   returned its boxes in reverse child order, so result `i` held the position

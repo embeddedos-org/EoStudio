@@ -147,6 +147,11 @@ class GestureRecognizer:
                     target_id=target_id,
                 )
             )
+        # A move past the swipe distance that was too slow to be a swipe is a
+        # drag; the PAN events from on_touch_move() already described it, so
+        # it must not also end as a tap.
+        elif distance >= self.config.swipe_threshold:
+            pass
         # Double tap
         elif now - self._last_tap_time < self.config.double_tap_interval:
             self._emit(
