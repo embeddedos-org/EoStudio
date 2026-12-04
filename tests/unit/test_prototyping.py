@@ -238,6 +238,35 @@ class TestStateMachine:
         sm.send_event("go")
         assert sm.get_variable("entered") is True
 
+    def test_guard_blocks_on_unknown_operator(self):
+        sm = StateMachine()
+        sm.add_state(PrototypeState(name="a", is_initial=True))
+        sm.add_state(PrototypeState(name="b"))
+        sm.add_transition(StateTransition(
+            "a", "b", trigger="go", guard="count LIKE 5"))
+        sm.add_variable(PrototypeVariable("count", 5, VariableType.NUMBER))
+        assert not sm.send_event("go"), "unknown operator should block transition"
+        assert sm.state_name == "a"
+
+    def test_guard_blocks_on_non_numeric_comparison(self):
+        sm = StateMachine()
+        sm.add_state(PrototypeState(name="a", is_initial=True))
+        sm.add_state(PrototypeState(name="b"))
+        sm.add_transition(StateTransition(
+            "a", "b", trigger="go", guard="name > 10"))
+        sm.add_variable(PrototypeVariable("name", "alice", VariableType.STRING))
+        assert not sm.send_event("go"), "non-numeric guard should block transition"
+        assert sm.state_name == "a"
+
+    def test_guard_blocks_on_malformed_condition(self):
+        sm = StateMachine()
+        sm.add_state(PrototypeState(name="a", is_initial=True))
+        sm.add_state(PrototypeState(name="b"))
+        sm.add_transition(StateTransition(
+            "a", "b", trigger="go", guard="a b c d e"))
+        assert not sm.send_event("go"), "malformed guard should block transition"
+        assert sm.state_name == "a"
+
 
 # -----------------------------------------------------------------------
 # Prototype Player
