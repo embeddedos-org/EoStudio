@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from typing import Any, Dict, List, Optional
+from xml.sax.saxutils import escape
 
 
 class SVGExporter:
@@ -48,7 +49,7 @@ class SVGExporter:
                 y = shape.get("y", 0)
                 content = shape.get("content", "")
                 fill = shape.get("fill", "black")
-                lines.append(f'  <text x="{x}" y="{y}" fill="{fill}">{content}</text>')
+                lines.append(f'  <text x="{x}" y="{y}" fill="{fill}">{escape(content)}</text>')
         lines.append("</svg>")
         return "\n".join(lines)
 
