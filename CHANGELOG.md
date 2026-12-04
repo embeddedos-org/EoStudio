@@ -3,6 +3,13 @@
 ## [Unreleased]
 
 ### Fixed
+- **Tailwind export carries font sizes and shadows**:
+  `DesignSystem.export_tailwind_config()` returned empty `fontSize` and
+  `boxShadow` maps although every default theme has typography and shadow
+  tokens, so a Tailwind config written from the design system had no
+  `text-h1` or `shadow-md` values. Typography tokens now become
+  `fontSize` entries (`[size, {lineHeight, letterSpacing, fontWeight}]`) and
+  shadow tokens `boxShadow` entries (`eostudio/core/ui_flow/design_system.py`).
 - **Reversed auto-layouts describe each child in order**:
   `AutoLayout.compute_layout()` with `row-reverse` or `column-reverse`
   returned its boxes in reverse child order, so result `i` held the position
