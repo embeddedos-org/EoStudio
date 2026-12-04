@@ -8,6 +8,15 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 
+_DEFAULT_SETTINGS: Dict[str, Any] = {
+    "units": "mm",
+    "grid_size": 10.0,
+    "theme": "dark",
+    "ai_endpoint": "",
+    "ai_model": "gpt-4",
+}
+
+
 @dataclass
 class EoStudioProject:
     """Represents a complete EoStudio project.
@@ -26,15 +35,7 @@ class EoStudioProject:
     active_scene: str = ""
     components: List[Dict[str, Any]] = field(default_factory=list)
     metadata: Dict[str, Any] = field(default_factory=dict)
-    settings: Dict[str, Any] = field(
-        default_factory=lambda: {
-            "units": "mm",
-            "grid_size": 10.0,
-            "theme": "dark",
-            "ai_endpoint": "",
-            "ai_model": "gpt-4",
-        }
-    )
+    settings: Dict[str, Any] = field(default_factory=lambda: dict(_DEFAULT_SETTINGS))
 
     def __post_init__(self) -> None:
         if not self.project_name:
@@ -113,7 +114,7 @@ class EoStudioProject:
             active_scene=data.get("active_scene", ""),
             components=data.get("components", []),
             metadata=data.get("metadata", {}),
-            settings=data.get("settings", {}),
+            settings={**_DEFAULT_SETTINGS, **data.get("settings", {})},
         )
 
     # ------------------------------------------------------------------
