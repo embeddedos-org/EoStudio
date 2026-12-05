@@ -39,6 +39,9 @@ class Block:
     def compute(self, dt: float, t: float, inputs: List[float]) -> float:
         return 0.0
 
+    def reset(self) -> None:
+        """Clear any state kept between steps. Called at the start of every run."""
+
 
 class SourceBlock(Block):
     def __init__(
@@ -117,6 +120,12 @@ class ScopeBlock(Block):
         self.signal.add_sample(t, val)
         return val
 
+    def reset(self) -> None:
+        # Start a new Signal rather than clearing this one, so the results an
+        # earlier run returned stay as they were.
+        if self.signal.values:
+            self.signal = Signal(name=self.name)
+
 
 class SimulationModel:
     def __init__(self, dt: float = 0.01, duration: float = 10.0) -> None:
@@ -156,6 +165,9 @@ class SimulationModel:
         in_map: Dict[str, List[str]] = {bid: [] for bid in self._blocks}
         for src, tgt in self._connections:
             in_map[tgt].append(src)
+
+        for block in self._blocks.values():
+            block.reset()
 
         outputs: Dict[str, float] = {bid: 0.0 for bid in self._blocks}
         steps = int(self.duration / self.dt)

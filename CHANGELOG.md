@@ -3,6 +3,13 @@
 ## [Unreleased]
 
 ### Fixed
+- **Simulation runs start fresh**: `SimulationModel.run()` kept each scope's
+  samples and each PID block's integral and last error from the previous run,
+  so running a model a second time returned the first run's samples followed
+  by its own (400 samples for a 2 s run at 0.01 s) and the controller started
+  from the old integral. Every block is now reset at the start of a run, and a
+  scope starts a new `Signal`, so results from an earlier run are left as they
+  were (`eostudio/core/simulation/engine.py`).
 - **Reversed auto-layouts describe each child in order**:
   `AutoLayout.compute_layout()` with `row-reverse` or `column-reverse`
   returned its boxes in reverse child order, so result `i` held the position
