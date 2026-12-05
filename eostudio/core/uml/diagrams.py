@@ -87,6 +87,8 @@ class ClassDiagram(UMLDiagram):
                     target=r.get("target", ""),
                     relation_type=r.get("relation_type", "association"),
                     label=r.get("label", ""),
+                    source_multiplicity=r.get("source_multiplicity", ""),
+                    target_multiplicity=r.get("target_multiplicity", ""),
                 )
             )
         return diagram
