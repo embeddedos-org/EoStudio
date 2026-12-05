@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Fixed
+- **UML class diagrams keep relation multiplicities when loaded**:
+  `ClassDiagram.from_dict()` read a relation's source, target, type and label
+  but not the `source_multiplicity` and `target_multiplicity` that
+  `to_dict()` writes, so a saved `1` to `1..*` composition came back with
+  both ends blank. Both are now read back; files without them still load
+  with empty multiplicities (`eostudio/core/uml/diagrams.py`).
 - **Reversed auto-layouts describe each child in order**:
   `AutoLayout.compute_layout()` with `row-reverse` or `column-reverse`
   returned its boxes in reverse child order, so result `i` held the position
