@@ -171,13 +171,20 @@ class VideoCompositor:
         self.layers: List[Layer] = []
         self.background_color: str = "#000000"
         self.audio_tracks: List[Dict[str, Any]] = []
+        # Next number for create_layer() ids. It only grows, so removing a
+        # layer never frees an id that a later layer would then share.
+        self._next_layer_number = 0
 
     def add_layer(self, layer: Layer) -> Layer:
         self.layers.append(layer)
         return layer
 
     def create_layer(self, name: str, layer_type: LayerType, **kwargs: Any) -> Layer:
-        layer_id = f"layer_{len(self.layers)}"
+        taken = {existing.id for existing in self.layers}
+        while f"layer_{self._next_layer_number}" in taken:
+            self._next_layer_number += 1
+        layer_id = f"layer_{self._next_layer_number}"
+        self._next_layer_number += 1
         layer = Layer(id=layer_id, name=name, layer_type=layer_type, **kwargs)
         self.layers.append(layer)
         return layer

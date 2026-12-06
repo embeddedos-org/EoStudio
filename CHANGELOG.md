@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Fixed
+- **Video compositor layers keep unique ids after a removal**:
+  `VideoCompositor.create_layer()` named a new layer `layer_<count>`, so after
+  `remove_layer()` the next layer got the id of one still in the composition.
+  `remove_layer()` and `move_layer()` then acted on the wrong layer or on both.
+  Ids now come from a counter that never goes back and skips ids already in
+  use (`eostudio/core/video/compositor.py`).
 - **UML class diagrams keep relation multiplicities when loaded**:
   `ClassDiagram.from_dict()` read a relation's source, target, type and label
   but not the `source_multiplicity` and `target_multiplicity` that
