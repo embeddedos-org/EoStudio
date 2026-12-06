@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Fixed
+- **Screen recordings do not count paused time**:
+  `ScreenRecorder.capture_frame()` measured time from `start()` including
+  pauses, so frames after `resume()` jumped ahead by the pause and a pause
+  longer than `max_duration` stopped the recording on the next frame. Paused
+  time is now left out of frame timestamps and the `max_duration` check
+  (`eostudio/core/video/recorder.py`).
 - **UML class diagrams keep relation multiplicities when loaded**:
   `ClassDiagram.from_dict()` read a relation's source, target, type and label
   but not the `source_multiplicity` and `target_multiplicity` that

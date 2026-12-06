@@ -61,6 +61,9 @@ class ScreenRecorder:
         self._state = RecordingState.IDLE
         self._frames: List[RecordedFrame] = []
         self._start_time: float = 0.0
+        # Time spent paused, which frame timestamps and max_duration skip.
+        self._paused_total: float = 0.0
+        self._pause_started: float = 0.0
         self._frame_count = 0
         self._on_frame: Optional[Callable[[RecordedFrame], None]] = None
 
@@ -81,16 +84,19 @@ class ScreenRecorder:
     def start(self) -> None:
         self._state = RecordingState.RECORDING
         self._start_time = time.time()
+        self._paused_total = 0.0
         self._frames.clear()
         self._frame_count = 0
 
     def pause(self) -> None:
         if self._state == RecordingState.RECORDING:
             self._state = RecordingState.PAUSED
+            self._pause_started = time.time()
 
     def resume(self) -> None:
         if self._state == RecordingState.PAUSED:
             self._state = RecordingState.RECORDING
+            self._paused_total += time.time() - self._pause_started
 
     def stop(self) -> List[RecordedFrame]:
         self._state = RecordingState.STOPPED
@@ -106,7 +112,7 @@ class ScreenRecorder:
         if self._state != RecordingState.RECORDING:
             return None
 
-        elapsed = time.time() - self._start_time
+        elapsed = time.time() - self._start_time - self._paused_total
         if elapsed > self.config.max_duration:
             self.stop()
             return None
