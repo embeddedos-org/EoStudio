@@ -178,9 +178,12 @@ class SmartDiff:
         """Render a unified diff string."""
         lines = [f"--- {result.file_a}", f"+++ {result.file_b}", ""]
         for hunk in result.hunks:
-            old_count = len(hunk.old_lines)
-            new_count = len(hunk.new_lines)
-            lines.append(f"@@ -{hunk.old_start},{old_count} +{hunk.new_start},{new_count} @@")
+            old_count = len(hunk.context_before) + len(hunk.old_lines) + len(hunk.context_after)
+            new_count = len(hunk.context_before) + len(hunk.new_lines) + len(hunk.context_after)
+            # Unified-diff convention: an empty side names the line before it.
+            old_start = hunk.old_start - 1 if old_count == 0 else hunk.old_start
+            new_start = hunk.new_start - 1 if new_count == 0 else hunk.new_start
+            lines.append(f"@@ -{old_start},{old_count} +{new_start},{new_count} @@")
             for line in hunk.context_before:
                 lines.append(f" {line.rstrip()}")
             for line in hunk.old_lines:
@@ -192,20 +195,26 @@ class SmartDiff:
         return "\n".join(lines)
 
     def _compute_hunks(self, old_lines: List[str], new_lines: List[str]) -> List[DiffHunk]:
-        """Compute diff hunks using SequenceMatcher."""
+        """Compute diff hunks using SequenceMatcher.
+
+        One hunk per run of changed lines, starting at its first changed
+        line. A hunk holds no unchanged lines, so unchanged lines between
+        two changes are never folded into one hunk and lost.
+        """
         matcher = difflib.SequenceMatcher(None, old_lines, new_lines)
         hunks: List[DiffHunk] = []
 
-        for group in matcher.get_grouped_opcodes(n=3):
-            old_start = group[0][1]
-            new_start = group[0][3]
+        for group in matcher.get_grouped_opcodes(n=0):
+            changes = [op for op in group if op[0] != "equal"]
+            if not changes:
+                continue
+            old_start = changes[0][1]
+            new_start = changes[0][3]
             old_chunk: List[str] = []
             new_chunk: List[str] = []
 
-            for tag, i1, i2, j1, j2 in group:
-                if tag == "equal":
-                    continue
-                elif tag in ("replace", "delete"):
+            for tag, i1, i2, j1, j2 in changes:
+                if tag in ("replace", "delete"):
                     old_chunk.extend(old_lines[i1:i2])
                 if tag in ("replace", "insert"):
                     new_chunk.extend(new_lines[j1:j2])
