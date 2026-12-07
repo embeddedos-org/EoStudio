@@ -137,6 +137,14 @@ class TestTransitions:
         assert "animate" in props
         assert props["initial"]["y"] == "100%"
 
+    def test_framer_motion_easing_camelcase(self):
+        t = ScreenTransition("a", "b", TransitionType.FADE, easing="ease_in_out")
+        props = t.generate_framer_motion_props()
+        assert props["transition"]["ease"] == "easeInOut"
+        t2 = ScreenTransition("a", "b", TransitionType.FADE, easing="linear")
+        props2 = t2.generate_framer_motion_props()
+        assert props2["transition"]["ease"] == "linear"
+
     def test_serialization(self):
         t = ScreenTransition("a", "b", TransitionType.SCALE, duration=0.4)
         data = t.to_dict()
