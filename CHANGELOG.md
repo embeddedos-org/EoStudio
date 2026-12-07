@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Fixed
+- **Task breakdowns keep each task's assignee and timestamps when saved**:
+  `Task.to_dict()` left out `assignee`, `created_at` and `completed_at`,
+  although `Task.from_dict()` reads them, so a breakdown saved with
+  `TaskBreakdown.to_dict()` came back with every task unassigned, a new
+  creation time and no completion time. All three are now written
+  (`eostudio/core/specs/task_breakdown.py`).
 - **Video compositor layers keep unique ids after a removal**:
   `VideoCompositor.create_layer()` named a new layer `layer_<count>`, so after
   `remove_layer()` the next layer got the id of one still in the composition.
