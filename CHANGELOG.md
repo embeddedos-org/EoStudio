@@ -3,6 +3,14 @@
 ## [Unreleased]
 
 ### Fixed
+- **Smart diff hunks start on the changed line**:
+  `SmartDiff` started each hunk at the first line of its leading context but
+  dropped that context, and folded the unchanged lines between nearby changes
+  out of the hunk. A change on line 5 was reported as `@@ -2,1 +2,1 @@`, and
+  `render_unified()` wrote diffs that do not apply. Each run of changed lines
+  is now its own hunk starting at its first changed line, and an empty side
+  of a hunk names the line before it, as unified diffs do
+  (`eostudio/core/ide/smart_diff.py`).
 - **Video compositor layers keep unique ids after a removal**:
   `VideoCompositor.create_layer()` named a new layer `layer_<count>`, so after
   `remove_layer()` the next layer got the id of one still in the composition.
