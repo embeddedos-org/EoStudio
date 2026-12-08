@@ -15,6 +15,26 @@
   neither a mapping nor null is rejected with a message naming the offending
   type rather than a bare unpacking `TypeError`
   (`eostudio/formats/project.py`).
+- **Smart diff hunks start on the changed line**:
+  `SmartDiff` started each hunk at the first line of its leading context but
+  dropped that context, and folded the unchanged lines between nearby changes
+  out of the hunk. A change on line 5 was reported as `@@ -2,1 +2,1 @@`, and
+  `render_unified()` wrote diffs that do not apply. Each run of changed lines
+  is now its own hunk starting at its first changed line, and an empty side
+  of a hunk names the line before it, as unified diffs do
+  (`eostudio/core/ide/smart_diff.py`).
+- **Video compositor layers keep unique ids after a removal**:
+  `VideoCompositor.create_layer()` named a new layer `layer_<count>`, so after
+  `remove_layer()` the next layer got the id of one still in the composition.
+  `remove_layer()` and `move_layer()` then acted on the wrong layer or on both.
+  Ids now come from a counter that never goes back and skips ids already in
+  use (`eostudio/core/video/compositor.py`).
+- **UML class diagrams keep relation multiplicities when loaded**:
+  `ClassDiagram.from_dict()` read a relation's source, target, type and label
+  but not the `source_multiplicity` and `target_multiplicity` that
+  `to_dict()` writes, so a saved `1` to `1..*` composition came back with
+  both ends blank. Both are now read back; files without them still load
+  with empty multiplicities (`eostudio/core/uml/diagrams.py`).
 - **Reversed auto-layouts describe each child in order**:
   `AutoLayout.compute_layout()` with `row-reverse` or `column-reverse`
   returned its boxes in reverse child order, so result `i` held the position
@@ -99,6 +119,14 @@
   variables are now compared without case, in both interaction conditions
   and state-machine guards (`eostudio/core/prototyping/interactions.py`,
   `eostudio/core/prototyping/state_machine.py`).
+- **A guard that cannot be evaluated blocks its transition instead of
+  raising**: `StateMachine._evaluate_guard()` let an unknown operator, a
+  malformed condition, a non-string guard (a serialized transition may carry
+  one, and it has no `.split()`) or a number too large for `float()` escape
+  as an exception from `send_event()`. All four now fail closed and the
+  transition does not fire. **Behaviour change:** a prototype that relied on
+  one of these guards firing will find that transition blocked; previously it
+  either fired or crashed the event (`eostudio/core/prototyping/state_machine.py`).
 - **Responsive overrides that only hide a component reach the CSS**:
   `ResponsiveConfig.generate_media_queries()` skipped every override with no
   properties, so an override whose only change is `visibility = False` (hide
