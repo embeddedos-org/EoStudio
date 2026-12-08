@@ -208,20 +208,23 @@ class AutoLayout:
                 pos += s + space
             return positions
 
+        # As in CSS flexbox (which to_css() emits), `gap` is kept between
+        # children and only the space left after it is shared out: `remaining`
+        # already has the gaps taken off.
         if distribution == LayoutDistribution.SPACE_AROUND:
-            space = (available - sum(sizes)) / n
+            space = remaining / n
             pos, positions = space / 2, []
             for s in sizes:
                 positions.append(pos)
-                pos += s + space
+                pos += s + gap + space
             return positions
 
         if distribution == LayoutDistribution.SPACE_EVENLY:
-            space = (available - sum(sizes)) / (n + 1)
+            space = remaining / (n + 1)
             pos, positions = space, []
             for s in sizes:
                 positions.append(pos)
-                pos += s + space
+                pos += s + gap + space
             return positions
 
         return [0.0] * n
