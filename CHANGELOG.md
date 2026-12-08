@@ -87,6 +87,14 @@
   variables are now compared without case, in both interaction conditions
   and state-machine guards (`eostudio/core/prototyping/interactions.py`,
   `eostudio/core/prototyping/state_machine.py`).
+- **A guard that cannot be evaluated blocks its transition instead of
+  raising**: `StateMachine._evaluate_guard()` let an unknown operator, a
+  malformed condition, a non-string guard (a serialized transition may carry
+  one, and it has no `.split()`) or a number too large for `float()` escape
+  as an exception from `send_event()`. All four now fail closed and the
+  transition does not fire. **Behaviour change:** a prototype that relied on
+  one of these guards firing will find that transition blocked; previously it
+  either fired or crashed the event (`eostudio/core/prototyping/state_machine.py`).
 - **Responsive overrides that only hide a component reach the CSS**:
   `ResponsiveConfig.generate_media_queries()` skipped every override with no
   properties, so an override whose only change is `visibility = False` (hide

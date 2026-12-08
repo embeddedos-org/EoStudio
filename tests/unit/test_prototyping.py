@@ -267,6 +267,29 @@ class TestStateMachine:
         assert not sm.send_event("go"), "malformed guard should block transition"
         assert sm.state_name == "a"
 
+    def test_guard_blocks_when_the_guard_is_not_a_string(self):
+        # A serialized transition can carry a non-string guard; it has no
+        # .split(), so send_event() raised AttributeError instead of failing
+        # closed. Raised by Sourcery's review of #91.
+        sm = StateMachine()
+        sm.add_state(PrototypeState(name="a", is_initial=True))
+        sm.add_state(PrototypeState(name="b"))
+        sm.add_transition(StateTransition("a", "b", trigger="go", guard=123))
+        assert not sm.send_event("go"), "non-string guard should block transition"
+        assert sm.state_name == "a"
+
+    def test_guard_blocks_on_an_integer_too_large_for_float(self):
+        # float() refuses an int beyond ~1e308, so a counter that grew past it
+        # raised OverflowError out of send_event() rather than blocking.
+        sm = StateMachine()
+        sm.add_state(PrototypeState(name="a", is_initial=True))
+        sm.add_state(PrototypeState(name="b"))
+        sm.add_transition(StateTransition(
+            "a", "b", trigger="go", guard="count > 1"))
+        sm.add_variable(PrototypeVariable("count", 10 ** 400, VariableType.NUMBER))
+        assert not sm.send_event("go"), "unrepresentable number should block transition"
+        assert sm.state_name == "a"
+
 
 # -----------------------------------------------------------------------
 # Prototype Player
