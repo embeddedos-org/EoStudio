@@ -3,6 +3,18 @@
 ## [Unreleased]
 
 ### Fixed
+- **Loading a project fills in missing settings, and rejects a corrupt
+  `settings` block by name**: `EoStudioProject.from_dict()` merged the saved
+  `settings` straight over the defaults, so a project saved without that key
+  loaded with an empty settings dict instead of the defaults the constructor
+  gives, and one written as `"settings": null` - which is what `save()`
+  produces for a project whose settings were cleared - could not be opened at
+  all, failing with `TypeError: 'NoneType' object is not a mapping`. Omitted
+  and null settings now both load with the defaults, partial settings keep the
+  defaults for the keys they do not mention, and a `settings` value that is
+  neither a mapping nor null is rejected with a message naming the offending
+  type rather than a bare unpacking `TypeError`
+  (`eostudio/formats/project.py`).
 - **Reversed auto-layouts describe each child in order**:
   `AutoLayout.compute_layout()` with `row-reverse` or `column-reverse`
   returned its boxes in reverse child order, so result `i` held the position
