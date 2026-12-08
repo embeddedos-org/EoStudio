@@ -3,9 +3,36 @@
 from __future__ import annotations
 import json
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+
+
+_DEFAULT_SETTINGS: Dict[str, Any] = {
+    "units": "mm",
+    "grid_size": 10.0,
+    "theme": "dark",
+    "ai_endpoint": "",
+    "ai_model": "gpt-4",
+}
+
+
+def _merge_settings(raw: Any) -> Dict[str, Any]:
+    """Merge saved settings over the defaults.
+
+    ``None`` means the same thing as an absent key: a project written with
+    ``"settings": null`` is not malformed, it simply carries no overrides.
+    Any other non-mapping type is a corrupt file and is rejected with a
+    message naming the type, rather than the bare
+    ``TypeError: 'list' object is not a mapping`` that dictionary unpacking
+    raises from inside ``from_dict``.
+    """
+    if raw is None:
+        return dict(_DEFAULT_SETTINGS)
+    if not isinstance(raw, Mapping):
+        raise TypeError(f"project 'settings' must be a mapping or null, got {type(raw).__name__}")
+    return {**_DEFAULT_SETTINGS, **raw}
 
 
 @dataclass
@@ -26,15 +53,7 @@ class EoStudioProject:
     active_scene: str = ""
     components: List[Dict[str, Any]] = field(default_factory=list)
     metadata: Dict[str, Any] = field(default_factory=dict)
-    settings: Dict[str, Any] = field(
-        default_factory=lambda: {
-            "units": "mm",
-            "grid_size": 10.0,
-            "theme": "dark",
-            "ai_endpoint": "",
-            "ai_model": "gpt-4",
-        }
-    )
+    settings: Dict[str, Any] = field(default_factory=lambda: dict(_DEFAULT_SETTINGS))
 
     def __post_init__(self) -> None:
         if not self.project_name:
@@ -113,7 +132,7 @@ class EoStudioProject:
             active_scene=data.get("active_scene", ""),
             components=data.get("components", []),
             metadata=data.get("metadata", {}),
-            settings=data.get("settings", {}),
+            settings=_merge_settings(data.get("settings")),
         )
 
     # ------------------------------------------------------------------

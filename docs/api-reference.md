@@ -201,6 +201,37 @@ loaded = EoStudioProject.load("output.eostudio")
 loaded.export("stl", "output.stl")
 ```
 
+#### How `settings` is loaded
+
+`load()` and `from_dict()` merge a saved `settings` block **over the
+defaults**, so a key the file does not mention keeps its default value rather
+than disappearing:
+
+| `settings` in the file | Result |
+|---|---|
+| key absent | all defaults |
+| `null` | all defaults |
+| `{"units": "inch"}` | `units` is `"inch"`, every other key keeps its default |
+| anything else (list, string, number) | `TypeError` naming the offending type |
+
+```python
+EoStudioProject.from_dict({"name": "p"}).settings
+# {'units': 'mm', 'grid_size': 10.0, 'theme': 'dark', 'ai_endpoint': '', 'ai_model': 'gpt-4'}
+
+EoStudioProject.from_dict({"name": "p", "settings": {"units": "inch"}}).settings
+# {'units': 'inch', 'grid_size': 10.0, ...}   <- grid_size is NOT lost
+
+EoStudioProject.from_dict({"name": "p", "settings": [["units", "inch"]]})
+# TypeError: project 'settings' must be a mapping or null, got list
+```
+
+`null` is accepted because the format produces it: `to_dict()` writes
+`self.settings` through unchanged, so a project whose settings were cleared
+saves as `"settings": null` and must still reopen.
+
+Adding a key to the defaults therefore applies to projects saved before that
+key existed — they load with the new default rather than without the key.
+
 ### Exporters
 
 ```python
