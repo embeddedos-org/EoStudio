@@ -187,11 +187,7 @@ class ComposeGenerator:
                 arr = "horizontalArrangement" if direction == "row" else "verticalArrangement"
                 child_body = self._render_composables(children, indent + 4)
                 lines.append(
-                    f"{pad}{wrapper}(\n"
-                    f"{pad}    {arr} = Arrangement.spacedBy(8.dp)\n"
-                    f"{pad}) {{\n"
-                    f"{child_body}"
-                    f"{pad}}}\n"
+                    f"{pad}{wrapper}(\n{pad}    {arr} = Arrangement.spacedBy(8.dp)\n{pad}) {{\n{child_body}{pad}}}\n"
                 )
             else:
                 lines.append(f'{pad}Text("{label}")\n')
