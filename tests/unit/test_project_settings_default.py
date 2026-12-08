@@ -67,9 +67,17 @@ class TestProjectSettingsDefault:
     @pytest.mark.parametrize("bad", [[["grid_size", 99]], ["a", "b"], "grid_size=99", 42, True])
     def test_from_dict_rejects_non_mapping_settings(self, bad):
         """A corrupt settings type is rejected by name, not by a bare
-        TypeError raised from inside a dict-unpacking expression."""
-        with pytest.raises(TypeError, match="must be a mapping or null"):
+        TypeError raised from inside a dict-unpacking expression.
+
+        The message must name the offending type: "it is not a mapping" sends
+        a caller looking at the wrong thing when the real answer is that they
+        wrote a list.
+        """
+        with pytest.raises(TypeError, match="must be a mapping or null") as exc:
             EoStudioProject.from_dict({"name": "test", "settings": bad})
+        assert type(bad).__name__ in str(exc.value), (
+            f"message must name the offending type {type(bad).__name__!r}, got {str(exc.value)!r}"
+        )
 
     def test_mapping_subclasses_are_accepted(self):
         """The guard tests for Mapping, not dict, so a Mapping that is not a
