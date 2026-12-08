@@ -3,6 +3,14 @@
 ## [Unreleased]
 
 ### Fixed
+- **Auto-layout space-around and space-evenly keep the gap**:
+  `AutoLayout` shared all of the free space around the children and left out
+  `gap`, while `to_css()` emits both `gap` and the `justify-content`, so the
+  layout disagreed with the CSS it writes. Two 20-wide children in a 100-wide
+  `space-around` row with `gap: 8` were placed at 15 and 65; a browser puts
+  them at 13 and 67. The gap is now kept between children and only the space
+  left after it is shared out, as in flexbox
+  (`eostudio/core/ui_flow/auto_layout.py`).
 - **Smart diff hunks start on the changed line**:
   `SmartDiff` started each hunk at the first line of its leading context but
   dropped that context, and folded the unchanged lines between nearby changes
