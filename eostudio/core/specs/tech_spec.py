@@ -3,7 +3,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+
+
+def _load_items(cls: Any, items: Any, required: Tuple[str, ...]) -> List[Any]:
+    """Build ``cls`` objects from dicts, keeping only its known fields.
+
+    Specs come from LLM output too, so extra keys are ignored and entries
+    that are not dicts or lack a required field are skipped.
+    """
+    if not isinstance(items, list):
+        return []
+    fields = cls.__dataclass_fields__
+    return [
+        cls(**{k: v for k, v in item.items() if k in fields})
+        for item in items
+        if isinstance(item, dict) and all(k in item for k in required)
+    ]
 
 
 @dataclass
@@ -185,6 +201,9 @@ class TechSpec:
                 description=c.get("description", ""),
                 tech_stack=c.get("tech_stack", []),
                 responsibilities=c.get("responsibilities", []),
+                dependencies=c.get("dependencies", []),
+                apis=_load_items(TechAPI, c.get("apis", []), ("method", "path")),
+                data_models=_load_items(TechDataModel, c.get("data_models", []), ("name",)),
                 file_structure=c.get("file_structure", []),
             )
             spec.components.append(comp)
