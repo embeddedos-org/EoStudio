@@ -3,6 +3,14 @@
 ## [Unreleased]
 
 ### Fixed
+- **Tech spec components keep their APIs and data models when loaded**:
+  `TechSpec.from_dict()` rebuilt each component from its name, description,
+  stack, responsibilities and files only, so the `dependencies`, `apis` and
+  `data_models` that `to_dict()` writes were dropped, and
+  `SpecEngine.export_markdown()` left the APIs and Data Models sections out of
+  the exported spec. They are now read back as `TechAPI` and `TechDataModel`
+  objects; unknown keys are ignored and entries without `method`/`path` (or a
+  data model `name`) are skipped (`eostudio/core/specs/tech_spec.py`).
 - **Auto-layout space-around and space-evenly keep the gap**:
   `AutoLayout` shared all of the free space around the children and left out
   `gap`, while `to_css()` emits both `gap` and the `justify-content`, so the
