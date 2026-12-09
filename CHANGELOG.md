@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Fixed
+- **Saved API collections keep request descriptions**:
+  `APIRequest.to_dict()` left out `description`, and `APICollection.from_dict()`
+  did not read it, so `APIClient.save_collection()` followed by
+  `load_collection()` dropped every request's description, including the ones
+  `import_openapi()` fills from the spec. Both now carry it; files saved
+  without it still load (`eostudio/core/devtools/api_client.py`).
 - **Auto-layout space-around and space-evenly keep the gap**:
   `AutoLayout` shared all of the free space around the children and left out
   `gap`, while `to_css()` emits both `gap` and the `justify-content`, so the

@@ -72,6 +72,7 @@ class APIRequest:
             "body": self.body,
             "timeout": self.timeout,
             "name": self.name,
+            "description": self.description,
         }
 
 
@@ -157,6 +158,7 @@ class APICollection:
                     body=rd.get("body"),
                     timeout=rd.get("timeout", 30.0),
                     name=rd.get("name", ""),
+                    description=rd.get("description", ""),
                 )
             )
         for ed in data.get("environments", []):
