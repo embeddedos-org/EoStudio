@@ -252,7 +252,7 @@ class TestRunner:
             module = Path(file_path).stem
             cmd.append(module)
         elif fw == TestFramework.GO_TEST:
-            cmd[-1] = f"./{Path(file_path).parent}"
+            cmd.append(f"./{Path(file_path).parent}")
         elif fw == TestFramework.JUNIT:
             cls = Path(file_path).stem
             cmd[-1] = cmd[-1] + cls

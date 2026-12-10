@@ -9,6 +9,13 @@
   `load_collection()` dropped every request's description, including the ones
   `import_openapi()` fills from the spec. Both now carry it; files saved
   without it still load (`eostudio/core/devtools/api_client.py`).
+- **`EoStudio test --file` keeps `go test -v` for Go modules**:
+  `TestRunner.run_file()` put the package path in place of the last word of
+  `go test -v`, so it ran `go test ./pkg` without `-v`. Without `-v`, `go test`
+  prints no line for a passing test, so the Go parser found only the failures:
+  a file with two passing tests and one failing test was reported as
+  `Passed : 0`, `Failed : 1`. The package path is now added after `-v`
+  (`eostudio/core/devtools/testing.py`).
 - **Auto-layout space-around and space-evenly keep the gap**:
   `AutoLayout` shared all of the free space around the children and left out
   `gap`, while `to_css()` emits both `gap` and the `justify-content`, so the
