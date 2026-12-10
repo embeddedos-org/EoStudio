@@ -9,6 +9,35 @@
   `TaskBreakdown.to_dict()` came back with every task unassigned, a new
   creation time and no completion time. All three are now written
   (`eostudio/core/specs/task_breakdown.py`).
+- **Saved API collections keep request descriptions**:
+  `APIRequest.to_dict()` left out `description`, and `APICollection.from_dict()`
+  did not read it, so `APIClient.save_collection()` followed by
+  `load_collection()` dropped every request's description, including the ones
+  `import_openapi()` fills from the spec. Both now carry it; files saved
+  without it still load (`eostudio/core/devtools/api_client.py`).
+- **`EoStudio test --file` keeps `go test -v` for Go modules**:
+  `TestRunner.run_file()` put the package path in place of the last word of
+  `go test -v`, so it ran `go test ./pkg` without `-v`. Without `-v`, `go test`
+  prints no line for a passing test, so the Go parser found only the failures:
+  a file with two passing tests and one failing test was reported as
+  `Passed : 0`, `Failed : 1`. The package path is now added after `-v`
+  (`eostudio/core/devtools/testing.py`).
+- **Auto-layout space-around and space-evenly keep the gap**:
+  `AutoLayout` shared all of the free space around the children and left out
+  `gap`, while `to_css()` emits both `gap` and the `justify-content`, so the
+  layout disagreed with the CSS it writes. Two 20-wide children in a 100-wide
+  `space-around` row with `gap: 8` were placed at 15 and 65; a browser puts
+  them at 13 and 67. The gap is now kept between children and only the space
+  left after it is shared out, as in flexbox
+  (`eostudio/core/ui_flow/auto_layout.py`).
+- **Smart diff hunks start on the changed line**:
+  `SmartDiff` started each hunk at the first line of its leading context but
+  dropped that context, and folded the unchanged lines between nearby changes
+  out of the hunk. A change on line 5 was reported as `@@ -2,1 +2,1 @@`, and
+  `render_unified()` wrote diffs that do not apply. Each run of changed lines
+  is now its own hunk starting at its first changed line, and an empty side
+  of a hunk names the line before it, as unified diffs do
+  (`eostudio/core/ide/smart_diff.py`).
 - **Video compositor layers keep unique ids after a removal**:
   `VideoCompositor.create_layer()` named a new layer `layer_<count>`, so after
   `remove_layer()` the next layer got the id of one still in the composition.
@@ -105,6 +134,14 @@
   variables are now compared without case, in both interaction conditions
   and state-machine guards (`eostudio/core/prototyping/interactions.py`,
   `eostudio/core/prototyping/state_machine.py`).
+- **A guard that cannot be evaluated blocks its transition instead of
+  raising**: `StateMachine._evaluate_guard()` let an unknown operator, a
+  malformed condition, a non-string guard (a serialized transition may carry
+  one, and it has no `.split()`) or a number too large for `float()` escape
+  as an exception from `send_event()`. All four now fail closed and the
+  transition does not fire. **Behaviour change:** a prototype that relied on
+  one of these guards firing will find that transition blocked; previously it
+  either fired or crashed the event (`eostudio/core/prototyping/state_machine.py`).
 - **Responsive overrides that only hide a component reach the CSS**:
   `ResponsiveConfig.generate_media_queries()` skipped every override with no
   properties, so an override whose only change is `visibility = False` (hide
