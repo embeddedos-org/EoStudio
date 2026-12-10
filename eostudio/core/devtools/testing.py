@@ -451,15 +451,22 @@ class TestRunner:
 
     def _parse_junit_mvn(self, stdout: str, stderr: str, suite_name: str) -> TestSuite:
         suite = TestSuite(name=suite_name)
-        summary = re.search(
-            r"Tests run:\s*(?P<total>\d+),\s*Failures:\s*(?P<fail>\d+),\s*Errors:\s*(?P<err>\d+),\s*Skipped:\s*(?P<skip>\d+)",
-            stdout,
+        # Surefire prints a "Tests run:" line for every test class (followed by
+        # ", Time elapsed") and then one without it: the totals of the module.
+        # Add up the module totals (one per module in a multi-module build);
+        # if there are none, add up the class lines.
+        matches = list(
+            re.finditer(
+                r"Tests run:\s*(?P<total>\d+),\s*Failures:\s*(?P<fail>\d+),\s*Errors:\s*(?P<err>\d+),\s*Skipped:\s*(?P<skip>\d+)(?P<cls>,\s*Time elapsed)?",
+                stdout,
+            )
         )
-        if summary:
-            total = int(summary.group("total"))
-            failed = int(summary.group("fail"))
-            errors = int(summary.group("err"))
-            skipped = int(summary.group("skip"))
+        summaries = [m for m in matches if not m.group("cls")] or matches
+        if summaries:
+            total = sum(int(m.group("total")) for m in summaries)
+            failed = sum(int(m.group("fail")) for m in summaries)
+            errors = sum(int(m.group("err")) for m in summaries)
+            skipped = sum(int(m.group("skip")) for m in summaries)
             passed = total - failed - errors - skipped
             for i in range(passed):
                 suite.add_result(TestResult(name=f"test_{i + 1}", status=TestStatus.PASSED))
