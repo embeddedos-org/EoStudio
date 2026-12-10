@@ -3,6 +3,14 @@
 ## [Unreleased]
 
 ### Fixed
+- **`EoStudio test` counts every Maven test class**:
+  `TestRunner` read the counts for a Maven project from the first
+  `Tests run:` line in the output. Surefire prints one of those for each test
+  class before the module totals, so only the first class was counted: a
+  failure in any later class was reported as `Failed : 0` and the command
+  exited 0. The counts now come from the module totals (added up across the
+  modules of a multi-module build), or from the class lines when there are no
+  totals (`eostudio/core/devtools/testing.py`).
 - **Saved API collections keep request descriptions**:
   `APIRequest.to_dict()` left out `description`, and `APICollection.from_dict()`
   did not read it, so `APIClient.save_collection()` followed by
