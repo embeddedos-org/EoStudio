@@ -51,7 +51,10 @@ class Task:
             "files_to_modify": self.files_to_modify,
             "tests_needed": self.tests_needed,
             "depends_on": self.depends_on,
+            "assignee": self.assignee,
             "effort": self.effort,
+            "created_at": self.created_at,
+            "completed_at": self.completed_at,
         }
 
     def to_markdown(self) -> str:
