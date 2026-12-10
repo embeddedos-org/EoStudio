@@ -56,7 +56,9 @@ def test_run_file_keeps_verbose_flag_and_targets_the_package(tmp_path):
     with mock.patch.object(devtools_testing.TestRunner, "_exec", _go_exec(calls)):
         devtools_testing.TestRunner(str(ws)).run_file("pkg/calc/calc_test.go")
 
-    assert calls == [["go", "test", "-v", "./pkg/calc"]]
+    # run_file builds the package path with pathlib, so the separator is the
+    # platform's own (./pkg\calc on Windows); only -v is under test here.
+    assert calls == [["go", "test", "-v", f"./{Path('pkg', 'calc')}"]]
 
 
 def test_run_file_in_module_root(tmp_path):
