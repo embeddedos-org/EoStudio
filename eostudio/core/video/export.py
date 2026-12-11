@@ -157,8 +157,8 @@ class VideoExporter:
             f"fps={min(cfg.fps, 15)},scale={cfg.width}:-1:flags=lanczos[x];[x][1:v]paletteuse",
         ]
 
-        if cfg.loop:
-            gif_cmd.extend(["-loop", "0"])
+        # ffmpeg's GIF muxer loops forever by default (-loop 0); -1 plays once.
+        gif_cmd.extend(["-loop", "0" if cfg.loop else "-1"])
 
         gif_cmd.append(output_path)
 
