@@ -106,22 +106,25 @@ class Profiler:
 
     def profile_memory_python(self, script: str) -> ProfileResult:
         """Profile memory usage of a Python script using tracemalloc."""
+        # One statement per line: a compound statement such as ``for`` cannot
+        # follow a ``;`` on the same line. The script runs as ``__main__``, as
+        # ``python script.py`` (and ``profile_python``) would run it.
         wrapper = (
-            "import tracemalloc, runpy, json, sys;"
-            "tracemalloc.start();"
-            f"runpy.run_path({script!r});"
-            "snapshot = tracemalloc.take_snapshot();"
-            "stats = snapshot.statistics('lineno');"
-            "entries = [];"
-            "for s in stats[:50]:"
-            "  entries.append({"
-            "    'file': str(s.traceback[0].filename) if s.traceback else '',"
-            "    'line': s.traceback[0].lineno if s.traceback else 0,"
-            "    'size': s.size,"
-            "    'count': s.count"
-            "  });"
-            "peak = tracemalloc.get_traced_memory()[1];"
-            "print(json.dumps({'entries': entries, 'peak': peak}))"
+            "import tracemalloc, runpy, json, sys\n"
+            "tracemalloc.start()\n"
+            f"runpy.run_path({script!r}, run_name='__main__')\n"
+            "snapshot = tracemalloc.take_snapshot()\n"
+            "stats = snapshot.statistics('lineno')\n"
+            "entries = []\n"
+            "for s in stats[:50]:\n"
+            "    entries.append({\n"
+            "        'file': str(s.traceback[0].filename) if s.traceback else '',\n"
+            "        'line': s.traceback[0].lineno if s.traceback else 0,\n"
+            "        'size': s.size,\n"
+            "        'count': s.count,\n"
+            "    })\n"
+            "peak = tracemalloc.get_traced_memory()[1]\n"
+            "print(json.dumps({'entries': entries, 'peak': peak}))\n"
         )
         cmd = ["python", "-c", wrapper]
         proc = subprocess.run(
