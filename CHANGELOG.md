@@ -169,6 +169,14 @@
   so every exported GIF looped, `loop=False` (the default) included. The GIF
   command now always passes `-loop`: `0` (forever) when `loop` is set, `-1`
   (play once) when it is not (`eostudio/core/video/export.py`).
+- **Code-quality auto-fix adds `: JSX.Element` only in `.tsx` files**:
+  `CodeQualityChecker.auto_fix()` gave every exported function without a
+  return type a `: JSX.Element` annotation in `.js`, `.jsx` and `.ts` files
+  as well. A type annotation is a SyntaxError in JavaScript, so the agent
+  loop's auto-fix broke every exported function in the `.js`/`.jsx` files it
+  wrote, and in a `.ts` file (which holds no JSX) it gave plain helpers the
+  wrong return type. The annotation is now added in `.tsx` files only
+  (`eostudio/core/ai/code_quality.py`).
 
 ## [3.1.0] - 2026-05-27
 

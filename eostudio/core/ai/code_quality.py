@@ -62,7 +62,10 @@ class CodeQualityChecker:
         code = self._fix_missing_use_client(filename, code)
         code = self._fix_console_logs(code)
         code = self._fix_missing_key_prop(code)
-        code = self._fix_implicit_any_returns(code)
+        if filename.endswith(".tsx"):
+            # A return type annotation is TypeScript syntax (a SyntaxError in .js/.jsx),
+            # and JSX.Element only fits a component in a file that holds JSX.
+            code = self._fix_implicit_any_returns(code)
         return code
 
     def summary(self, all_issues: Dict[str, List[QualityIssue]]) -> Dict[str, Any]:
