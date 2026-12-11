@@ -156,6 +156,12 @@
   started during its second iteration and the two played together. Each clip
   now starts after the previous clip's last iteration plus `gap` (an infinite
   clip still counts as one iteration) (`eostudio/core/animation/timeline.py`).
+- **GIF export with `loop=False` plays once**:
+  `VideoExporter.export_gif()` added `-loop 0` when `ExportConfig.loop` was
+  set and nothing otherwise, but ffmpeg's GIF muxer loops forever by default,
+  so every exported GIF looped, `loop=False` (the default) included. The GIF
+  command now always passes `-loop`: `0` (forever) when `loop` is set, `-1`
+  (play once) when it is not (`eostudio/core/video/export.py`).
 
 ## [3.1.0] - 2026-05-27
 
