@@ -498,18 +498,25 @@ class GitIntegration:
         # Porcelain blame output: header line starts with a 40-char hex
         # hash, followed by orig-line final-line [group-count].
         # Then key-value pairs, then a TAB-prefixed content line.
+        # The author lines come only the first time a commit appears, so
+        # remember them per commit for its later lines.
         header_re = re.compile(r"^([0-9a-f]{40})\s+(\d+)\s+(\d+)")
+        commit_info: dict[str, dict[str, str]] = {}
+        info: dict[str, str] = {}
         for line in result.stdout.splitlines():
             header_match = header_re.match(line)
             if header_match:
+                info = commit_info.setdefault(header_match.group(1), {})
                 current = {
                     "commit": header_match.group(1)[:8],
                     "line_no": header_match.group(3),
+                    **info,
                 }
             elif line.startswith("author "):
-                current["author"] = line[len("author ") :]
+                info["author"] = current["author"] = line[len("author ") :]
             elif line.startswith("author-time "):
-                current.setdefault("date", line[len("author-time ") :])
+                info.setdefault("date", line[len("author-time ") :])
+                current.setdefault("date", info["date"])
             elif line.startswith("\t"):
                 current["content"] = line[1:]
                 entries.append(current)

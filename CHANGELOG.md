@@ -3,6 +3,13 @@
 ## [Unreleased]
 
 ### Fixed
+- **Git blame names the author of every line**:
+  `git blame --porcelain` prints a commit's `author` and `author-time` lines
+  only the first time that commit appears in the output. `GitIntegration.blame()`
+  read them per line, so every later line from the same commit came back
+  without `author` or `date` (in a file written in one commit, every line but
+  the first). The author and date are now kept per commit and filled in for
+  each of its lines (`eostudio/core/ide/git_integration.py`).
 - **`EoStudio test` counts every Maven test class**:
   `TestRunner` read the counts for a Maven project from the first
   `Tests run:` line in the output. Surefire prints one of those for each test
