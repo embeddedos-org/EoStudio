@@ -3,6 +3,14 @@
 ## [Unreleased]
 
 ### Fixed
+- **Memory profiling runs the script**:
+  `Profiler.profile_memory_python()` passed its tracemalloc wrapper to
+  `python -c` as one line joined with `;`. A `for` loop cannot follow a `;`,
+  so the child process stopped with a SyntaxError before running the script,
+  and every result came back empty (no samples, peak 0 MB). The wrapper now
+  has one statement per line, and runs the script as `__main__` so code under
+  `if __name__ == "__main__":` is profiled too
+  (`eostudio/core/devtools/profiler.py`).
 - **Git blame names the author of every line**:
   `git blame --porcelain` prints a commit's `author` and `author-time` lines
   only the first time that commit appears in the output. `GitIntegration.blame()`
