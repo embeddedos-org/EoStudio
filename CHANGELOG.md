@@ -3,6 +3,17 @@
 ## [Unreleased]
 
 ### Fixed
+- **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
+  `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one
+  size cell. The Cortex-A and RISC-V templates set `#address-cells` and
+  `#size-cells` to 2, so the memory and peripheral `reg` values were half
+  their length and dtc reported `reg_format` warnings (the address was read as
+  a 64-bit value and the size was missing), and the CPU node under `/cpus`
+  (`#size-cells = <0>`) got a size cell it must not have. Each `reg` entry now
+  takes the parent's `#address-cells` and `#size-cells` (2 and 1 when the
+  parent sets none, as the Devicetree Specification says); Cortex-M and
+  Xtensa memory and peripheral nodes are unchanged
+  (`eostudio/codegen/device_tree.py`).
 - **Memory profiling runs the script**:
   `Profiler.profile_memory_python()` passed its tracemalloc wrapper to
   `python -c` as one line joined with `;`. A `for` loop cannot follow a `;`,

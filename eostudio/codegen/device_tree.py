@@ -294,9 +294,30 @@ class DeviceTreeGenerator:
             return parts
         return str(val)
 
+    @staticmethod
+    def _cells(value: int, count: int) -> List[str]:
+        """Split *value* into *count* 32-bit cells, most significant first."""
+        if count <= 0:
+            return []
+        high = value >> (32 * (count - 1))
+        low = [(value >> (32 * i)) & 0xFFFFFFFF for i in range(count - 2, -1, -1)]
+        return [f"0x{v:x}" for v in [high] + low]
+
     @classmethod
-    def _node_to_lines(cls, node: DeviceTreeNode, indent: int = 0) -> List[str]:
-        """Recursively render a node and its children to DTS source lines."""
+    def _node_to_lines(
+        cls,
+        node: DeviceTreeNode,
+        indent: int = 0,
+        address_cells: int = 2,
+        size_cells: int = 1,
+    ) -> List[str]:
+        """Recursively render a node and its children to DTS source lines.
+
+        *address_cells* and *size_cells* are the parent's ``#address-cells``
+        and ``#size-cells`` (2 and 1 when the parent does not set them, as the
+        Devicetree Specification says); they decide how many cells each
+        ``reg`` address and size take.
+        """
         pad = "\t" * indent
         lines: List[str] = []
 
@@ -314,12 +335,8 @@ class DeviceTreeGenerator:
 
         # reg
         if node.reg:
-            if len(node.reg) == 1:
-                base, size = node.reg[0]
-                lines.append(f"{inner}reg = <0x{base:x} 0x{size:x}>;")
-            else:
-                parts = " ".join(f"0x{b:x} 0x{s:x}" for b, s in node.reg)
-                lines.append(f"{inner}reg = <{parts}>;")
+            parts = " ".join(" ".join(cls._cells(b, address_cells) + cls._cells(s, size_cells)) for b, s in node.reg)
+            lines.append(f"{inner}reg = <{parts}>;")
 
         # status (only if not root)
         if node.name != "/" and node.status:
@@ -335,10 +352,12 @@ class DeviceTreeGenerator:
                 formatted = cls._format_value(val)
                 lines.append(f"{inner}{key} = {formatted};")
 
-        # children
+        # children: their reg cells follow this node's #address-cells/#size-cells
+        child_address_cells = node.properties.get("#address-cells", 2)
+        child_size_cells = node.properties.get("#size-cells", 1)
         for child in node.children:
             lines.append("")
-            lines.extend(cls._node_to_lines(child, indent + 1))
+            lines.extend(cls._node_to_lines(child, indent + 1, child_address_cells, child_size_cells))
 
         lines.append(f"{pad}}};")
         return lines
