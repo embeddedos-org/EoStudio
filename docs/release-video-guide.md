@@ -294,7 +294,7 @@ for seg in segments:
 
 ### GitHub Actions (built-in)
 
-EoStudio includes a ready-to-use workflow at `.github/workflows/release-video.yml`. It triggers automatically when you push a version tag:
+EoStudio includes a ready-to-use job, `generate-video` in `.github/workflows/release.yml`. It triggers automatically when you push a version tag:
 
 ```bash
 git tag v2.1.0
@@ -310,7 +310,8 @@ The workflow:
 5. Uploads the video as a GitHub Actions artifact
 6. Attaches the MP4 to the GitHub Release
 
-You can also trigger it manually from the Actions tab with optional inputs:
+You can also trigger it manually from the Actions tab (the **Release** workflow) with optional inputs:
+- **only** — set to `release-video` to run only the video job (the default, `all`, also runs the release build)
 - **version** — override the version string
 - **no_narration** — skip TTS narration
 
