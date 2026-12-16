@@ -182,3 +182,35 @@ class TestFunctionFormsExist:
         body = out.read_text()
         assert body.startswith("<svg")
         assert 'width="64"' in body
+
+
+class TestSvgTextEscape:
+    """SVGExporter must XML-escape text content so the output is valid XML."""
+
+    def test_special_chars_produce_valid_xml(self):
+        from xml.etree import ElementTree as ET
+        from eostudio.formats.svg import SVGExporter
+
+        svg = SVGExporter().export([
+            {"type": "text", "x": 0, "y": 20, "content": "A < B & C > D"},
+        ])
+        tree = ET.fromstring(svg)
+        ns = {"svg": "http://www.w3.org/2000/svg"}
+        assert tree.find(".//svg:text", ns).text == "A < B & C > D"
+
+    def test_quotes_in_text_produce_valid_xml(self):
+        from xml.etree import ElementTree as ET
+        from eostudio.formats.svg import SVGExporter
+
+        svg = SVGExporter().export([
+            {"type": "text", "x": 0, "y": 20, "content": 'She said "hi"'},
+        ])
+        ET.fromstring(svg)
+
+    def test_plain_text_unchanged(self):
+        from eostudio.formats.svg import SVGExporter
+
+        svg = SVGExporter().export([
+            {"type": "text", "x": 5, "y": 10, "content": "Hello World"},
+        ])
+        assert ">Hello World</text>" in svg
