@@ -214,3 +214,81 @@ class TestSvgTextEscape:
             {"type": "text", "x": 5, "y": 10, "content": "Hello World"},
         ])
         assert ">Hello World</text>" in svg
+
+
+class TestComposeQuoteEscape:
+    """ComposeGenerator must escape double quotes and dollar signs in Kotlin strings."""
+
+    def test_label_with_double_quote_is_escaped(self):
+        from eostudio.codegen.compose import ComposeGenerator
+
+        files = ComposeGenerator().generate(
+            components=[{"type": "Text", "label": 'She said "hi"'}],
+            screens=[],
+        )
+        screen_code = list(files.values())[2]
+        assert r'She said \"hi\"' in screen_code
+        assert 'She said "hi"' not in screen_code
+
+    def test_label_with_dollar_is_escaped(self):
+        from eostudio.codegen.compose import ComposeGenerator
+
+        files = ComposeGenerator().generate(
+            components=[{"type": "Button", "label": "Pay $5"}],
+            screens=[],
+        )
+        screen_code = list(files.values())[2]
+        assert r"Pay \$5" in screen_code
+
+    def test_plain_label_unchanged(self):
+        from eostudio.codegen.compose import ComposeGenerator
+
+        files = ComposeGenerator().generate(
+            components=[{"type": "Text", "label": "Hello World"}],
+            screens=[],
+        )
+        screen_code = list(files.values())[2]
+        assert "Hello World" in screen_code
+
+    def test_non_string_label_does_not_raise(self):
+        """Regression guard: escaping must not be stricter than the f-string it replaced.
+
+        Before the escape helper existed, a non-string label was rendered by
+        f-string interpolation and generation succeeded. Calling ``.replace()``
+        on it directly would raise ``AttributeError`` and emit no files at all.
+        """
+        from eostudio.codegen.compose import ComposeGenerator
+
+        for value in (42, 3.5, None, True):
+            files = ComposeGenerator().generate(
+                components=[{"type": "Text", "label": value}],
+                screens=[],
+            )
+            screen_code = list(files.values())[2]
+            assert str(value) in screen_code
+
+    def test_newline_in_label_is_escaped(self):
+        """A raw newline terminates a Kotlin double-quoted literal, so it must be escaped."""
+        from eostudio.codegen.compose import ComposeGenerator
+
+        files = ComposeGenerator().generate(
+            components=[{"type": "Text", "label": "line1\nline2"}],
+            screens=[],
+        )
+        screen_code = list(files.values())[2]
+        assert r"line1\nline2" in screen_code
+        assert "line1\nline2" not in screen_code
+        for line in screen_code.splitlines():
+            assert line.count('"') % 2 == 0, line
+
+    def test_carriage_return_in_label_is_escaped(self):
+        from eostudio.codegen.compose import ComposeGenerator
+
+        for raw in ("a\rb", "a\r\nb"):
+            files = ComposeGenerator().generate(
+                components=[{"type": "Text", "label": raw}],
+                screens=[],
+            )
+            screen_code = list(files.values())[2]
+            assert "\r" not in screen_code
+            assert r"a\nb" in screen_code
