@@ -138,3 +138,30 @@ def test_save_to_board_writes_main_py_exactly() -> None:
 def test_save_main_script_splits_long_programs() -> None:
     script = save_main_script("a" * 1100, chunk=512)
     assert script.count("f.write(") == 3
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"metadata": [1]},
+        {"components": [{"id": "x", "pins": [1]}]},
+        {"metadata": {"launchpad": {"format": 1, "code": "x=1\n", "blocks": 5}}},
+        {"metadata": {"launchpad": {"format": 1, "code": "x=1\n", "mode": "evil"}}},
+    ],
+)
+def test_malformed_files_give_clean_errors(tmp_path: Path, patch: Dict[str, object]) -> None:
+    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    data.update(patch)
+    path = tmp_path / "bad.EoStudio"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(LaunchpadError):
+        load_launchpad(str(path))
+    result = CliRunner().invoke(cli, ["launchpad", "show", str(path)])
+    assert result.exit_code != 0 and "Traceback" not in result.output and isinstance(result.exception, SystemExit)
+
+
+def test_flash_shows_the_program_and_asks_first(tmp_path: Path) -> None:
+    result = CliRunner().invoke(cli, ["launchpad", "flash", str(FIXTURE), "--port", "nowhere"], input="n\n")
+    assert 'pin_LED = Pin("LED", Pin.OUT)' in result.output
+    assert "Write this program to the board on nowhere?" in result.output
+    assert result.exit_code != 0  # declined: nothing is opened or written

@@ -429,6 +429,10 @@ export function generateMicroPython(blocks, board = "pico", { hardware = [], mod
       else err(`${pin} on the ${boardName} cannot be used as ${{ out: "an output", in: "an input", adc: "an analog input" }[mode]}`);
       return;
     }
+    if (mode === "in" && prof?.pins[pin]?.noPull) {
+      err(`${pin} has no internal pull-up, so "if button" cannot use it`);
+      return;
+    }
     const prev = pinModes.get(pin);
     if (prev && prev !== mode) {
       const name = { out: "an output", in: "a button input", pwm: "a brightness (PWM) output", adc: "an analog input" };
@@ -441,8 +445,24 @@ export function generateMicroPython(blocks, board = "pico", { hardware = [], mod
 
   const partById = new Map(hardware.map((p) => [p.id, p]));
   const usedModels = new Map();
-  const value = (v) => (isIdent(v) ? `v_${v}` : String(v));
-  const partVar = (part, role) => (PART_TYPES[part.type].pins.length > 1 ? `p_${part.id}_${role}` : `p_${part.id}`);
+  // Variables a classify block fills hold label text, not numbers.
+  const labelVars = new Set();
+  const findLabels = (list) => {
+    for (const b of list) {
+      if (b.type === "classify") labelVars.add(b.params.into);
+      if (b.body) findLabels(b.body);
+    }
+  };
+  findLabels(blocks);
+  const asNumber = (v, where) => {
+    if (isIdent(v) && labelVars.has(v)) err(`${v} holds an AI label (text), so it cannot be used as a number in "${where}"`);
+  };
+  const value = (v, where) => {
+    if (where) asNumber(v, where);
+    return isIdent(v) ? `v_${v}` : String(v);
+  };
+  // Part ids cannot contain "__", so "p_<id>__<role>" never collides.
+  const partVar = (part, role) => (PART_TYPES[part.type].pins.length > 1 ? `p_${part.id}__${role}` : `p_${part.id}`);
   const ledPwm = (part) => prof && pinHas(prof, part.pins.pin, "pwm");
 
   const usePart = (id, io, blockLabel) => {
@@ -476,6 +496,9 @@ export function generateMicroPython(blocks, board = "pico", { hardware = [], mod
       case "analog_in":
         return `round(${v}.read_u16() / 655.35)`;
       case "temperature":
+        // TMP36: 0.5 V at 0 C, 10 mV per C. With attenuation set (ESP32),
+        // read_uv() gives calibrated microvolts.
+        if (prof?.adcAtten11db) return `round((${v}.read_uv() / 1000000 - 0.5) * 100, 1)`;
         return `round((${v}.read_u16() * 3.3 / 65535 - 0.5) * 100, 1)`;
       case "distance":
         helpers.add("distance");
@@ -529,7 +552,7 @@ export function generateMicroPython(blocks, board = "pico", { hardware = [], mod
   };
   const rgb = (p) => {
     helpers.add("rgb");
-    return `(_c(${value(p.r)}), _c(${value(p.g)}), _c(${value(p.b)}))`;
+    return `(_c(${value(p.r, "light pixel")}), _c(${value(p.g, "light pixel")}), _c(${value(p.b, "light pixel")}))`;
   };
 
   const body = [];
@@ -552,7 +575,7 @@ export function generateMicroPython(blocks, board = "pico", { hardware = [], mod
           walk(b.body, depth + 1);
           break;
         case "if_compare":
-          emit(depth, `if ${value(p.a)} ${p.op} ${value(p.b)}:`);
+          emit(depth, `if ${value(p.a, "if")} ${p.op} ${value(p.b, "if")}:`);
           walk(b.body, depth + 1);
           break;
         case "if_label":
@@ -600,20 +623,23 @@ export function generateMicroPython(blocks, board = "pico", { hardware = [], mod
           emit(depth, `print(${value(p.value)})`);
           break;
         case "set_var":
-          emit(depth, `v_${p.var} = ${value(p.value)}`);
+          asNumber(p.var, "let");
+          emit(depth, `v_${p.var} = ${value(p.value, "let")}`);
           break;
         case "change_var":
-          emit(depth, `v_${p.var} = v_${p.var} + ${value(p.by)}`);
+          asNumber(p.var, "change");
+          emit(depth, `v_${p.var} = v_${p.var} + ${value(p.by, "change")}`);
           break;
         case "read": {
           const part = usePart(p.part, "in", "read");
+          asNumber(p.into, "read");
           if (part) emit(depth, `v_${p.into} = ${readExpr(part)}`);
           else emit(depth, "pass");
           break;
         }
         case "set_part": {
           const part = usePart(p.part, "out", "set");
-          if (part) emit(depth, writeLine(part, value(p.value)));
+          if (part) emit(depth, writeLine(part, value(p.value, "set")));
           else emit(depth, "pass");
           break;
         }
@@ -639,6 +665,7 @@ export function generateMicroPython(blocks, board = "pico", { hardware = [], mod
         }
         case "read_imu": {
           const part = usePart(p.part, "imu", "read motion");
+          asNumber(p.into, "read motion");
           if (part) emit(depth, `v_${p.into} = p_${part.id}.read(${pyString(p.axis)})`);
           else emit(depth, "pass");
           break;
@@ -652,7 +679,7 @@ export function generateMicroPython(blocks, board = "pico", { hardware = [], mod
           }
           const n = PART_TYPES.neopixel.count;
           if (b.type === "pixels_fill") emit(depth, `p_${part.id}.fill(${rgb(p)})`);
-          else emit(depth, `p_${part.id}[int(${value(p.index)}) % ${n}] = ${rgb(p)}`);
+          else emit(depth, `p_${part.id}[int(${value(p.index, "light pixel")}) % ${n}] = ${rgb(p)}`);
           emit(depth, `p_${part.id}.write()`);
           break;
         }
@@ -759,7 +786,7 @@ export function generateMicroPython(blocks, board = "pico", { hardware = [], mod
       case "analog_in":
         imports.add("Pin");
         imports.add("ADC");
-        setup.push(`${v} = ADC(Pin(${pin("pin")}))`);
+        setup.push(`${v} = ADC(Pin(${pin("pin")})${prof?.adcAtten11db ? ", atten=ADC.ATTN_11DB" : ""})`);
         break;
       case "distance":
         imports.add("Pin");
@@ -786,7 +813,7 @@ export function generateMicroPython(blocks, board = "pico", { hardware = [], mod
   for (const [pin, mode] of pinModes) {
     if (mode === "out") setup.push(`${pv(pin, mode)} = Pin(${pinArg(pin)}, Pin.OUT)`);
     if (mode === "in") setup.push(`${pv(pin, mode)} = Pin(${pinArg(pin)}, Pin.IN, Pin.PULL_UP)`);
-    if (mode === "adc") setup.push(`${pv(pin, mode)} = ADC(Pin(${pinArg(pin)}))`);
+    if (mode === "adc") setup.push(`${pv(pin, mode)} = ADC(Pin(${pinArg(pin)})${prof?.adcAtten11db ? ", atten=ADC.ATTN_11DB" : ""})`);
     if (mode === "pwm") setup.push(`${pv(pin, mode)} = PWM(Pin(${pinArg(pin)}))`, `${pv(pin, mode)}.freq(1000)`);
   }
 

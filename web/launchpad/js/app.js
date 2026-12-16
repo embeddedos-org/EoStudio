@@ -1371,6 +1371,14 @@ function openSetup() {
   $("setup-steps").replaceChildren(...(prof.firmware.steps.length ? prof.firmware.steps : ["Install MicroPython on the board, then click Connect."]).map((t) => el("li", { text: t })));
   const link = $("setup-firmware");
   link.hidden = !prof.firmware.url;
+  // A profile from a file or a shared project sets its own link and steps:
+  // say so, and show the host plainly, before anyone downloads firmware.
+  const note = $("setup-note");
+  note.hidden = !prof.custom;
+  if (prof.custom) {
+    const host = prof.firmware.url ? new URL(prof.firmware.url).host : "";
+    note.textContent = `These steps${host ? ` and the link (to ${host})` : ""} come from an imported board profile, not from EmbeddedOS. Check them before you download or flash anything.`;
+  }
   if (prof.firmware.url) {
     link.href = prof.firmware.url;
     link.textContent = `MicroPython for the ${prof.name}: ${prof.firmware.url.replace("https://", "")}`;

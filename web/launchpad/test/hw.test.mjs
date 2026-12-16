@@ -104,7 +104,7 @@ test("every part type generates MicroPython on the Pico and the ESP32", () => {
     assert.equal((code.match(/= I2C\(/g) || []).length, 1);
     assert.match(code, /def _servo\(p, a\):/);
     assert.match(code, /def _distance\(t, e\):/);
-    assert.match(code, /_motor\(p_motor1_speed, p_motor1_direction, 50\)/);
+    assert.match(code, /_motor\(p_motor1__speed, p_motor1__direction, 50\)/);
     assert.match(code, /v_x_pot1 = round\(p_pot1\.read_u16\(\) \/ 655\.35\)/);
     assert.match(code, /v_x_button1 = \(1 - p_button1\.value\(\)\)/);
   }

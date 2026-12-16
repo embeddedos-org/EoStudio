@@ -24,6 +24,25 @@ export function pinPlan(blocks) {
   return plan;
 }
 
+// Numbers as MicroPython on these boards has them: an int, or a 32-bit float
+// (both the rp2 and esp32 ports use single precision). { n, f } with f true
+// for floats; AI labels are plain strings.
+export const num = (n, f) => ({ n: f ? Math.fround(n) : n, f });
+const isNum = (v) => v !== null && typeof v === "object" && "n" in v;
+export function pyFormat(v) {
+  if (!isNum(v)) return String(v);
+  if (!v.f) return String(v.n);
+  if (!Number.isFinite(v.n)) return v.n > 0 ? "inf" : v.n < 0 ? "-inf" : "nan";
+  let s = v.n.toPrecision(7);
+  if (s.includes("e")) {
+    const [m, e] = s.split("e");
+    s = `${m.includes(".") ? m.replace(/0+$/, "").replace(/\.$/, "") : m}e${e[0] === "-" ? "-" : "+"}${e.replace(/^[+-]/, "").padStart(2, "0")}`;
+    return s;
+  }
+  if (s.includes(".")) s = s.replace(/0+$/, "").replace(/\.$/, ".0");
+  return s;
+}
+
 export class Stopped extends Error {
   constructor() {
     super("stopped");
@@ -90,11 +109,18 @@ export class Simulator {
     }
   }
 
-  // A literal number, or a variable (0 until set, as in the generated code).
+  // A literal (int, or float if it has a decimal point), or a variable (int
+  // 0 until set, as in the generated code). Returns { n, f } or a label.
+  typed(v) {
+    if (typeof v === "number") return num(v, !Number.isInteger(v));
+    if (/^-?\d/.test(v)) return num(Number(v), String(v).includes("."));
+    return this.vars.has(v) ? this.vars.get(v) : num(0, false);
+  }
+
+  // The plain number of a value (labels compare as text elsewhere).
   value(v) {
-    if (typeof v === "number") return v;
-    if (/^-?\d/.test(v)) return Number(v);
-    return this.vars.has(v) ? this.vars.get(v) : 0;
+    const t = this.typed(v);
+    return isNum(t) ? t.n : t;
   }
 
   set(pin, level) {
@@ -150,6 +176,7 @@ export class Simulator {
         case "if_compare": {
           const a = this.value(p.a);
           const c = this.value(p.b);
+          // Python compares int and float by value; both are numbers here.
           const ok = { "<": a < c, "<=": a <= c, ">": a > c, ">=": a >= c, "==": a === c, "!=": a !== c }[p.op];
           if (ok) await this.block(b.body);
           break;
@@ -158,22 +185,31 @@ export class Simulator {
           if (this.vars.get(p.var) === p.label) await this.block(b.body);
           break;
         case "set_var":
-          this.vars.set(p.var, this.value(p.value));
+          this.vars.set(p.var, this.typed(p.value));
           break;
-        case "change_var":
-          this.vars.set(p.var, Number(this.value(p.var)) + Number(this.value(p.by)));
+        case "change_var": {
+          const a = this.typed(p.var);
+          const c = this.typed(p.by);
+          const f = a.f || c.f;
+          this.vars.set(p.var, num(a.n + c.n, f));
           break;
+        }
         case "print_value":
-          this.io.print(`${this.value(p.value)}\n`);
+          this.io.print(`${pyFormat(this.typed(p.value))}\n`);
           break;
-        case "read":
-          this.vars.set(p.into, Number(this.io.readPart ? this.io.readPart(this.parts.get(p.part)) : 0));
+        case "read": {
+          const part = this.parts.get(p.part);
+          const raw = Number(this.io.readPart ? this.io.readPart(part) : 0);
+          // round(x) gives an int; round(x, 1) and the distance helper give floats.
+          const float = part && (part.type === "temperature" || part.type === "distance");
+          this.vars.set(p.into, float ? num(Math.round(raw * 10) / 10, true) : num(Math.round(raw), false));
           break;
+        }
         case "set_part":
           this.io.writePart?.(this.parts.get(p.part), Number(this.value(p.value)));
           break;
         case "show_text": {
-          const text = p.text.replace(PLACEHOLDER, (_, name) => String(this.value(name)));
+          const text = p.text.replace(PLACEHOLDER, (_, name) => pyFormat(this.typed(name)));
           this.io.display?.(this.parts.get(p.part), p.line, text.slice(0, 16));
           break;
         }
@@ -181,7 +217,7 @@ export class Simulator {
           this.io.display?.(this.parts.get(p.part), null, "");
           break;
         case "read_imu":
-          this.vars.set(p.into, Number(this.io.readImu ? this.io.readImu(this.parts.get(p.part), p.axis) : 0));
+          this.vars.set(p.into, num(Number(this.io.readImu ? this.io.readImu(this.parts.get(p.part), p.axis) : 0), true));
           break;
         case "pixels_fill":
         case "pixel_set": {

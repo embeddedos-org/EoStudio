@@ -50,6 +50,22 @@ export function parseSexpr(text) {
   return stack[0][0];
 }
 
+// Bounds by a loop: spreading a large array into Math.min overflows the stack.
+function boundsOf(pts) {
+  if (!pts.length) return { x: 0, y: 0, w: 10, h: 10 };
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const [x, y] of pts) {
+    if (x < x0) x0 = x;
+    if (y < y0) y0 = y;
+    if (x > x1) x1 = x;
+    if (y > y1) y1 = y;
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
 const head = (l) => (Array.isArray(l) ? l[0] : null);
 const kids = (l, name) => (Array.isArray(l) ? l.filter((x) => head(x) === name) : []);
 const kid = (l, name) => kids(l, name)[0];
@@ -220,16 +236,14 @@ export function readKicadPcb(text) {
   const collect = (filter) => {
     for (const it of items) {
       if (!filter(it)) continue;
-      if (it.points) pts.push(...it.points);
+      if (it.points) for (const pt of it.points) pts.push(pt);
       if (it.kind === "circle") pts.push([it.x - it.r, it.y - it.r], [it.x + it.r, it.y + it.r]);
       if (it.kind === "pad" || it.kind === "via") pts.push([it.x, it.y]);
     }
   };
   collect((it) => it.layer === "Edge.Cuts");
   if (!pts.length) collect(() => true);
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
-  const bounds = pts.length ? { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } : { x: 0, y: 0, w: 10, h: 10 };
+  const bounds = boundsOf(pts);
   const layers = [...new Set(items.flatMap((it) => (it.layer ? [it.layer] : it.layers || [])))].filter(Boolean);
   return { title, bounds, layers, items, footprints, stats };
 }
@@ -325,7 +339,12 @@ export function readKicadSch(text) {
       const prop = (name) => kids(g, "property").find((p) => str(p[1]) === name);
       const ref = prop("Reference");
       const val = prop("Value");
-      const hidden = (p) => kid(kid(p, "effects") || [], "hide") || (kid(p, "hide") && str(kid(p, "hide")[1]) !== "no");
+      // KiCad 7 writes a bare "hide" token in effects; KiCad 8+ writes (hide yes).
+      const hidden = (p) => {
+        const eff = kid(p, "effects") || [];
+        const h = kid(eff, "hide") || kid(p, "hide");
+        return eff.includes("hide") || p.includes("hide") || (h && str(h[1]) !== "no");
+      };
       for (const p of [ref, val]) {
         if (!p || hidden(p) || !str(p[2]) || str(p[2]).startsWith("#")) continue;
         const pa = xy(p, "at");
@@ -355,9 +374,7 @@ export function readKicadSch(text) {
     }
   }
   const pts = items.flatMap((it) => (it.points ? it.points : [[it.x, it.y]]));
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
-  const bounds = pts.length ? { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } : { x: 0, y: 0, w: 10, h: 10 };
+  const bounds = boundsOf(pts);
   return {
     kind: "sch",
     title,

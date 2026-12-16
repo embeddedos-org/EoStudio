@@ -60,8 +60,17 @@ class LaunchpadProject:
         return "\n".join(lines) + "\n"
 
 
+def _list_of_dicts(value: Any, what: str) -> List[Dict[str, Any]]:
+    if value is None:
+        return []
+    if not isinstance(value, list) or not all(isinstance(v, dict) for v in value):
+        raise LaunchpadError(f"{what} must be a list of objects")
+    return list(value)
+
+
 def from_project(project: EoStudioProject) -> LaunchpadProject:
-    lp = project.metadata.get("launchpad")
+    metadata = project.metadata if isinstance(project.metadata, dict) else {}
+    lp = metadata.get("launchpad")
     if not isinstance(lp, dict):
         raise LaunchpadError("this project was not made in the EoStudio Web Launchpad")
     if lp.get("format") != FORMAT_VERSION:
@@ -69,21 +78,38 @@ def from_project(project: EoStudioProject) -> LaunchpadProject:
     code = lp.get("code")
     if not isinstance(code, str) or not code.strip():
         raise LaunchpadError("the project has no program")
+    if not isinstance(lp.get("board", ""), str) or lp.get("mode", "blocks") not in ("blocks", "code"):
+        raise LaunchpadError("the project's board or mode is not valid")
+    hardware = _list_of_dicts(project.components, "components")
+    for part in hardware:
+        pins = part.get("pins", {})
+        if (
+            not isinstance(part.get("id", ""), str)
+            or not isinstance(pins, dict)
+            or not all(isinstance(v, str) for v in pins.values())
+        ):
+            raise LaunchpadError("each component needs an id and a pins object of pin names")
     profile = lp.get("profile")
+    if profile is not None and not isinstance(profile, dict):
+        raise LaunchpadError("the board profile must be an object")
     return LaunchpadProject(
         name=project.project_name or project.name,
         board=str(lp.get("board", "")),
         mode=str(lp.get("mode", "blocks")),
         code=code,
-        blocks=list(lp.get("blocks", [])),
-        hardware=[c for c in project.components if isinstance(c, dict)],
-        models=list(lp.get("models", [])),
-        profile=profile if isinstance(profile, dict) else None,
+        blocks=_list_of_dicts(lp.get("blocks"), "blocks"),
+        hardware=hardware,
+        models=_list_of_dicts(lp.get("models"), "models"),
+        profile=profile,
     )
 
 
 def load_launchpad(path: str) -> LaunchpadProject:
-    return from_project(EoStudioProject.load(path))
+    try:
+        project = EoStudioProject.load(path)
+    except (OSError, ValueError, TypeError, AttributeError) as exc:
+        raise LaunchpadError(f"cannot read {path}: {exc}") from exc
+    return from_project(project)
 
 
 def extract(lp: LaunchpadProject, out_dir: str) -> List[Path]:

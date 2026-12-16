@@ -76,7 +76,8 @@ function esp32Profile() {
   // ADC1 channel numbers (ESP32 data sheet).
   const adc1 = { 36: 0, 37: 1, 38: 2, 39: 3, 32: 4, 33: 5, 34: 6, 35: 7 };
   for (const n of io) pins[`GPIO${n}`] = n >= 32 ? { id: n, caps: ["in", "out", "pwm", "adc"], adc: adc1[n] } : { id: n, caps: ["in", "out", "pwm"] };
-  for (const n of [34, 35, 36, 39]) pins[`GPIO${n}`] = { id: n, caps: ["in", "adc"], adc: adc1[n] };
+  // Input-only pins with no internal pull-up/down resistors.
+  for (const n of [34, 35, 36, 39]) pins[`GPIO${n}`] = { id: n, caps: ["in", "adc"], adc: adc1[n], noPull: true };
   for (const n of [1, 3, 6, 7, 8, 9, 10, 11]) pins[`GPIO${n}`] = { caps: [] };
   for (const p of ["GND", "3V3", "5V", "EN"]) pins[p] = { caps: [] };
   return {
@@ -89,6 +90,9 @@ function esp32Profile() {
     // Strapping pins: usable, but a part holding one at power-up can stop the
     // board booting, so automatic pin choice leaves them till last.
     avoid: ["GPIO0", "GPIO2", "GPIO12", "GPIO15"],
+    // The ESP32 ADC reads 0-1 V by default; 11 dB attenuation covers about
+    // 0-3.1 V, the range of a 3.3 V sensor (MicroPython esp32 ADC docs).
+    adcAtten11db: true,
     // The ESP32's I2C controllers route to any input/output pin.
     i2c: [0, 1].map((bus) => ({ bus, sda: io.map((n) => `GPIO${n}`), scl: io.map((n) => `GPIO${n}`) })),
     emulator: null,
@@ -149,6 +153,7 @@ export function validateProfile(raw) {
     }
     pins[name] = caps.length ? { id: p.id, caps } : { caps: [] };
     if (caps.includes("adc") && Number.isInteger(p.adc) && p.adc >= 0 && p.adc < 32) pins[name].adc = p.adc;
+    if (caps.includes("in") && p.noPull === true) pins[name].noPull = true;
   }
   const usb = Array.isArray(raw.usb)
     ? raw.usb.slice(0, 4).map((u) => {
@@ -195,6 +200,7 @@ export function validateProfile(raw) {
     led,
     avoid,
     i2c,
+    adcAtten11db: raw.adcAtten11db === true,
     emulator: null,
     firmware: { url, steps },
     layout: { style: lay.style === "module" ? "module" : "pico", width: dim(lay.width, 24), length: dim(lay.length, 52), left, right },
@@ -312,7 +318,7 @@ export function sanitizeHardware(raw) {
     if (!p || typeof p !== "object") throw new Error("a part must be an object");
     const spec = PART_TYPES[p.type];
     if (!spec) throw new Error(`unknown part type: ${String(p.type).slice(0, 24)}`);
-    if (!isIdent(p.id)) throw new Error(`part name ${String(p.id).slice(0, 24)} must be a lowercase name like led1`);
+    if (!isIdent(p.id) || p.id.includes("__")) throw new Error(`part name ${String(p.id).slice(0, 24)} must be a lowercase name like led1 (no double underscore)`);
     if (seen.has(p.id)) throw new Error(`two parts are called ${p.id}`);
     seen.add(p.id);
     const pins = {};
@@ -353,6 +359,7 @@ export function checkHardware(hardware, profile, extraPins = new Map()) {
         const what = { in: "read inputs", out: "drive outputs", pwm: "do PWM", adc: "read analog values" }[cap];
         errors.push(`${part.id}: ${pin} on the ${profile.name} cannot ${what}`);
       }
+      if (part.type === "button" && profile.pins[pin]?.noPull) errors.push(`${part.id}: ${pin} has no internal pull-up; use another pin, or an external 10 k pull-up with "Any digital input"`);
       // I2C devices share their bus: the same SDA (or SCL) pin may serve
       // several I2C parts, but nothing else.
       const kind = spec.bus?.kind === "i2c" ? `i2c-${role}` : null;
@@ -375,7 +382,7 @@ export function autoPins(type, profile, hardware, extraUsed = []) {
     // Prefer, in order: pins that do only what is needed (so ADC pins stay
     // free for sensors) and are not strapping pins; then either; then any.
     const avoid = new Set(profile.avoid || []);
-    const free = pinsWith(profile, cap).filter((p) => !used.has(p) && p !== profile.led);
+    const free = pinsWith(profile, cap).filter((p) => !used.has(p) && p !== profile.led && !(type === "button" && profile.pins[p].noPull));
     const plain = free.filter((p) => !(cap !== "adc" && pinHas(profile, p, "adc")));
     const pick = plain.find((p) => !avoid.has(p)) ?? free.find((p) => !avoid.has(p)) ?? plain[0] ?? free[0];
     if (!pick) return null;

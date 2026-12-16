@@ -36,7 +36,7 @@ export function sanitizeModels(raw) {
       labels,
       examples: examples.map((e) => {
         if (!e || !labels.includes(e.label)) throw new Error(`${m.name}: an example has an unknown label`);
-        if (!Array.isArray(e.values) || e.values.length !== m.inputs.length || !e.values.every(Number.isFinite)) {
+        if (!Array.isArray(e.values) || e.values.length !== m.inputs.length || !e.values.every((v) => Number.isFinite(v) && Math.abs(v) <= 1e9)) {
           throw new Error(`${m.name}: each example needs one number per input`);
         }
         return { label: e.label, values: [...e.values] };
@@ -60,9 +60,12 @@ export function train(model) {
   const n = model.inputs.length;
   const all = model.examples.map((e) => e.values);
   const means = Array.from({ length: n }, (_, i) => all.reduce((s, v) => s + v[i], 0) / all.length);
+  if (!all.every((v) => v.every((x) => Number.isFinite(x) && Math.abs(x) <= 1e9))) throw new Error(`${model.name}: examples must be numbers between -1e9 and 1e9`);
+  // A floor keeps the standard deviation positive after the 6-decimal
+  // rounding the board code uses (a tiny spread would round to 0 and divide by 0).
   const stds = Array.from({ length: n }, (_, i) => {
     const varc = all.reduce((s, v) => s + (v[i] - means[i]) ** 2, 0) / all.length;
-    return Math.sqrt(varc) || 1;
+    return Math.max(Math.sqrt(varc), 1e-3);
   });
   const centroids = model.labels.map((label) => {
     const rows = model.examples.filter((e) => e.label === label).map((e) => e.values);
