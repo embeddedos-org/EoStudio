@@ -3,6 +3,81 @@
 ## [Unreleased]
 
 ### Fixed
+- **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
+  `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one
+  size cell. The Cortex-A and RISC-V templates set `#address-cells` and
+  `#size-cells` to 2, so the memory and peripheral `reg` values were half
+  their length and dtc reported `reg_format` warnings (the address was read as
+  a 64-bit value and the size was missing), and the CPU node under `/cpus`
+  (`#size-cells = <0>`) got a size cell it must not have. Each `reg` entry now
+  takes the parent's `#address-cells` and `#size-cells` (2 and 1 when the
+  parent sets none, as the Devicetree Specification says); Cortex-M and
+  Xtensa memory and peripheral nodes are unchanged
+  (`eostudio/codegen/device_tree.py`).
+- **Memory profiling runs the script**:
+  `Profiler.profile_memory_python()` passed its tracemalloc wrapper to
+  `python -c` as one line joined with `;`. A `for` loop cannot follow a `;`,
+  so the child process stopped with a SyntaxError before running the script,
+  and every result came back empty (no samples, peak 0 MB). The wrapper now
+  has one statement per line, and runs the script as `__main__` so code under
+  `if __name__ == "__main__":` is profiled too
+  (`eostudio/core/devtools/profiler.py`).
+- **Git blame names the author of every line**:
+  `git blame --porcelain` prints a commit's `author` and `author-time` lines
+  only the first time that commit appears in the output. `GitIntegration.blame()`
+  read them per line, so every later line from the same commit came back
+  without `author` or `date` (in a file written in one commit, every line but
+  the first). The author and date are now kept per commit and filled in for
+  each of its lines (`eostudio/core/ide/git_integration.py`).
+- **`EoStudio test` counts every Maven test class**:
+  `TestRunner` read the counts for a Maven project from the first
+  `Tests run:` line in the output. Surefire prints one of those for each test
+  class before the module totals, so only the first class was counted: a
+  failure in any later class was reported as `Failed : 0` and the command
+  exited 0. The counts now come from the module totals (added up across the
+  modules of a multi-module build), or from the class lines when there are no
+  totals (`eostudio/core/devtools/testing.py`).
+- **Saved API collections keep request descriptions**:
+  `APIRequest.to_dict()` left out `description`, and `APICollection.from_dict()`
+  did not read it, so `APIClient.save_collection()` followed by
+  `load_collection()` dropped every request's description, including the ones
+  `import_openapi()` fills from the spec. Both now carry it; files saved
+  without it still load (`eostudio/core/devtools/api_client.py`).
+- **`EoStudio test --file` keeps `go test -v` for Go modules**:
+  `TestRunner.run_file()` put the package path in place of the last word of
+  `go test -v`, so it ran `go test ./pkg` without `-v`. Without `-v`, `go test`
+  prints no line for a passing test, so the Go parser found only the failures:
+  a file with two passing tests and one failing test was reported as
+  `Passed : 0`, `Failed : 1`. The package path is now added after `-v`
+  (`eostudio/core/devtools/testing.py`).
+- **Auto-layout space-around and space-evenly keep the gap**:
+  `AutoLayout` shared all of the free space around the children and left out
+  `gap`, while `to_css()` emits both `gap` and the `justify-content`, so the
+  layout disagreed with the CSS it writes. Two 20-wide children in a 100-wide
+  `space-around` row with `gap: 8` were placed at 15 and 65; a browser puts
+  them at 13 and 67. The gap is now kept between children and only the space
+  left after it is shared out, as in flexbox
+  (`eostudio/core/ui_flow/auto_layout.py`).
+- **Smart diff hunks start on the changed line**:
+  `SmartDiff` started each hunk at the first line of its leading context but
+  dropped that context, and folded the unchanged lines between nearby changes
+  out of the hunk. A change on line 5 was reported as `@@ -2,1 +2,1 @@`, and
+  `render_unified()` wrote diffs that do not apply. Each run of changed lines
+  is now its own hunk starting at its first changed line, and an empty side
+  of a hunk names the line before it, as unified diffs do
+  (`eostudio/core/ide/smart_diff.py`).
+- **Video compositor layers keep unique ids after a removal**:
+  `VideoCompositor.create_layer()` named a new layer `layer_<count>`, so after
+  `remove_layer()` the next layer got the id of one still in the composition.
+  `remove_layer()` and `move_layer()` then acted on the wrong layer or on both.
+  Ids now come from a counter that never goes back and skips ids already in
+  use (`eostudio/core/video/compositor.py`).
+- **UML class diagrams keep relation multiplicities when loaded**:
+  `ClassDiagram.from_dict()` read a relation's source, target, type and label
+  but not the `source_multiplicity` and `target_multiplicity` that
+  `to_dict()` writes, so a saved `1` to `1..*` composition came back with
+  both ends blank. Both are now read back; files without them still load
+  with empty multiplicities (`eostudio/core/uml/diagrams.py`).
 - **Reversed auto-layouts describe each child in order**:
   `AutoLayout.compute_layout()` with `row-reverse` or `column-reverse`
   returned its boxes in reverse child order, so result `i` held the position
@@ -87,6 +162,14 @@
   variables are now compared without case, in both interaction conditions
   and state-machine guards (`eostudio/core/prototyping/interactions.py`,
   `eostudio/core/prototyping/state_machine.py`).
+- **A guard that cannot be evaluated blocks its transition instead of
+  raising**: `StateMachine._evaluate_guard()` let an unknown operator, a
+  malformed condition, a non-string guard (a serialized transition may carry
+  one, and it has no `.split()`) or a number too large for `float()` escape
+  as an exception from `send_event()`. All four now fail closed and the
+  transition does not fire. **Behaviour change:** a prototype that relied on
+  one of these guards firing will find that transition blocked; previously it
+  either fired or crashed the event (`eostudio/core/prototyping/state_machine.py`).
 - **Responsive overrides that only hide a component reach the CSS**:
   `ResponsiveConfig.generate_media_queries()` skipped every override with no
   properties, so an override whose only change is `visibility = False` (hide
@@ -99,6 +182,20 @@
   started during its second iteration and the two played together. Each clip
   now starts after the previous clip's last iteration plus `gap` (an infinite
   clip still counts as one iteration) (`eostudio/core/animation/timeline.py`).
+- **GIF export with `loop=False` plays once**:
+  `VideoExporter.export_gif()` added `-loop 0` when `ExportConfig.loop` was
+  set and nothing otherwise, but ffmpeg's GIF muxer loops forever by default,
+  so every exported GIF looped, `loop=False` (the default) included. The GIF
+  command now always passes `-loop`: `0` (forever) when `loop` is set, `-1`
+  (play once) when it is not (`eostudio/core/video/export.py`).
+- **Code-quality auto-fix adds `: JSX.Element` only in `.tsx` files**:
+  `CodeQualityChecker.auto_fix()` gave every exported function without a
+  return type a `: JSX.Element` annotation in `.js`, `.jsx` and `.ts` files
+  as well. A type annotation is a SyntaxError in JavaScript, so the agent
+  loop's auto-fix broke every exported function in the `.js`/`.jsx` files it
+  wrote, and in a `.ts` file (which holds no JSX) it gave plain helpers the
+  wrong return type. The annotation is now added in `.tsx` files only
+  (`eostudio/core/ai/code_quality.py`).
 
 ## [3.1.0] - 2026-05-27
 

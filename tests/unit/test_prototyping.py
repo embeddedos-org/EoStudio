@@ -137,6 +137,14 @@ class TestTransitions:
         assert "animate" in props
         assert props["initial"]["y"] == "100%"
 
+    def test_framer_motion_easing_camelcase(self):
+        t = ScreenTransition("a", "b", TransitionType.FADE, easing="ease_in_out")
+        props = t.generate_framer_motion_props()
+        assert props["transition"]["ease"] == "easeInOut"
+        t2 = ScreenTransition("a", "b", TransitionType.FADE, easing="linear")
+        props2 = t2.generate_framer_motion_props()
+        assert props2["transition"]["ease"] == "linear"
+
     def test_serialization(self):
         t = ScreenTransition("a", "b", TransitionType.SCALE, duration=0.4)
         data = t.to_dict()
@@ -237,6 +245,58 @@ class TestStateMachine:
         sm.add_transition(StateTransition("a", "b", trigger="go"))
         sm.send_event("go")
         assert sm.get_variable("entered") is True
+
+    def test_guard_blocks_on_unknown_operator(self):
+        sm = StateMachine()
+        sm.add_state(PrototypeState(name="a", is_initial=True))
+        sm.add_state(PrototypeState(name="b"))
+        sm.add_transition(StateTransition(
+            "a", "b", trigger="go", guard="count LIKE 5"))
+        sm.add_variable(PrototypeVariable("count", 5, VariableType.NUMBER))
+        assert not sm.send_event("go"), "unknown operator should block transition"
+        assert sm.state_name == "a"
+
+    def test_guard_blocks_on_non_numeric_comparison(self):
+        sm = StateMachine()
+        sm.add_state(PrototypeState(name="a", is_initial=True))
+        sm.add_state(PrototypeState(name="b"))
+        sm.add_transition(StateTransition(
+            "a", "b", trigger="go", guard="name > 10"))
+        sm.add_variable(PrototypeVariable("name", "alice", VariableType.STRING))
+        assert not sm.send_event("go"), "non-numeric guard should block transition"
+        assert sm.state_name == "a"
+
+    def test_guard_blocks_on_malformed_condition(self):
+        sm = StateMachine()
+        sm.add_state(PrototypeState(name="a", is_initial=True))
+        sm.add_state(PrototypeState(name="b"))
+        sm.add_transition(StateTransition(
+            "a", "b", trigger="go", guard="a b c d e"))
+        assert not sm.send_event("go"), "malformed guard should block transition"
+        assert sm.state_name == "a"
+
+    def test_guard_blocks_when_the_guard_is_not_a_string(self):
+        # A serialized transition can carry a non-string guard; it has no
+        # .split(), so send_event() raised AttributeError instead of failing
+        # closed. Raised by Sourcery's review of #91.
+        sm = StateMachine()
+        sm.add_state(PrototypeState(name="a", is_initial=True))
+        sm.add_state(PrototypeState(name="b"))
+        sm.add_transition(StateTransition("a", "b", trigger="go", guard=123))
+        assert not sm.send_event("go"), "non-string guard should block transition"
+        assert sm.state_name == "a"
+
+    def test_guard_blocks_on_an_integer_too_large_for_float(self):
+        # float() refuses an int beyond ~1e308, so a counter that grew past it
+        # raised OverflowError out of send_event() rather than blocking.
+        sm = StateMachine()
+        sm.add_state(PrototypeState(name="a", is_initial=True))
+        sm.add_state(PrototypeState(name="b"))
+        sm.add_transition(StateTransition(
+            "a", "b", trigger="go", guard="count > 1"))
+        sm.add_variable(PrototypeVariable("count", 10 ** 400, VariableType.NUMBER))
+        assert not sm.send_event("go"), "unrepresentable number should block transition"
+        assert sm.state_name == "a"
 
 
 # -----------------------------------------------------------------------

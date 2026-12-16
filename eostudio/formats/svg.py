@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from html import escape as _xml_escape
 from typing import Any, Dict, List, Optional
 
 
@@ -48,7 +49,7 @@ class SVGExporter:
                 y = shape.get("y", 0)
                 content = shape.get("content", "")
                 fill = shape.get("fill", "black")
-                lines.append(f'  <text x="{x}" y="{y}" fill="{fill}">{content}</text>')
+                lines.append(f'  <text x="{x}" y="{y}" fill="{fill}">{_xml_escape(str(content))}</text>')
         lines.append("</svg>")
         return "\n".join(lines)
 

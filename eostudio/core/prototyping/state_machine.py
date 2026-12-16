@@ -257,9 +257,14 @@ class StateMachine:
                     return float(actual or 0) <= float(expected)
             elif len(parts) == 1:
                 return bool(self.get_variable(parts[0]))
-        except (ValueError, TypeError):
-            pass
-        return True
+        except (ValueError, TypeError, AttributeError, OverflowError):
+            # AttributeError: a serialized transition whose guard is not a
+            # string has no .split(). OverflowError: float() refuses an int
+            # too large to represent, e.g. a counter variable past 1e308.
+            # Both are malformed guards like the rest, so they fail closed
+            # here instead of escaping through send_event().
+            return False
+        return False
 
     def _execute_action(self, action: Dict[str, Any]) -> None:
         action_type = action.get("type", "")

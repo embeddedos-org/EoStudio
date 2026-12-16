@@ -32,7 +32,6 @@ class StateOverride:
             ComponentState.ACTIVE: ":active",
             ComponentState.FOCUS: ":focus",
             ComponentState.DISABLED: ":disabled",
-            ComponentState.FOCUS: ":focus-visible",
         }
         pseudo = state_map.get(self.state, "")
         if pseudo:

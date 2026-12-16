@@ -141,7 +141,9 @@ class ScreenTransition:
         }
 
         props = variants.get(self.transition_type, variants[TransitionType.FADE])
-        props["transition"] = {"duration": self.duration, "ease": self.easing.replace("_", "")}
+        parts = self.easing.split("_")
+        ease_camel = parts[0] + "".join(p.capitalize() for p in parts[1:])
+        props["transition"] = {"duration": self.duration, "ease": ease_camel}
         return props
 
     def to_dict(self) -> Dict[str, Any]:
