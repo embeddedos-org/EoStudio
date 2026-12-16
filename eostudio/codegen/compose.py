@@ -140,9 +140,13 @@ class ComposeGenerator:
             children = comp.get("children", [])
 
             if ctype == "Button":
-                lines.append(f'{pad}Button(onClick = {{ /* TODO */ }}) {{\n{pad}    Text("{self._kotlin_escape(label)}")\n{pad}}}\n')
+                lines.append(
+                    f'{pad}Button(onClick = {{ /* TODO */ }}) {{\n{pad}    Text("{self._kotlin_escape(label)}")\n{pad}}}\n'
+                )
             elif ctype == "Heading":
-                lines.append(f'{pad}Text("{self._kotlin_escape(label)}", style = MaterialTheme.typography.headlineMedium)\n')
+                lines.append(
+                    f'{pad}Text("{self._kotlin_escape(label)}", style = MaterialTheme.typography.headlineMedium)\n'
+                )
             elif ctype == "Text":
                 lines.append(f'{pad}Text("{self._kotlin_escape(label)}")\n')
             elif ctype == "Input":
@@ -172,7 +176,9 @@ class ComposeGenerator:
                 lines.append(f"{pad}// Image: {src}\n")
             elif ctype == "Card":
                 child_body = (
-                    self._render_composables(children, indent + 4) if children else f'{pad}    Text("{self._kotlin_escape(label)}")\n'
+                    self._render_composables(children, indent + 4)
+                    if children
+                    else f'{pad}    Text("{self._kotlin_escape(label)}")\n'
                 )
                 lines.append(
                     f"{pad}Card(modifier = Modifier.fillMaxWidth()) {{\n"
@@ -210,9 +216,22 @@ class ComposeGenerator:
         return "".join(lines)
 
     @staticmethod
-    def _kotlin_escape(text: str) -> str:
-        """Escape a string for use inside a Kotlin double-quoted literal."""
-        return text.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
+    def _kotlin_escape(text: Any) -> str:
+        """Escape a value for use inside a Kotlin double-quoted literal.
+
+        Accepts any value. Non-string inputs are rendered with ``str()`` first,
+        matching the behaviour of the f-string interpolation this replaced, so
+        a numeric or ``None`` label still generates rather than raising.
+        """
+        return (
+            str(text)
+            .replace("\\", "\\\\")
+            .replace('"', '\\"')
+            .replace("$", "\\$")
+            .replace("\r\n", "\\n")
+            .replace("\n", "\\n")
+            .replace("\r", "\\n")
+        )
 
     @staticmethod
     def _class_name(name: str) -> str:
