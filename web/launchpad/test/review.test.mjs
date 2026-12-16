@@ -92,6 +92,10 @@ test("9: the simulator uses MicroPython's int and 32-bit float semantics", async
   assert.deepEqual(out, ["equal", "5", "5.0"]);
   assert.equal(pyFormat(num(0.1, true)), "0.1");
   assert.equal(pyFormat(num(1e21, true)), "1e+21");
+  assert.equal(pyFormat(num(1234567, true)), "1234567.0");
+  // The page reads simulator variables as plain numbers (AI panel readings).
+  assert.equal(sim.numberOf("f"), 5);
+  assert.equal(sim.numberOf("missing"), null);
 });
 
 test("10/11: big KiCad files do not overflow the stack; KiCad 7 bare hide is honoured", () => {

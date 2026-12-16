@@ -1514,7 +1514,7 @@ function renderHardware() {
 // The current value of a model input: from the running program, or else from
 // the simulated sensor a "read" block stores into that variable.
 function inputValue(name) {
-  if (state.sim && state.sim.vars.has(name)) return Number(state.sim.vars.get(name));
+  if (state.sim && state.sim.numberOf(name) !== null) return state.sim.numberOf(name);
   const find = (list) => {
     for (const b of list) {
       if (b.type === "read" && b.params.into === name) return b.params.part;

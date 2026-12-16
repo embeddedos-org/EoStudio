@@ -40,6 +40,7 @@ export function pyFormat(v) {
     return s;
   }
   if (s.includes(".")) s = s.replace(/0+$/, "").replace(/\.$/, ".0");
+  else s += ".0"; // e.g. 1234567 (7 significant digits, no point yet)
   return s;
 }
 
@@ -115,6 +116,14 @@ export class Simulator {
     if (typeof v === "number") return num(v, !Number.isInteger(v));
     if (/^-?\d/.test(v)) return num(Number(v), String(v).includes("."));
     return this.vars.has(v) ? this.vars.get(v) : num(0, false);
+  }
+
+  // A variable as a plain number for the page (AI panel readings), or null
+  // if it is unset or holds a label.
+  numberOf(name) {
+    if (!this.vars.has(name)) return null;
+    const v = this.vars.get(name);
+    return isNum(v) ? v.n : null;
   }
 
   // The plain number of a value (labels compare as text elsewhere).

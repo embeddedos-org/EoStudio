@@ -69,6 +69,7 @@ def test_cli_show_and_extract(tmp_path: Path) -> None:
     out = runner.invoke(cli, ["launchpad", "extract", str(FIXTURE), "-o", str(tmp_path)])
     assert out.exit_code == 0, out.output
     assert (tmp_path / "main.py").exists()
+    assert "code stored in the file next to its blocks" in out.output
     plain = tmp_path / "plain.EoStudio"
     EoStudioProject(name="plain").save(str(plain))
     refused = runner.invoke(cli, ["launchpad", "show", str(plain)])

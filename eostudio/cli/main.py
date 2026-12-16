@@ -1107,9 +1107,14 @@ def launchpad_extract(path: str, output: str) -> None:
     from eostudio.formats.launchpad import LaunchpadError, extract, load_launchpad
 
     try:
-        written = extract(load_launchpad(path), output)
+        lp = load_launchpad(path)
+        written = extract(lp, output)
     except (LaunchpadError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
+    if lp.mode == "blocks":
+        click.echo(
+            "main.py is the code stored in the file next to its blocks; check it is what the blocks show in the Launchpad."
+        )
     for p in written:
         click.echo(f"wrote {p}")
 
