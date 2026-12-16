@@ -17,6 +17,11 @@ What the repository contains today (each item cites the path that holds it):
 - Developer tools: build-system detection and dispatch, an ebuild front end, a test runner, API and database clients, containers, CI/CD helpers, remote SSH, profiling and live preview ([`eostudio/core/devtools/`](../../eostudio/core/devtools/)).
 - Optional AI assistance with OpenAI, Anthropic or a local Ollama backend ([`eostudio/core/ai/`](../../eostudio/core/ai/)).
 - A plugin base class, marketplace model and two bundled plugins for EoSim and eOffice ([`eostudio/plugins/`](../../eostudio/plugins/)).
+- Three agent skills and the org-wide skills format description ([`skills/`](../../skills/), [`docs/agent-skills-catalog.md`](../agent-skills-catalog.md)), and role briefs for engineering agents ([`.ai/`](../../.ai/), [`AGENTS.md`](../../AGENTS.md)).
+- Design-side libraries for UI flow, animation, prototyping, geometry, UML, specifications, scaffolding, video and dashboards ([`eostudio/core/`](../../eostudio/core/)).
+- Packaging for containers and a hosted deployment ([`Dockerfile`](../../Dockerfile), [`docker-compose.yml`](../../docker-compose.yml), [`enterprise/`](../../enterprise/)).
+
+All 37 subsystems are described one by one in [COMPONENT-DESIGN.md](COMPONENT-DESIGN.md#subsystems).
 
 ## Out of scope
 
@@ -51,6 +56,8 @@ flowchart TB
   plugins -.->|"Python import, optional"| eosim["EoSim package"]
   plugins -.->|"HTTP localhost:3001, optional"| eoffice["eOffice backend"]
   core -.->|"optional extras"| llm["AI model backends: OpenAI, Anthropic, Ollama"]
+  skills["Agent skills: skills/"] -.->|"read by"| agents["External coding agents"]
+  core -.->|"EoS display backend (unplaced)"| eosdev["EoS system with libeos_display"]
   ci["GitHub Actions: .github/workflows/"] --> eostudio_repo
   ci -->|"release.yml"| orch["ebuild reusable orchestrator @v1"]
 ```
@@ -59,11 +66,12 @@ flowchart TB
 
 | Target | Where defined | Status |
 | --- | --- | --- |
-| Python package (setuptools, Python 3.10 or newer) | [`pyproject.toml`](../../pyproject.toml) | Installed with `pip install -e ".[dev]"` in CI ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)). Not published on PyPI (comment in `ci.yml` security job) |
+| Python package (setuptools, Python 3.10 or newer) | [`pyproject.toml`](../../pyproject.toml) | Installed with `pip install -e ".[dev]"` in CI ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)). No package-registry publication is verified |
 | Desktop GUI | [`eostudio/gui/app.py`](../../eostudio/gui/app.py), [`eostudio/platform/tkinter_backend.py`](../../eostudio/platform/tkinter_backend.py) | Needs Tkinter and a display ([`README.md`](../../README.md)) |
 | Other display backends: web canvas, PWA, Electron, macOS, EoS | [`eostudio/platform/`](../../eostudio/platform/) | Selected by `PlatformDetector` from environment variables such as `EOSTUDIO_WEB` and `EOS_DISPLAY` ([`eostudio/platform/__init__.py`](../../eostudio/platform/__init__.py)); end-to-end use not verified |
 | Container image | [`Dockerfile`](../../Dockerfile), [`docker-compose.yml`](../../docker-compose.yml) | The image's default command prints CLI help. The compose service runs a `dashboard` subcommand that the CLI does not define (see [Gaps](#gaps)) |
-| Helm chart | [`enterprise/helm/Chart.yaml`](../../enterprise/helm/Chart.yaml) | Not exercised by any workflow; not verified |
+| Enterprise image and Helm chart | [`enterprise/docker/Dockerfile`](../../enterprise/docker/Dockerfile), [`enterprise/helm/Chart.yaml`](../../enterprise/helm/Chart.yaml), [`enterprise/helm/values.yaml`](../../enterprise/helm/values.yaml) | Hosted EoStudio on Docker or Kubernetes; not exercised by any workflow; not verified; no placement in the design (see [COMPONENT-DESIGN.md](COMPONENT-DESIGN.md#gaps)) |
+| EoS system display | [`eostudio/platform/eos_backend.py`](../../eostudio/platform/eos_backend.py), [`eostudio/platform/eos_display.py`](../../eostudio/platform/eos_display.py) | Selected when `EOS_DISPLAY`, `/proc/eos` or `EOS_ROOT` is present; needs `libeos_display` from an eos build; not verified; conflicts with ADR-201 decision 3 (gap) |
 | Product page and MkDocs site | [`docs/site/`](../site/), [`mkdocs.yml`](../../mkdocs.yml), [`.github/workflows/deploy-pages.yml`](../../.github/workflows/deploy-pages.yml) | Deployed on push to `master` when `docs/site/**` changes |
 | Release artefacts | [`.github/workflows/release.yml`](../../.github/workflows/release.yml) | Tag-triggered call to the ebuild reusable orchestrator at `@v1`; `embeddedos-org/ebuild` has no `v1` ref and no `.github/workflows/_reusable-orchestrator.yml` on its default branch (GitHub API returned 404 for both on 2026-12-15). No release of the current package version is verified (see [EXECUTION-FLOW.md](EXECUTION-FLOW.md)) |
 
@@ -75,6 +83,10 @@ flowchart TB
 - Hardware: a Tkinter hardware editor for schematic capture, PCB layout, board configuration and BOM exists ([`eostudio/gui/editors/hardware_editor.py`](../../eostudio/gui/editors/hardware_editor.py)), and firmware-project and device-tree generators exist ([`eostudio/codegen/hardware.py`](../../eostudio/codegen/hardware.py), [`eostudio/codegen/device_tree.py`](../../eostudio/codegen/device_tree.py)). None of these is the PhysicalAI-CAD workspace.
 - Simulation: `EoSimBridge` is a stub ([`eostudio/core/simulation/eosim_bridge.py`](../../eostudio/core/simulation/eosim_bridge.py)).
 - Test suite: `pytest` over `tests/` on Ubuntu, Windows and macOS with Python 3.10 to 3.12 ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)). The CI run for e99e637 on `master` concluded success (observed with `gh run list` on 2026-12-15). No coverage percentage is claimed here; the CI gate is `--cov-fail-under=35`.
+
+## Place in the design flows
+
+EoStudio appears in the organisation design as the node ST "Engineering entry: EoStudio, CLI, Web Lab proposed" (`diagrams/01-ecosystem.mmd`), the node IDE "EoStudio" with an edge to ebuild (`diagrams/02-ownership-and-dependencies.mmd`), stages 1 to 4 of the end-to-end flow, the "Draft editing and preview" authority in zone Z5, the Build/SDK/CI catalog cluster, register V1034 and contracts EC05 (consumer) and EC13 (producer). Every row, with its status and evidence, is in the [design-flow traceability table](README.md#design-flow-traceability).
 
 ## Target state (v10.2.1)
 
@@ -92,4 +104,6 @@ flowchart TB
 | --- | --- | --- |
 | Most CLI commands fail; the project `new` and `export` commands import modules that do not exist, and CLI tests only call `--help` and `--version` | [`README.md`](../../README.md) "Status"; `eostudio/cli/main.py` (`new` imports `eostudio.core.project`, `export` imports `eostudio.core.exporter`, neither present); [`tests/integration/test_project.py`](../../tests/integration/test_project.py) `TestCLISmokeTests` | [EoStudio#151](https://github.com/embeddedos-org/EoStudio/issues/151) (EOSTUDIO-05); prerequisite of EB:B10 and EI25 |
 | PhysicalAI-CAD workspace and Web Lab do not exist | No such module under [`eostudio/`](../../eostudio/); organisation glossary "PhysicalAI-CAD", "Web Lab" | EI25 ([EoStudio#152](https://github.com/embeddedos-org/EoStudio/issues/152)), EB:B10 ([EoStudio#148](https://github.com/embeddedos-org/EoStudio/issues/148)) |
+| The EoS display backend places the EoStudio GUI on an EoS system, outside the engineering plane (ADR-201 decision 3) | [`eos_backend.py`](../../eostudio/platform/eos_backend.py), [`eos_display.py`](../../eostudio/platform/eos_display.py) | tracked in [EoStudio#154](https://github.com/embeddedos-org/EoStudio/issues/154) (see [COMPONENT-DESIGN.md](COMPONENT-DESIGN.md#gaps)) |
+| Hosted and enterprise deployment has no placement in the design | [`enterprise/`](../../enterprise/) | tracked in [EoStudio#154](https://github.com/embeddedos-org/EoStudio/issues/154) (see [COMPONENT-DESIGN.md](COMPONENT-DESIGN.md#gaps)) |
 | The compose deployment runs a CLI subcommand that does not exist (`dashboard`) | [`docker-compose.yml`](../../docker-compose.yml) `command:`; no `dashboard` command in [`eostudio/cli/main.py`](../../eostudio/cli/main.py) | [EoStudio#154](https://github.com/embeddedos-org/EoStudio/issues/154) |
