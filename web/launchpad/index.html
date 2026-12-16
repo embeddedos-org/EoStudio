@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>EoStudio Web Launchpad</title>
+    <meta
+      name="description"
+      content="Program a Raspberry Pi Pico from the browser with EoStudio: play missions, build with blocks or Python, run on the board, earn badges, export the project. No account, nothing to install."
+    />
+    <link rel="icon" href="assets/embeddedos-logo-mark.webp" type="image/webp" />
+    <link rel="stylesheet" href="launchpad.css" />
+    <script type="module" src="js/app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="EoStudio Web Launchpad home">
+        <img src="assets/embeddedos-logo-mark.webp" alt="" width="30" height="30" />
+        <span>EoStudio <span class="muted">Web Launchpad</span></span>
+      </a>
+      <nav class="toplinks" aria-label="Links">
+        <a href="https://github.com/embeddedos-org/EoStudio" rel="noopener">Desktop EoStudio</a>
+        <a href="https://www.embeddedos.org/" rel="noopener">EmbeddedOS</a>
+      </nav>
+      <div id="player" class="player" title="Your progress is kept in this browser">
+        <span class="player-rank" id="player-rank">Cadet</span>
+        <span class="xpbar" aria-hidden="true"><span id="xpbar-fill" class="xpbar-fill"></span></span>
+        <span class="player-xp"><span id="player-xp">0</span> XP</span>
+      </div>
+      <span id="status" class="status" role="status" aria-live="polite">Not connected</span>
+    </header>
+
+    <p id="browser-warning" class="banner" hidden>
+      This browser cannot talk to a board. Connecting needs Web Serial, which desktop Chrome and
+      Edge have. You can still play missions in the editor, export and open projects here.
+    </p>
+
+    <main>
+      <!-- Launch -->
+      <section id="screen-launch" class="screen" aria-labelledby="launch-title">
+        <div class="hero">
+          <div class="hero-copy">
+            <span class="eyebrow">EoStudio · Physical AI starts here</span>
+            <h1 id="launch-title">Build for your board, <span class="accent">right in the browser.</span></h1>
+            <p class="lede">
+              Design a physical-AI device on a 3D workbench: pick any MicroPython board, wire up
+              sensors, motors and lights, program it with blocks or Python, teach it to recognise
+              situations, and run it virtually or on the real board. No account, nothing to install.
+            </p>
+            <ol class="flow" aria-label="How it works">
+              <li><b>01</b>Choose any board</li>
+              <li><b>02</b>Wire up parts</li>
+              <li><b>03</b>Program &amp; teach AI</li>
+              <li><b>04</b>Run it in 3D</li>
+              <li><b>05</b>Flash the real board</li>
+            </ol>
+          </div>
+          <div id="hero-art" class="hero-art" aria-hidden="true">
+            <div id="hero-3d" class="hero-3d"></div>
+            <span class="hero-hint">Drag to spin</span>
+            <svg class="board-art" viewBox="0 0 220 420" role="presentation">
+              <defs>
+                <linearGradient id="pcb" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#16161a" />
+                  <stop offset="1" stop-color="#0b0b0d" />
+                </linearGradient>
+              </defs>
+              <rect x="20" y="10" width="180" height="400" rx="16" fill="url(#pcb)" stroke="#2e2e33" stroke-width="2" />
+              <rect x="80" y="0" width="60" height="34" rx="5" fill="#1c1c1f" stroke="#3a3a40" />
+              <g class="pins">
+                <circle cx="36" cy="60" r="5" /><circle cx="36" cy="92" r="5" /><circle cx="36" cy="124" r="5" />
+                <circle cx="36" cy="156" r="5" /><circle cx="36" cy="188" r="5" /><circle cx="36" cy="220" r="5" />
+                <circle cx="36" cy="252" r="5" /><circle cx="36" cy="284" r="5" /><circle cx="36" cy="316" r="5" />
+                <circle cx="36" cy="348" r="5" /><circle cx="36" cy="380" r="5" />
+                <circle cx="184" cy="60" r="5" /><circle cx="184" cy="92" r="5" /><circle cx="184" cy="124" r="5" />
+                <circle cx="184" cy="156" r="5" /><circle cx="184" cy="188" r="5" /><circle cx="184" cy="220" r="5" />
+                <circle cx="184" cy="252" r="5" /><circle cx="184" cy="284" r="5" /><circle cx="184" cy="316" r="5" />
+                <circle cx="184" cy="348" r="5" /><circle cx="184" cy="380" r="5" />
+              </g>
+              <g class="traces">
+                <path d="M41 124 H70 V170 H82" /><path d="M41 220 H62 V200 H82" />
+                <path d="M179 156 H150 V180 H138" /><path d="M179 284 H156 V230 H138" />
+                <path d="M110 250 V300 H150 V348 H179" /><path d="M95 250 V330 H41" />
+              </g>
+              <rect class="chip" x="82" y="160" width="56" height="90" rx="6" />
+              <text x="110" y="210" class="chip-label" text-anchor="middle">EoS</text>
+              <rect x="138" y="62" width="22" height="16" rx="3" class="btn-boot" />
+              <circle class="led" cx="68" cy="70" r="7" />
+              <circle class="led-glow" cx="68" cy="70" r="20" />
+            </svg>
+            <div class="code-float">
+              <span class="k">while</span> True:<br />
+              &nbsp;&nbsp;led.toggle()<br />
+              &nbsp;&nbsp;time.sleep(<span class="n">0.5</span>)
+            </div>
+          </div>
+        </div>
+
+        <div id="resume" class="resume" hidden>
+          <span>Pick up where you left off: <strong id="resume-name"></strong></span>
+          <button id="resume-open" class="btn primary" type="button">Continue</button>
+        </div>
+
+        <h2 class="step"><span class="step-n">1</span> Choose your board</h2>
+        <div id="board-list" class="board-list" role="radiogroup" aria-label="Board"></div>
+        <div class="row">
+          <label class="btn ghost" for="import-profile">+ Add any MicroPython board (profile file)…</label>
+          <input id="import-profile" class="visually-hidden" type="file" accept=".json,application/json" />
+          <a class="fine link" href="https://github.com/embeddedos-org/EoStudio/blob/master/web/launchpad/profiles/README.md" rel="noopener">How to describe a board</a>
+        </div>
+
+        <div class="step-row">
+          <h2 class="step"><span class="step-n">2</span> Pick a mission</h2>
+          <span id="mission-count" class="muted mono"></span>
+        </div>
+        <div id="starter-list" class="mission-grid"></div>
+
+        <h2 class="step"><span class="step-n">★</span> Your badges</h2>
+        <div id="badge-list" class="badge-list"></div>
+
+        <div id="cad-section">
+          <h2 class="step"><span class="step-n">⌗</span> Hardware CAD</h2>
+          <p class="fine">
+            Open a KiCad board in the browser: layers, footprints, tracks and vias. Boards published
+            under All Rights Reserved are view-only; your own files can be exported.
+          </p>
+          <div id="cad-site">
+            <div id="cad-list" class="cad-grid"></div>
+          </div>
+          <div class="row">
+            <label class="btn" for="open-pcb">Open a KiCad board or schematic…</label>
+            <input id="open-pcb" class="visually-hidden" type="file" accept=".kicad_pcb,.kicad_sch" />
+          </div>
+        </div>
+
+        <div class="freebuild">
+          <div>
+            <h3>Free build</h3>
+            <p class="muted">An empty project, no objectives. Or open an <code>.EoStudio</code> file you exported earlier.</p>
+          </div>
+          <div class="row tight">
+            <button id="blank-project" class="btn" type="button">Start free build</button>
+            <label class="btn" for="open-file-launch">Open a project file…</label>
+            <input id="open-file-launch" class="visually-hidden" type="file" accept=".EoStudio,.eostudio,.json,application/json" />
+          </div>
+        </div>
+        <p class="fine">
+          Everything stays in this browser: opening a file reads it here, nothing is uploaded, and
+          your XP and badges are stored only on this device.
+        </p>
+      </section>
+
+      <!-- Editor -->
+      <section id="screen-editor" class="screen" hidden aria-label="Editor">
+        <div class="toolbar" role="toolbar" aria-label="Project">
+          <button id="back" class="btn ghost" type="button" title="Back to missions">← Missions</button>
+          <label class="visually-hidden" for="project-name">Project name</label>
+          <input id="project-name" class="name-input" type="text" maxlength="80" />
+          <span id="board-name" class="chip"></span>
+          <span class="spacer"></span>
+          <div class="tool-group" aria-label="Board">
+            <label class="visually-hidden" for="run-target">Run on</label>
+            <select id="run-target" class="btn select" title="Where Run runs the program"></select>
+            <button id="setup-board" class="btn" type="button">Set up board</button>
+            <button id="connect" class="btn" type="button" hidden>Connect</button>
+            <button id="run" class="btn primary" type="button" title="Runs on your board when one is connected, otherwise on the virtual board">▶ Run</button>
+            <button id="stop" class="btn" type="button">■ Stop</button>
+            <button id="save-board" class="btn" type="button" title="Write main.py so it runs at every power-up">Save to board</button>
+          </div>
+          <div class="tool-group" aria-label="Files">
+            <label class="btn" for="open-file">Open</label>
+            <input id="open-file" class="visually-hidden" type="file" accept=".EoStudio,.eostudio,.json,application/json" />
+            <label class="visually-hidden" for="export-menu">Export</label>
+            <select id="export-menu" class="btn select">
+              <option value="" selected>Export…</option>
+              <option value="project">Project (.EoStudio, for desktop EoStudio)</option>
+              <option value="python">MicroPython (main.py)</option>
+              <option value="eos">EoS C project for ebuild (.zip)</option>
+              <option value="cad">Hardware files: BOM, wiring, KiCad netlist (.zip)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="workspace">
+          <aside id="palette" class="panel palette" aria-label="Blocks, hardware and AI">
+            <div class="side-tabs" role="tablist" aria-label="Panel">
+              <button id="stab-blocks" class="tab" type="button" role="tab" aria-selected="true" aria-controls="spane-blocks">Blocks</button>
+              <button id="stab-hw" class="tab" type="button" role="tab" aria-selected="false" aria-controls="spane-hw">Hardware</button>
+              <button id="stab-ai" class="tab" type="button" role="tab" aria-selected="false" aria-controls="spane-ai">AI</button>
+            </div>
+            <div id="spane-blocks" role="tabpanel" aria-labelledby="stab-blocks">
+              <p class="fine">Drag a block into the program, or click it to add it to the highlighted spot.</p>
+              <div id="palette-groups"></div>
+            </div>
+            <div id="spane-hw" role="tabpanel" aria-labelledby="stab-hw" hidden>
+              <div id="hw-board" class="hw-board"></div>
+              <div id="hw-parts" class="hw-parts"></div>
+              <h2 class="panel-title spaced">Add a part</h2>
+              <p class="fine">Each part gets a free pin that can do what it needs. Change pins below.</p>
+              <div id="hw-library"></div>
+            </div>
+            <div id="spane-ai" role="tabpanel" aria-labelledby="stab-ai" hidden>
+              <p class="fine">
+                Teach the board to recognise situations from its sensors. Record examples of each label,
+                then use “AI: classify” in the program. The model runs on the board itself.
+              </p>
+              <div id="ai-models" class="hw-parts"></div>
+              <form id="ai-new" class="ai-new">
+                <h2 class="panel-title spaced">New model</h2>
+                <label class="field"><span>Name</span><input class="param var" name="name" required maxlength="24" placeholder="room" spellcheck="false" /></label>
+                <label class="field"><span>Inputs (variables)</span><input class="param var" name="inputs" required placeholder="light, temp" spellcheck="false" /></label>
+                <label class="field"><span>Labels</span><input class="param var" name="labels" required placeholder="comfy, too hot, too dark" /></label>
+                <button class="btn primary small" type="submit">Create model</button>
+              </form>
+            </div>
+          </aside>
+
+          <section class="panel program" aria-label="Program">
+            <div class="panel-head">
+              <h2 class="panel-title">Program</h2>
+              <div class="seg" role="group" aria-label="Edit with">
+                <button id="mode-blocks" class="seg-btn" type="button" aria-pressed="true">Blocks</button>
+                <button id="mode-code" class="seg-btn" type="button" aria-pressed="false">Python</button>
+              </div>
+            </div>
+            <div id="blocks-view">
+              <p class="fine">Runs once, from the top. <span id="target-hint"></span></p>
+              <div id="program" class="block-list root"></div>
+            </div>
+            <div id="code-view" hidden>
+              <p class="fine">You are writing Python yourself. Switching back to blocks discards these edits.</p>
+              <label class="visually-hidden" for="code-edit">Python program</label>
+              <textarea id="code-edit" class="code" spellcheck="false" autocomplete="off"></textarea>
+            </div>
+            <ul id="errors" class="errors" aria-live="polite"></ul>
+          </section>
+
+          <section class="panel side" aria-label="Mission and output">
+            <div id="mission-panel" class="mission-panel" hidden>
+              <div class="mission-head">
+                <span id="mission-tag" class="mission-tag"></span>
+                <span id="mission-score" class="mono muted"></span>
+              </div>
+              <h2 id="mission-title" class="mission-title"></h2>
+              <div class="meter" aria-hidden="true"><span id="mission-meter" class="meter-fill"></span></div>
+              <ol id="objectives" class="objectives"></ol>
+            </div>
+            <div class="viewer">
+              <div class="tabs" role="tablist" aria-label="View">
+                <button id="tab-board" class="tab" type="button" role="tab" aria-selected="true" aria-controls="pane-board">Virtual board</button>
+                <button id="tab-python" class="tab" type="button" role="tab" aria-selected="false" aria-controls="pane-python">Python</button>
+                <span id="sim-state" class="sim-state">Idle</span>
+              </div>
+              <div id="pane-board" role="tabpanel" aria-labelledby="tab-board">
+                <div id="sim-stage" class="sim-stage">
+                  <span class="sim-hint">Drag to turn · scroll to zoom · click a button to press it</span>
+                </div>
+                <div id="analog-controls" class="analog-controls"></div>
+                <p id="sim-fallback" class="fine" hidden>
+                  This browser cannot draw 3D, so the virtual board shows its output in the console only.
+                </p>
+              </div>
+              <div id="pane-python" role="tabpanel" aria-labelledby="tab-python" hidden>
+                <pre id="code-preview" class="code preview" tabindex="0" aria-label="Generated Python"></pre>
+              </div>
+            </div>
+            <div class="panel-head">
+              <h2 class="panel-title">Console</h2>
+              <button id="clear-console" class="btn ghost small" type="button">Clear</button>
+            </div>
+            <pre id="console" class="console" tabindex="0" aria-live="polite" aria-label="Board output"></pre>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <!-- Hardware CAD viewer -->
+    <section id="screen-cad" class="screen" hidden aria-label="Hardware CAD viewer">
+      <div class="toolbar" role="toolbar" aria-label="Board">
+        <button id="cad-back" class="btn ghost" type="button">← Back</button>
+        <strong id="cad-title" class="cad-title"></strong>
+        <span id="cad-licence" class="chip"></span>
+        <div id="cad-switch" class="seg" role="group" aria-label="View" hidden>
+          <button id="cad-show-pcb" class="seg-btn" type="button" aria-pressed="true">PCB</button>
+          <button id="cad-show-sch" class="seg-btn" type="button" aria-pressed="false">Schematic</button>
+        </div>
+        <span class="spacer"></span>
+        <span id="cad-stats" class="muted small mono"></span>
+        <div class="tool-group">
+          <button id="cad-zoom-in" class="btn" type="button" aria-label="Zoom in">＋</button>
+          <button id="cad-zoom-out" class="btn" type="button" aria-label="Zoom out">－</button>
+          <button id="cad-reset" class="btn" type="button">Fit</button>
+          <button id="cad-export" class="btn primary" type="button" hidden>Export SVG</button>
+        </div>
+      </div>
+      <div class="cad-workspace">
+        <aside class="panel cad-side">
+          <h2 class="panel-title">Layers</h2>
+          <div id="cad-layers" class="cad-layers"></div>
+          <div id="cad-licence-box" class="cad-licence" hidden>
+            <h2 class="panel-title spaced">Licence</h2>
+            <pre id="cad-licence-text"></pre>
+          </div>
+        </aside>
+        <div id="cad-view" class="panel cad-view" aria-label="Board drawing"></div>
+      </div>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <dialog id="celebrate" class="celebrate" aria-labelledby="celebrate-title">
+      <div class="burst" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="medal" aria-hidden="true"><span id="celebrate-icon">★</span></div>
+      <p class="eyebrow">Mission complete</p>
+      <h2 id="celebrate-title"></h2>
+      <p id="celebrate-text" class="muted"></p>
+      <form method="dialog" class="row center">
+        <button class="btn" value="stay">Keep building</button>
+        <button id="celebrate-next" class="btn primary" value="next">Next mission →</button>
+      </form>
+    </dialog>
+
+    <dialog id="setup-dialog" aria-labelledby="setup-title">
+      <form method="dialog">
+        <h2 id="setup-title">Set up your <span id="setup-board-name"></span></h2>
+        <p>Do this once per board. It installs MicroPython, which runs the programs you build here.</p>
+        <ol id="setup-steps" class="setup-steps"></ol>
+        <p><a id="setup-firmware" href="https://micropython.org/download/" rel="noopener" target="_blank">micropython.org/download</a></p>
+        <p class="fine">Already have MicroPython on the board? Skip straight to Connect.</p>
+        <div class="row end">
+          <button class="btn primary" value="close">Done</button>
+        </div>
+      </form>
+    </dialog>
+
+    <noscript><p class="banner">The launchpad needs JavaScript.</p></noscript>
+  </body>
+</html>

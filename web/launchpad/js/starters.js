@@ -1,0 +1,357 @@
+// Missions: starter projects with objectives. Each is original EmbeddedOS
+// content under the repository's MIT licence, so every one may be opened,
+// remixed and exported.
+//
+// An objective's `check` receives { project, events, blocks } where `blocks`
+// is every block in the program, nested ones included, and `events` holds
+// what happened while the mission was open: ran (on the virtual or a real
+// board), saved, exported, pressed (a virtual button) and analog (the knob).
+
+import { makeBlock } from "./core.js";
+import { BOARD_PROFILES, autoPins } from "./hw.js";
+
+// Parts for a mission on the chosen board: fixed names, pins picked from the
+// board's free pins with the right capability. Null if the board lacks them.
+function kit(profile, parts) {
+  const hw = [];
+  for (const [id, type] of parts) {
+    const pins = autoPins(type, profile, hw);
+    if (!pins) return null;
+    hw.push({ id, type, pins });
+  }
+  return hw;
+}
+
+const ran = {
+  id: "ran",
+  text: "Press Run: on the virtual board or a real one",
+  check: ({ events }) => events.has("ran"),
+};
+const kept = {
+  id: "kept",
+  text: "Save it to your board, or export it",
+  check: ({ events }) => events.has("saved") || events.has("exported"),
+};
+const exported = {
+  id: "exported",
+  text: "Export the project for desktop EoStudio",
+  check: ({ events }) => events.has("exported"),
+};
+
+export const STARTERS = [
+  {
+    id: "blink",
+    title: "Blink",
+    badge: "First Light",
+    color: "amber",
+    summary: "Flash the on-board LED. The first program on any board.",
+    needs: "Just the board.",
+    objectives: [
+      ran,
+      {
+        id: "faster",
+        text: "Make it blink faster: set wait below 0.5 s",
+        check: ({ blocks }) => blocks.some((b) => b.type === "wait" && b.params.seconds < 0.5),
+      },
+      kept,
+    ],
+    build: () => {
+      const loop = makeBlock("forever");
+      loop.body.push(makeBlock("toggle_pin", { pin: "LED" }), makeBlock("wait", { seconds: 0.5 }));
+      return [loop];
+    },
+  },
+  {
+    id: "countdown",
+    title: "Countdown",
+    badge: "Loop Master",
+    color: "purple",
+    summary: "Blink a few times, then say hello. Learn repeat and print.",
+    needs: "Just the board.",
+    objectives: [
+      ran,
+      {
+        id: "five",
+        text: "Change repeat to count 5 times",
+        check: ({ blocks }) => blocks.some((b) => b.type === "repeat" && b.params.times === 5),
+      },
+      {
+        id: "message",
+        text: "Print your own message instead of the default",
+        check: ({ blocks }) =>
+          blocks.some((b) => b.type === "print" && b.params.text.trim() && b.params.text !== "Hello from EoStudio"),
+      },
+      exported,
+    ],
+    build: () => {
+      const rep = makeBlock("repeat", { times: 3 });
+      rep.body.push(
+        makeBlock("set_pin", { pin: "LED", value: "on" }),
+        makeBlock("wait", { seconds: 0.3 }),
+        makeBlock("set_pin", { pin: "LED", value: "off" }),
+        makeBlock("wait", { seconds: 0.3 }),
+      );
+      return [rep, makeBlock("print", { text: "Hello from EoStudio" })];
+    },
+  },
+  {
+    id: "button-light",
+    title: "Button light",
+    badge: "Reflexes",
+    color: "teal",
+    summary: "Light the LED while a button is held down.",
+    needs: "A push button between GP15 and GND.",
+    objectives: [
+      ran,
+      {
+        id: "press",
+        text: "Press the button on the virtual board while it runs",
+        check: ({ events }) => events.has("pressed"),
+      },
+      {
+        id: "say-pressed",
+        text: "Add a print block inside “if button pressed”",
+        check: ({ blocks }) =>
+          blocks.some(
+            (b) => b.type === "if_button" && b.params.state === "pressed" && b.body.some((c) => c.type === "print"),
+          ),
+      },
+      kept,
+    ],
+    build: () => {
+      const loop = makeBlock("forever");
+      const pressed = makeBlock("if_button", { pin: "GP15", state: "pressed" });
+      pressed.body.push(makeBlock("set_pin", { pin: "LED", value: "on" }));
+      const released = makeBlock("if_button", { pin: "GP15", state: "released" });
+      released.body.push(makeBlock("set_pin", { pin: "LED", value: "off" }));
+      loop.body.push(pressed, released, makeBlock("wait", { seconds: 0.02 }));
+      return [loop];
+    },
+  },
+  {
+    id: "light-meter",
+    title: "Sensor reader",
+    badge: "Data Scout",
+    color: "green",
+    summary: "Print an analog reading and watch it change in the console.",
+    needs: "A potentiometer or light sensor on GP26.",
+    objectives: [
+      ran,
+      {
+        id: "turn",
+        text: "Turn the sensor knob while it runs",
+        check: ({ events }) => events.has("analog"),
+      },
+      {
+        id: "quick",
+        text: "Read 4 times a second: wait 0.25 s or less",
+        check: ({ blocks }) => blocks.some((b) => b.type === "wait" && b.params.seconds <= 0.25),
+      },
+      exported,
+    ],
+    build: () => {
+      const loop = makeBlock("forever");
+      loop.body.push(makeBlock("print_analog", { pin: "GP26" }), makeBlock("wait", { seconds: 0.5 }));
+      return [loop];
+    },
+  },
+  {
+    id: "fade",
+    title: "Fade",
+    badge: "Dimmer Switch",
+    color: "amber",
+    summary: "Step an LED through brightness levels with PWM.",
+    needs: "An LED and 330 Ω resistor on GP15.",
+    objectives: [
+      ran,
+      {
+        id: "six-steps",
+        text: "Add a sixth brightness step",
+        check: ({ blocks }) => blocks.filter((b) => b.type === "pwm").length >= 6,
+      },
+      kept,
+    ],
+    build: () => {
+      const loop = makeBlock("forever");
+      for (const percent of [0, 25, 50, 75, 100]) {
+        loop.body.push(makeBlock("pwm", { pin: "GP15", percent }), makeBlock("wait", { seconds: 0.2 }));
+      }
+      return [loop];
+    },
+  },
+  {
+    id: "night-light",
+    title: "Night light",
+    badge: "Light Keeper",
+    color: "teal",
+    summary: "A light sensor switches a lamp on when it gets dark. Your first sensor-to-actuator loop.",
+    needs: "A light sensor (LDR) and an LED. Any board.",
+    objectives: [
+      ran,
+      {
+        id: "dark",
+        text: "Make it dark: drag the light sensor down while it runs",
+        check: ({ events }) => events.has("analog"),
+      },
+      {
+        id: "threshold",
+        text: "Make it switch on sooner: change 30 to 50",
+        check: ({ blocks }) => blocks.some((b) => b.type === "if_compare" && b.params.b === "50"),
+      },
+      kept,
+    ],
+    hardware: (profile = BOARD_PROFILES.pico) => kit(profile, [["light1", "light"], ["lamp1", "led"]]),
+    build: () => {
+      const loop = makeBlock("forever");
+      const dark = makeBlock("if_compare", { a: "level", op: "<", b: "30" });
+      dark.body.push(makeBlock("set_part", { part: "lamp1", value: "100" }));
+      const bright = makeBlock("if_compare", { a: "level", op: ">=", b: "30" });
+      bright.body.push(makeBlock("set_part", { part: "lamp1", value: "0" }));
+      loop.body.push(makeBlock("read", { part: "light1", into: "level" }), dark, bright, makeBlock("wait", { seconds: 0.1 }));
+      return [loop];
+    },
+  },
+  {
+    id: "radar",
+    title: "Radar",
+    badge: "Sentinel",
+    color: "purple",
+    summary: "A servo sweeps an ultrasonic sensor and a buzzer sounds when something comes close.",
+    needs: "An ultrasonic sensor, a servo and a buzzer. Any board.",
+    objectives: [
+      ran,
+      {
+        id: "obstacle",
+        text: "Bring an obstacle close: drag the distance down while it runs",
+        check: ({ events }) => events.has("analog"),
+      },
+      {
+        id: "range",
+        text: "Widen the alarm zone to 30 cm",
+        check: ({ blocks }) => blocks.some((b) => b.type === "if_compare" && b.params.a === "cm" && b.params.b === "30"),
+      },
+      kept,
+    ],
+    hardware: (profile = BOARD_PROFILES.pico) => kit(profile, [["sonar1", "distance"], ["servo1", "servo"], ["beeper1", "buzzer"]]),
+    build: () => {
+      const loop = makeBlock("forever");
+      const wrap = makeBlock("if_compare", { a: "angle", op: ">", b: "180" });
+      wrap.body.push(makeBlock("set_var", { var: "angle", value: "0" }));
+      const near = makeBlock("if_compare", { a: "cm", op: "<", b: "20" });
+      near.body.push(makeBlock("set_part", { part: "beeper1", value: "880" }));
+      const far = makeBlock("if_compare", { a: "cm", op: ">=", b: "20" });
+      far.body.push(makeBlock("set_part", { part: "beeper1", value: "0" }));
+      loop.body.push(
+        makeBlock("change_var", { var: "angle", by: "15" }),
+        wrap,
+        makeBlock("set_part", { part: "servo1", value: "angle" }),
+        makeBlock("read", { part: "sonar1", into: "cm" }),
+        near,
+        far,
+        makeBlock("wait", { seconds: 0.15 }),
+      );
+      return [loop];
+    },
+  },
+  {
+    id: "teach-room",
+    title: "Teach the room",
+    badge: "AI Trainer",
+    color: "green",
+    summary: "Physical AI: teach the board what “comfy”, “too hot” and “too dark” feel like, then let it run a fan and a lamp.",
+    needs: "A light sensor, a temperature sensor, a DC motor (fan) and an LED. Any board.",
+    objectives: [
+      {
+        id: "taught",
+        text: "Teach it: record 3 examples of every label (AI tab)",
+        check: ({ project }) => (project.models || []).some((m) => m.labels.every((l) => m.examples.filter((e) => e.label === l).length >= 3)),
+      },
+      ran,
+      {
+        id: "decide",
+        text: "Change the room while it runs and watch it decide",
+        check: ({ events }) => events.has("analog"),
+      },
+      kept,
+    ],
+    hardware: (profile = BOARD_PROFILES.pico) =>
+      kit(profile, [
+        ["light1", "light"],
+        ["temp1", "temperature"],
+        ["fan1", "motor"],
+        ["lamp1", "led"],
+      ]),
+    models: () => [{ name: "room", inputs: ["light", "temp"], labels: ["comfy", "too hot", "too dark"], examples: [] }],
+    build: () => {
+      const loop = makeBlock("forever");
+      const hot = makeBlock("if_label", { var: "feel", label: "too hot" });
+      hot.body.push(makeBlock("set_part", { part: "fan1", value: "80" }));
+      const notHot = makeBlock("if_label", { var: "feel", label: "comfy" });
+      notHot.body.push(makeBlock("set_part", { part: "fan1", value: "0" }), makeBlock("set_part", { part: "lamp1", value: "0" }));
+      const dark = makeBlock("if_label", { var: "feel", label: "too dark" });
+      dark.body.push(makeBlock("set_part", { part: "lamp1", value: "100" }));
+      loop.body.push(
+        makeBlock("read", { part: "light1", into: "light" }),
+        makeBlock("read", { part: "temp1", into: "temp" }),
+        makeBlock("classify", { model: "room", into: "feel" }),
+        makeBlock("print_value", { value: "feel" }),
+        hot,
+        notHot,
+        dark,
+        makeBlock("wait", { seconds: 0.3 }),
+      );
+      return [loop];
+    },
+  },
+  {
+    id: "tilt-display",
+    title: "Tilt display",
+    badge: "Gyro Pilot",
+    color: "purple",
+    summary: "Drivers in action: an IMU over I2C measures tilt, an OLED shows it, an RGB strip glows by direction.",
+    needs: "An MPU-6050 IMU and an SSD1306 OLED (I2C), and a NeoPixel strip. Any board.",
+    objectives: [
+      ran,
+      {
+        id: "tilt",
+        text: "Tilt the board: move the IMU sliders while it runs",
+        check: ({ events }) => events.has("analog"),
+      },
+      {
+        id: "words",
+        text: "Show your own words on the display",
+        check: ({ blocks }) => blocks.some((b) => b.type === "show_text" && !/^(Roll|Pitch) \{/.test(b.params.text)),
+      },
+      kept,
+    ],
+    hardware: (profile = BOARD_PROFILES.pico) =>
+      kit(profile, [
+        ["imu1", "imu"],
+        ["screen1", "oled"],
+        ["strip1", "neopixel"],
+      ]),
+    build: () => {
+      const loop = makeBlock("forever");
+      const right = makeBlock("if_compare", { a: "roll", op: ">", b: "20" });
+      right.body.push(makeBlock("pixels_fill", { part: "strip1", r: "255", g: "60", b: "0" }));
+      const left = makeBlock("if_compare", { a: "roll", op: "<", b: "-20" });
+      left.body.push(makeBlock("pixels_fill", { part: "strip1", r: "0", g: "120", b: "255" }));
+      // Level: -20 < roll < 20.
+      const level = makeBlock("if_compare", { a: "roll", op: ">", b: "-20" });
+      const under = makeBlock("if_compare", { a: "roll", op: "<", b: "20" });
+      under.body.push(makeBlock("pixels_fill", { part: "strip1", r: "0", g: "255", b: "80" }));
+      level.body.push(under);
+      loop.body.push(
+        makeBlock("read_imu", { part: "imu1", axis: "roll", into: "roll" }),
+        makeBlock("read_imu", { part: "imu1", axis: "pitch", into: "pitch" }),
+        makeBlock("show_text", { part: "screen1", line: 0, text: "Roll {roll}" }),
+        makeBlock("show_text", { part: "screen1", line: 1, text: "Pitch {pitch}" }),
+        level,
+        right,
+        left,
+        makeBlock("wait", { seconds: 0.1 }),
+      );
+      return [loop];
+    },
+  },
+];

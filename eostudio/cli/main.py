@@ -1073,6 +1073,65 @@ cli.add_command(query_cmd, name="query")
 
 
 # ---------------------------------------------------------------------------
+# Web Launchpad projects
+# ---------------------------------------------------------------------------
+
+
+@cli.group("launchpad")
+def launchpad_group() -> None:
+    """Work with projects from the EoStudio Web Launchpad (.EoStudio files)."""
+
+
+@launchpad_group.command("show")
+@click.argument("path", type=click.Path(exists=True, dir_okay=False))
+def launchpad_show(path: str) -> None:
+    """Show a launchpad project's board, parts and program."""
+    from eostudio.formats.launchpad import LaunchpadError, load_launchpad
+
+    try:
+        lp = load_launchpad(path)
+    except (LaunchpadError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(lp.parts_markdown())
+    click.echo(f"Program ({lp.mode}, {len(lp.code.splitlines())} lines of MicroPython)")
+
+
+@launchpad_group.command("extract")
+@click.argument("path", type=click.Path(exists=True, dir_okay=False))
+@click.option("--output", "-o", type=click.Path(file_okay=False), default=".", help="Folder to write into.")
+def launchpad_extract(path: str, output: str) -> None:
+    """Write the program (main.py), parts list and AI models to a folder."""
+    from eostudio.formats.launchpad import LaunchpadError, extract, load_launchpad
+
+    try:
+        written = extract(load_launchpad(path), output)
+    except (LaunchpadError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    for p in written:
+        click.echo(f"wrote {p}")
+
+
+@launchpad_group.command("flash")
+@click.argument("path", type=click.Path(exists=True, dir_okay=False))
+@click.option("--port", "-p", required=True, help="Serial port of the MicroPython board, e.g. /dev/ttyACM0 or COM3.")
+def launchpad_flash(path: str, port: str) -> None:
+    """Save the program to a MicroPython board as main.py and restart it."""
+    from eostudio.formats.launchpad import LaunchpadError, load_launchpad, save_to_board
+
+    try:
+        lp = load_launchpad(path)
+    except (LaunchpadError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    try:
+        import serial  # type: ignore[import-untyped]
+    except ImportError as exc:
+        raise click.ClickException("flashing needs pyserial: pip install 'eostudio[hardware]'") from exc
+    with serial.Serial(port, 115200, timeout=0.1) as conn:
+        click.echo(save_to_board(conn, lp.code).strip())
+    click.echo("The board restarted and is running main.py.")
+
+
+# ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
 
