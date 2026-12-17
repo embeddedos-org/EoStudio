@@ -81,7 +81,9 @@ export class Plotter {
    * ("12", a message, then "3\n" is not a reading of 3).
    */
   dropPartial() {
-    if (this.partial) this.skip = true;
+    // Only a line that could be data is broken off; a pending prompt
+    // (">>> ") is not, so the board's next line still counts.
+    if (/^[A-Za-z0-9_ .,:=+\t-]+$/.test(this.partial)) this.skip = true;
     this.partial = "";
   }
 
@@ -144,10 +146,12 @@ export class Plotter {
     // Halves keep the arithmetic finite even for +-1e308.
     const half = hi / 2 - lo / 2;
     if (half === 0) {
-      const d = mag === 0 ? 1 : mag * 0.05;
+      // The 1e-300 floor stops 5 % of a subnormal value rounding to zero.
+      const d = mag === 0 ? 1 : Math.max(mag * 0.05, 1e-300);
       return { lo: lo - d, hi: hi + d };
     }
-    const minSpan = mag * 1e-9;
+    // 1e-300 keeps subnormal values (5e-324) from dividing by zero.
+    const minSpan = Math.max(mag * 1e-9, 1e-300);
     if (half * 2 < minSpan) {
       const mid = lo / 2 + hi / 2;
       return { lo: mid - minSpan / 2, hi: mid + minSpan / 2 };

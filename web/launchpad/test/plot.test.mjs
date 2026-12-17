@@ -212,3 +212,20 @@ test("plot: a page message breaks the line the board was printing", () => {
   p.push("6\n");
   assert.deepEqual(p.series[0].values, [45, 6]);
 });
+
+test("plot: a pending prompt does not cost a reading; tiny values stay finite", () => {
+  const p = new Plotter();
+  p.push(">>> ");
+  p.dropPartial();
+  p.push("7\n8\n");
+  assert.deepEqual(p.series[0].values, [7, 8]);
+  const tiny = new Plotter();
+  tiny.push("0\n5e-324\n");
+  const r = tiny.range();
+  assert.ok(r.hi / 2 - r.lo / 2 > 0, "a non-zero span");
+  const m = mockCtx();
+  const coords = [];
+  const ctx = new Proxy({}, { get: (_, k) => (k === "lineTo" || k === "moveTo" ? (x, y) => coords.push(x, y) : m.ctx[k]), set: () => true });
+  drawPlot(ctx, tiny, 600, 280, { grid: "#333", text: "#999", colors: ["#f00"] });
+  assert.ok(coords.length > 0 && coords.every(Number.isFinite), "all coordinates finite");
+});
