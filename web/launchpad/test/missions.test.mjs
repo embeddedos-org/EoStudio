@@ -40,7 +40,7 @@ test("motion alarm: quiet until motion, then siren and light, then quiet again",
   assert.equal(at(400, "siren1"), 0);
   assert.equal(at(900, "siren1"), 880);
   assert.equal(at(900, "warn1"), 100);
-  assert.ok(log.prints.some(([, t]) => t === "Motion!"));
+  assert.deepEqual(log.prints.map(([, t]) => t), ["Motion!"], "printed once per detection, not on every pass");
   assert.equal(at(1900, "siren1"), 0, "stops when the motion ends");
 });
 
@@ -58,6 +58,13 @@ test("thermometer: shows the reading and colours the strip by band", async () =>
   assert.ok(log.display.some(([, row, text]) => row === 1 && /^22(\.0)? C$/.test(text)), "the reading is on line 1");
 });
 
+test("servo dial: knob 0/50/100 % gives 0/90/180 degrees; only 5 % at each end is dead", async () => {
+  for (const [knob, angle] of [[0, 0], [5, 0], [6, 2], [50, 90], [94, 178], [95, 180], [100, 180]]) {
+    const log = await play("servo-dial", (p) => (p.id === "knob1" ? knob : 0), 200);
+    assert.equal(log.parts.filter(([, id]) => id === "servo1").at(-1)[2], angle, `knob ${knob} %`);
+  }
+});
+
 test("servo dial: the servo follows the knob and never leaves 0-180 degrees", async () => {
   const log = await play("servo-dial", (p, now) => (p.id === "knob1" ? Math.min(100, Math.floor(now / 15)) : 0), 1600);
   const angles = log.parts.filter(([, id]) => id === "servo1").map(([, , v]) => v);
@@ -71,6 +78,32 @@ test("pixel counter: one press lights one pixel; the ninth press starts again", 
   const log = await play("pixel-counter", (p, now) => (p.id === "button1" && now % 500 < 100 && now < 4500 ? 1 : 0), 4600);
   const lit = log.pixels.filter(([, index]) => index !== null).map(([, index]) => index);
   assert.deepEqual(lit, [0, 1, 2, 3, 4, 5, 6, 7, 0], "each press lights the next pixel, then wraps");
-  const clears = log.pixels.filter(([, index, rgb]) => index === null && rgb.every((c) => c === 0));
-  assert.equal(clears.length, 2, "cleared at the start and after the eighth pixel");
+  const clears = log.pixels.filter(([, index, rgb]) => index === null && rgb.every((c) => c === 0)).map(([n]) => n);
+  assert.equal(clears.length, 2, "cleared at the start and by the ninth press");
+  assert.ok(clears[1] >= 4000, `the full strip stays lit until the ninth press (cleared at ${clears[1]} ms)`);
+});
+
+test("pixel counter: holding the button down lights one pixel, not one per pass", async () => {
+  const log = await play("pixel-counter", (p, now) => (p.id === "button1" && now >= 100 && now < 2000 ? 1 : 0), 2500);
+  assert.deepEqual(log.pixels.filter(([, index]) => index !== null).map(([, index]) => index), [0]);
+});
+
+test("objectives cannot be ticked by an edit that breaks the program", () => {
+  const all = new Set(["ran", "saved", "exported", "pressed", "analog"]);
+  const done = (id, edit) => {
+    const m = mission(id);
+    const blocks = structuredClone(m.build());
+    edit(blocks);
+    const flat = [];
+    const walk = (list) => list.forEach((b) => { flat.push(b); walk(b.body || []); });
+    walk(blocks);
+    return m.objectives.filter((o) => o.check({ project: { models: [], blocks }, events: all, blocks: flat })).map((o) => o.id);
+  };
+  // Thermometer: moving only one of the two 30s would make 25-30 C both Comfy and Hot.
+  assert.ok(!done("thermometer", (b) => { b[0].body[5].params.b = "25"; }).includes("hot-at-25"));
+  assert.ok(done("thermometer", (b) => { b[0].body[5].params.b = "25"; b[0].body[4].body[0].params.b = "25"; }).includes("hot-at-25"));
+  // Motion alarm: 440 Hz must be the alarm itself, inside the motion branch.
+  assert.ok(!done("motion-alarm", (b) => { b[1].body[2].body[0].params.value = "440"; }).includes("pitch"), "quiet branch at 440");
+  assert.ok(!done("motion-alarm", (b) => { b[1].body[1].body[0].params.value = "0"; b[1].body[2].body[0].params.value = "440"; }).includes("pitch"), "alarm inverted");
+  assert.ok(done("motion-alarm", (b) => { b[1].body[1].body[0].params.value = "440"; }).includes("pitch"));
 });

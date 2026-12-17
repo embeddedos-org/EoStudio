@@ -359,19 +359,28 @@ export const STARTERS = [
     title: "Motion alarm",
     badge: "Guardian",
     color: "amber",
-    summary: "A motion sensor guards the room: the buzzer sounds and a warning light comes on when someone walks past.",
-    needs: "A PIR motion sensor, a buzzer and an LED. Any board.",
+    summary: "A motion sensor guards the room: the buzzer sounds and a warning light comes on when someone walks past. A real PIR needs about a minute to settle after power-up, and stays on for its own hold time after the motion ends.",
+    needs: "A PIR motion sensor (such as the HC-SR501, powered from 5 V; its output is 3.3 V), a passive buzzer and an LED. Any board.",
     objectives: [
       ran,
       {
         id: "intruder",
-        text: "Walk past it: switch motion on while it runs",
+        text: "Walk past it: switch the virtual motion sensor on while it runs",
         check: ({ events }) => events.has("analog"),
       },
       {
         id: "pitch",
         text: "Make the alarm lower: set the buzzer to 440 Hz",
-        check: ({ blocks }) => blocks.some((b) => b.type === "set_part" && b.params.part === "siren1" && b.params.value === "440"),
+        // The 440 must be the alarm itself (inside "if motion == 1"), and the
+        // quiet branch must still switch the siren off.
+        check: ({ project }) => {
+          const branch = (b) => b.type === "if_compare" && b.params.a === "motion" && b.params.op === "==";
+          const siren = (list, v) => (list || []).some((x) => x.type === "set_part" && x.params.part === "siren1" && x.params.value === v);
+          const all = [];
+          const walk = (list) => (list || []).forEach((b) => (all.push(b), walk(b.body)));
+          walk(project.blocks);
+          return all.some((b) => branch(b) && b.params.b === "1" && siren(b.body, "440")) && all.some((b) => branch(b) && b.params.b === "0" && siren(b.body, "0"));
+        },
       },
       kept,
     ],
@@ -384,11 +393,14 @@ export const STARTERS = [
     build: () => {
       const loop = makeBlock("forever");
       const seen = makeBlock("if_compare", { a: "motion", op: "==", b: "1" });
-      seen.body.push(makeBlock("set_part", { part: "siren1", value: "880" }), makeBlock("set_part", { part: "warn1", value: "100" }), makeBlock("print", { text: "Motion!" }));
+      seen.body.push(makeBlock("set_part", { part: "siren1", value: "880" }), makeBlock("set_part", { part: "warn1", value: "100" }));
       const quiet = makeBlock("if_compare", { a: "motion", op: "==", b: "0" });
       quiet.body.push(makeBlock("set_part", { part: "siren1", value: "0" }), makeBlock("set_part", { part: "warn1", value: "0" }));
-      loop.body.push(makeBlock("read", { part: "pir1", into: "motion" }), seen, quiet, makeBlock("wait", { seconds: 0.2 }));
-      return [loop];
+      // Print once when motion starts, not on every pass.
+      const started = makeBlock("if_compare", { a: "motion", op: ">", b: "was" });
+      started.body.push(makeBlock("print", { text: "Motion!" }));
+      loop.body.push(makeBlock("read", { part: "pir1", into: "motion" }), seen, quiet, started, makeBlock("set_var", { var: "was", value: "motion" }), makeBlock("wait", { seconds: 0.2 }));
+      return [makeBlock("set_var", { var: "was", value: "0" }), loop];
     },
   },
   {
@@ -402,13 +414,17 @@ export const STARTERS = [
       ran,
       {
         id: "warm",
-        text: "Warm it up: move the temperature while it runs",
+        text: "Warm it up: move the virtual temperature while it runs",
         check: ({ events }) => events.has("analog"),
       },
       {
         id: "hot-at-25",
-        text: "Make it call 25 °C hot: change 30 to 25",
-        check: ({ blocks }) => blocks.some((b) => b.type === "if_compare" && b.params.a === "temp" && b.params.op === ">" && b.params.b === "25"),
+        text: "Make it call 25 °C hot: change both 30s to 25",
+        // Both edges of the bands move together, so no reading is both
+        // "Comfy" and "Hot".
+        check: ({ blocks }) =>
+          blocks.some((b) => b.type === "if_compare" && b.params.a === "temp" && b.params.op === ">" && b.params.b === "25") &&
+          blocks.some((b) => b.type === "if_compare" && b.params.a === "temp" && b.params.op === "<=" && b.params.b === "25"),
       },
       kept,
     ],
@@ -452,7 +468,7 @@ export const STARTERS = [
       ran,
       {
         id: "turn",
-        text: "Turn the knob while it runs and watch the servo follow",
+        text: "Turn the virtual knob while it runs and watch the servo follow",
         check: ({ events }) => events.has("analog"),
       },
       {
@@ -469,14 +485,19 @@ export const STARTERS = [
       ]),
     build: () => {
       const loop = makeBlock("forever");
-      // The knob reads 0-100 %; doubling it, less a little, keeps the servo
-      // inside its 0-180 degree range.
-      const cap = makeBlock("if_compare", { a: "angle", op: ">", b: "180" });
-      cap.body.push(makeBlock("set_var", { var: "angle", value: "180" }));
+      // The knob reads 0-100 %. angle = 2 x knob - 10, kept to 0-180, so
+      // the middle of the knob is 90 degrees and only the last 5 % at each
+      // end is past the servo's range.
+      const low = makeBlock("if_compare", { a: "angle", op: "<", b: "0" });
+      low.body.push(makeBlock("set_var", { var: "angle", value: "0" }));
+      const high = makeBlock("if_compare", { a: "angle", op: ">", b: "180" });
+      high.body.push(makeBlock("set_var", { var: "angle", value: "180" }));
       loop.body.push(
         makeBlock("read", { part: "knob1", into: "angle" }),
         makeBlock("change_var", { var: "angle", by: "angle" }),
-        cap,
+        makeBlock("change_var", { var: "angle", by: "-10" }),
+        low,
+        high,
         makeBlock("set_part", { part: "servo1", value: "angle" }),
         makeBlock("wait", { seconds: 0.05 }),
       );
@@ -488,13 +509,13 @@ export const STARTERS = [
     title: "Pixel counter",
     badge: "Pixel Artist",
     color: "green",
-    summary: "Every press of a button lights the next pixel of an RGB strip; after the eighth it starts again.",
-    needs: "A button and a NeoPixel strip (8 pixels). Any board.",
+    summary: "Every press of a button lights the next pixel of an RGB strip, however long you hold it. The ninth press clears the strip and starts again.",
+    needs: "A button between its pin and GND (the board's pull-up does the rest) and a NeoPixel strip (8 pixels). Any board.",
     objectives: [
       ran,
       {
         id: "press",
-        text: "Press the button a few times while it runs",
+        text: "Press the virtual button while it runs",
         check: ({ events }) => events.has("analog") || events.has("pressed"),
       },
       {
@@ -511,19 +532,26 @@ export const STARTERS = [
       ]),
     build: () => {
       const loop = makeBlock("forever");
-      const pressed = makeBlock("if_compare", { a: "press", op: "==", b: "1" });
+      // React to the moment of a press (press goes from 0 to 1), so holding
+      // the button lights one pixel, not one per pass.
+      const pressed = makeBlock("if_compare", { a: "press", op: ">", b: "was" });
+      // A full strip stays lit until the next press clears it.
       const wrap = makeBlock("if_compare", { a: "count", op: ">", b: "7" });
       wrap.body.push(makeBlock("set_var", { var: "count", value: "0" }), makeBlock("pixels_fill", { part: "strip1", r: "0", g: "0", b: "0" }));
       pressed.body.push(
+        wrap,
         makeBlock("pixel_set", { part: "strip1", index: "count", r: "0", g: "200", b: "255" }),
         makeBlock("change_var", { var: "count", by: "1" }),
-        wrap,
         makeBlock("print_value", { value: "count" }),
-        // Wait for the press to end, so one press lights one pixel.
-        makeBlock("wait", { seconds: 0.3 }),
       );
-      loop.body.push(makeBlock("read", { part: "button1", into: "press" }), pressed, makeBlock("wait", { seconds: 0.02 }));
-      return [makeBlock("set_var", { var: "count", value: "0" }), makeBlock("pixels_fill", { part: "strip1", r: "0", g: "0", b: "0" }), loop];
+      // 50 ms between reads also rides out contact bounce.
+      loop.body.push(makeBlock("read", { part: "button1", into: "press" }), pressed, makeBlock("set_var", { var: "was", value: "press" }), makeBlock("wait", { seconds: 0.05 }));
+      return [
+        makeBlock("set_var", { var: "count", value: "0" }),
+        makeBlock("set_var", { var: "was", value: "0" }),
+        makeBlock("pixels_fill", { part: "strip1", r: "0", g: "0", b: "0" }),
+        loop,
+      ];
     },
   },
 ];
