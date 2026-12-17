@@ -518,7 +518,8 @@ textarea.code {
   pointer-events: none;
 }
 
-.palette-group h3 {
+.palette-group h3,
+.palette-group .group-heading {
   margin: 0.9rem 0 0.4rem;
   font: 500 11px var(--font-mono);
   color: var(--muted);
@@ -2065,4 +2066,254 @@ dialog h2 {
   border-radius: var(--radius);
   background: rgb(249 115 22 / 0.08);
   color: var(--amber-light);
+}
+
+/* Polish: projects, undo, search, code editor, shortcuts --------------------------- */
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.6rem;
+}
+
+.project-card {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.project-card:hover {
+  border-color: #3a3a40;
+}
+
+.project-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.75rem 0.9rem;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-open strong {
+  overflow: hidden;
+  font-family: var(--font-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.3rem;
+}
+
+.icon-btn {
+  min-width: 2.2rem;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.kbd-btn {
+  min-width: 1.9rem;
+  justify-content: center;
+  font-family: var(--font-mono);
+}
+
+.param.search {
+  width: 100%;
+  margin-bottom: 0.3rem;
+  padding: 0.45rem 0.6rem;
+  font-family: var(--font-sans);
+}
+
+.code-wrap {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  min-height: 26rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.code-gutter,
+.code-hl,
+.code-input {
+  margin: 0;
+  padding: 0.75rem;
+  font: 13px/1.55 var(--font-mono);
+  tab-size: 4;
+}
+
+.code-gutter {
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+  color: #55555c;
+  text-align: right;
+  user-select: none;
+}
+
+.code-hl,
+.code-input {
+  grid-column: 2;
+  grid-row: 1;
+  white-space: pre;
+  overflow: auto;
+}
+
+.code-hl {
+  color: var(--fg);
+  pointer-events: none;
+  scrollbar-width: none;
+}
+
+.code-hl::-webkit-scrollbar {
+  display: none;
+}
+
+textarea.code.code-input {
+  min-height: 26rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--fg);
+  resize: vertical;
+}
+
+textarea.code.code-input::selection {
+  background: rgb(249 115 22 / 0.3);
+}
+
+.tok-keyword {
+  color: #c4a8ff;
+}
+
+.tok-builtin {
+  color: #22d3ee;
+}
+
+.tok-def {
+  color: #fbbf24;
+}
+
+.tok-string {
+  color: #34d399;
+}
+
+.tok-number {
+  color: #fb923c;
+}
+
+.tok-comment {
+  color: #6b6b72;
+  font-style: italic;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 1.2rem;
+  margin: 1rem 0;
+}
+
+.keys dt {
+  color: var(--muted);
+}
+
+.keys dd {
+  margin: 0;
+}
+
+kbd {
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--card-2);
+  color: var(--fg);
+  font: 12px var(--font-mono);
+}
+
+/* Phones: one column, nothing wider than the screen (this follows the
+   1200 px rule, which would otherwise keep two columns). */
+@media (max-width: 760px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace > .side {
+    grid-column: auto;
+  }
+
+  .toolbar .tool-group {
+    flex-wrap: wrap;
+  }
+
+  .tool-group + .tool-group {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .btn.select {
+    max-width: 100%;
+  }
+
+  .block-head {
+    gap: 0.3rem;
+  }
+
+  .param.text,
+  .param.var {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .sim-stage {
+    height: 300px;
+  }
+
+  .knob-row {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+  }
+
+  .cad-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .cad-view {
+    height: 65vh;
+  }
+
+  .code-wrap {
+    grid-template-columns: 2.3rem minmax(0, 1fr);
+  }
+}
+
+/* A select sizes itself to its longest option ("screen1 (OLED display
+   128x64 (SSD1306, I2C))"); cap it so blocks never grow past their panel. */
+select.param {
+  max-width: 18rem;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 760px) {
+  .block-head select.param {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
 }

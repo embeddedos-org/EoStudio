@@ -28,6 +28,7 @@
         <span class="xpbar" aria-hidden="true"><span id="xpbar-fill" class="xpbar-fill"></span></span>
         <span class="player-xp"><span id="player-xp">0</span> XP</span>
       </div>
+      <button id="shortcuts-open" class="btn ghost small kbd-btn" type="button" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button>
       <span id="status" class="status" role="status" aria-live="polite">Not connected</span>
     </header>
 
@@ -102,6 +103,12 @@
           <button id="resume-open" class="btn primary" type="button">Continue</button>
         </div>
 
+        <div id="projects-section" hidden>
+          <h2 class="step"><span class="step-n">↺</span> Your projects</h2>
+          <p class="fine">Kept in this browser only. Export a project to keep it elsewhere or open it in desktop EoStudio.</p>
+          <div id="project-list" class="project-grid"></div>
+        </div>
+
         <h2 class="step"><span class="step-n">1</span> Choose your board</h2>
         <div id="board-list" class="board-list" role="radiogroup" aria-label="Board"></div>
         <div class="row">
@@ -153,8 +160,11 @@
 
       <!-- Editor -->
       <section id="screen-editor" class="screen" hidden aria-label="Editor">
+        <h1 class="visually-hidden">EoStudio Web Launchpad editor</h1>
         <div class="toolbar" role="toolbar" aria-label="Project">
           <button id="back" class="btn ghost" type="button" title="Back to missions">← Missions</button>
+          <button id="undo" class="btn ghost icon-btn" type="button" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo" disabled>↶</button>
+          <button id="redo" class="btn ghost icon-btn" type="button" title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo" disabled>↷</button>
           <label class="visually-hidden" for="project-name">Project name</label>
           <input id="project-name" class="name-input" type="text" maxlength="80" />
           <span id="board-name" class="chip"></span>
@@ -190,6 +200,8 @@
               <button id="stab-ai" class="tab" type="button" role="tab" aria-selected="false" aria-controls="spane-ai">AI</button>
             </div>
             <div id="spane-blocks" role="tabpanel" aria-labelledby="stab-blocks">
+              <label class="visually-hidden" for="palette-search">Search blocks</label>
+              <input id="palette-search" class="param search" type="search" placeholder="Search blocks…" autocomplete="off" />
               <p class="fine">Drag a block into the program, or click it to add it to the highlighted spot.</p>
               <div id="palette-groups"></div>
             </div>
@@ -231,7 +243,11 @@
             <div id="code-view" hidden>
               <p class="fine">You are writing Python yourself. Switching back to blocks discards these edits.</p>
               <label class="visually-hidden" for="code-edit">Python program</label>
-              <textarea id="code-edit" class="code" spellcheck="false" autocomplete="off"></textarea>
+              <div class="code-wrap">
+                <pre id="code-gutter" class="code-gutter" aria-hidden="true"></pre>
+                <pre id="code-hl" class="code-hl" aria-hidden="true"></pre>
+                <textarea id="code-edit" class="code code-input" spellcheck="false" autocomplete="off" wrap="off"></textarea>
+              </div>
             </div>
             <ul id="errors" class="errors" aria-live="polite"></ul>
           </section>
@@ -269,7 +285,7 @@
               <h2 class="panel-title">Console</h2>
               <button id="clear-console" class="btn ghost small" type="button">Clear</button>
             </div>
-            <pre id="console" class="console" tabindex="0" aria-live="polite" aria-label="Board output"></pre>
+            <pre id="console" class="console" tabindex="0" role="log" aria-live="polite" aria-label="Board output"></pre>
           </section>
         </div>
       </section>
@@ -277,6 +293,7 @@
 
     <!-- Hardware CAD viewer -->
     <section id="screen-cad" class="screen" hidden aria-label="Hardware CAD viewer">
+      <h1 class="visually-hidden">Hardware CAD viewer</h1>
       <div class="toolbar" role="toolbar" aria-label="Board">
         <button id="cad-back" class="btn ghost" type="button">← Back</button>
         <strong id="cad-title" class="cad-title"></strong>
@@ -300,7 +317,7 @@
           <div id="cad-layers" class="cad-layers"></div>
           <div id="cad-licence-box" class="cad-licence" hidden>
             <h2 class="panel-title spaced">Licence</h2>
-            <pre id="cad-licence-text"></pre>
+            <pre id="cad-licence-text" tabindex="0" aria-label="Licence text"></pre>
           </div>
         </aside>
         <div id="cad-view" class="panel cad-view" aria-label="Board drawing"></div>
@@ -335,6 +352,26 @@
         <div class="row end">
           <button class="btn primary" value="close">Done</button>
         </div>
+      </form>
+    </dialog>
+
+    <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+      <form method="dialog">
+        <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+        <dl class="keys">
+          <dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd></dt>
+          <dd>Run</dd>
+          <dt><kbd>Esc</kbd></dt>
+          <dd>Stop</dd>
+          <dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Z</kbd></dt>
+          <dd>Undo</dd>
+          <dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd>, or <kbd>Ctrl</kbd> + <kbd>Y</kbd></dt>
+          <dd>Redo</dd>
+          <dt><kbd>?</kbd></dt>
+          <dd>This list</dd>
+        </dl>
+        <p class="fine">Blocks: Tab to a block's buttons; ↑ and ↓ move it, ✕ deletes it. Click a palette block to add it to the highlighted spot.</p>
+        <div class="row end"><button class="btn primary" value="close">Done</button></div>
       </form>
     </dialog>
 

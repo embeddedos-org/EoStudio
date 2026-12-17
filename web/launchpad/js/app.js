@@ -26,12 +26,23 @@ import {
   sanitizeBlocks,
   saveMainScript,
   toEoStudio,
-  fromEoStudio,
 } from "./core.js";
 import { STARTERS } from "./starters.js";
 import { BoardConnection, sleep } from "./serial.js";
 import { Simulator, pinPlan } from "./sim.js";
-import { createBoard3D } from "./board3d.js";
+import { History, deleteProject, duplicateProject, listProjects, saveProject } from "./store.js";
+import { renderHighlighted } from "./pyhl.js";
+
+// three.js (about 670 KB) loads in the background so the page is usable at
+// once; the 3D views appear when it arrives.
+let createBoard3D = null;
+const board3dReady = import("./board3d.js")
+  .then((m) => {
+    createBoard3D = m.createBoard3D;
+  })
+  .catch(() => {
+    createBoard3D = () => null;
+  });
 import { PART_TYPES, autoPins, i2cBus, isIdent, nextPartId, validateProfile } from "./hw.js";
 import { EmulatedBoard, Mpu6050Device, Ssd1306Device } from "./emulator.js";
 import { cTargetsFor, generateEosC, C_TARGETS } from "./cgen.js";
@@ -42,7 +53,6 @@ import { createCadView, LAYER_COLORS } from "./cadview.js";
 import { classify, exampleCounts, sanitizeModels, train, AI_LIMITS } from "./ai.js";
 import { cleanProgress, emptyProgress, evaluate, missionStatus, rankFor, record, XP_MISSION_BONUS, XP_PER_OBJECTIVE } from "./progress.js";
 
-const STORAGE_KEY = "eostudio-launchpad:v1";
 const PROGRESS_KEY = "eostudio-launchpad:progress:v1";
 const PROFILES_KEY = "eostudio-launchpad:profiles:v1";
 const CONSOLE_LIMIT = 20000;
@@ -86,7 +96,19 @@ const state = {
   oled: {}, // simulator: OLED text lines by part id
   strips: {}, // simulator: NeoPixel colours by part id
   cad: null, // CAD viewer controller
+  projectId: null, // id of the open project in "Your projects"
+  history: new History(),
+  committed: "", // the open project as last saved (for undo)
 };
+
+// Local storage that never throws (private windows, blocked storage).
+const storage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => {} };
+  }
+})();
 
 // ---------------------------------------------------------------------------
 // Run targets: block simulator, emulated chip, USB board
@@ -294,6 +316,17 @@ async function importProfile(input) {
 
 function ensureBoard3D() {
   if (state.board3d !== undefined) return state.board3d;
+  if (!createBoard3D) {
+    // Not loaded yet: build it when three.js arrives.
+    board3dReady.then(() => {
+      if (state.board3d === undefined && state.project && !$("screen-editor").hidden) {
+        ensureBoard3D();
+        state.partsKey = "";
+        renderParts();
+      }
+    });
+    return null;
+  }
   state.board3d = createBoard3D($("sim-stage"), { interactive: true, autoRotate: false });
   $("sim-fallback").hidden = Boolean(state.board3d);
   $("sim-stage").hidden = !state.board3d;
@@ -534,7 +567,8 @@ function selectTab(which) {
   if (board) ensureBoard3D();
 }
 
-function startHero() {
+async function startHero() {
+  await board3dReady;
   const hero = createBoard3D($("hero-3d"), { interactive: true, autoRotate: true, compact: true });
   if (!hero) return;
   state.hero = hero;
@@ -699,20 +733,37 @@ function startMission(mission) {
 // ---------------------------------------------------------------------------
 
 function storeProject() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(toEoStudio(state.project)));
-  } catch {
-    // Private windows and blocked storage: the editor still works.
-  }
+  state.projectId = saveProject(storage, state.project, state.projectId);
 }
 
-function loadStoredProject() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? fromEoStudio(JSON.parse(raw)) : null;
-  } catch {
-    return null;
-  }
+function snapshot() {
+  return JSON.stringify(toEoStudio(state.project));
+}
+
+// --- Undo / redo ----------------------------------------------------------------------
+
+function renderHistory() {
+  $("undo").disabled = !state.history.canUndo();
+  $("redo").disabled = !state.history.canRedo();
+}
+
+function restore(project) {
+  if (!project) return;
+  stopSim();
+  state.project = project;
+  state.committed = snapshot();
+  state.partsKey = "";
+  storeProject();
+  renderEditor();
+  renderHistory();
+}
+
+function undo() {
+  restore(state.history.undo(state.project));
+}
+
+function redo() {
+  restore(state.history.redo(state.project));
 }
 
 // ---------------------------------------------------------------------------
@@ -799,12 +850,59 @@ function renderLaunch() {
   );
   renderPlayer();
 
-  const stored = loadStoredProject();
-  $("resume").hidden = !stored;
-  if (stored) {
-    $("resume-name").textContent = stored.name;
-    $("resume-open").onclick = () => openProject(stored);
+  const saved = listProjects(storage);
+  $("resume").hidden = !saved.length;
+  if (saved.length) {
+    $("resume-name").textContent = saved[0].project.name;
+    $("resume-open").onclick = () => openProject(saved[0].project, saved[0].id);
   }
+  $("projects-section").hidden = !saved.length;
+  const when = (iso) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  };
+  $("project-list").replaceChildren(
+    ...saved.slice(0, 24).map(({ id, project }) => {
+      const prof = project.profile ?? BOARDS[project.board];
+      return el(
+        "div",
+        { class: "project-card" },
+        el(
+          "button",
+          { class: "project-open", type: "button", onclick: () => openProject(project, id) },
+          el("strong", { text: project.name }),
+          el("span", { class: "muted small", text: `${prof?.name ?? project.board} · ${(project.hardware || []).length} parts · ${when(project.modified)}` }),
+        ),
+        el(
+          "span",
+          { class: "project-actions" },
+          el("button", {
+            class: "icon",
+            type: "button",
+            title: "Duplicate",
+            "aria-label": `Duplicate ${project.name}`,
+            text: "⧉",
+            onclick: () => {
+              duplicateProject(storage, id);
+              renderLaunch();
+            },
+          }),
+          el("button", {
+            class: "icon",
+            type: "button",
+            title: "Delete",
+            "aria-label": `Delete ${project.name}`,
+            text: "✕",
+            onclick: () => {
+              if (!confirm(`Delete "${project.name}" from this browser? Export it first if you want to keep it.`)) return;
+              deleteProject(storage, id);
+              renderLaunch();
+            },
+          }),
+        ),
+      );
+    }),
+  );
 }
 
 function showScreen(name) {
@@ -813,8 +911,10 @@ function showScreen(name) {
   $("screen-cad").hidden = name !== "cad";
 }
 
-function openProject(project) {
+function openProject(project, id = null) {
   stopSim();
+  state.projectId = id;
+  state.history.clear();
   state.restartSim = false;
   state.project = project;
   state.board = project.board;
@@ -829,6 +929,8 @@ function openProject(project) {
   $("console").textContent = "";
   if (state.conn && state.conn.connected) state.events.add("connected");
   storeProject();
+  state.committed = snapshot();
+  renderHistory();
   showScreen("editor");
   window.scrollTo(0, 0);
   selectTab("board");
@@ -844,6 +946,9 @@ function openProject(project) {
 
 function changed() {
   state.project.modified = new Date().toISOString();
+  state.history.record(state.committed);
+  state.committed = snapshot();
+  renderHistory();
   storeProject();
   renderEditor();
   checkMission();
@@ -960,13 +1065,14 @@ function renderPalette() {
   const groups = {};
   for (const [type, spec] of Object.entries(BLOCK_TYPES)) (groups[spec.group] ||= []).push([type, spec]);
   for (const [group, items] of Object.entries(groups)) {
-    const box = el("div", { class: "palette-group" }, el("h3", { text: group }));
+    const box = el("div", { class: "palette-group" }, el("h2", { class: "group-heading", text: group }));
     for (const [type, spec] of items) {
       box.append(
         el("button", {
           class: `pal-block g-${group.toLowerCase()}`,
           type: "button",
           draggable: "true",
+          "data-group": group.toLowerCase(),
           text: spec.label,
           onclick: () => addBlock(type),
           ondragstart: (e) => {
@@ -1155,8 +1261,9 @@ function renderEditor() {
   } else if ($("code-edit").value !== p.code) {
     $("code-edit").value = p.code;
   }
+  if (codeMode) renderCodeEditor();
   const { code, errors } = projectCode(p);
-  $("code-preview").textContent = code;
+  renderHighlighted($("code-preview"), code);
   showErrors(errors);
   renderConnection();
   renderMission();
@@ -1485,7 +1592,7 @@ function renderHardware() {
       el(
         "div",
         { class: "palette-group" },
-        el("h3", { text: group }),
+        el("h2", { class: "group-heading", text: group }),
         ...items.map(([type, spec]) =>
           el("button", {
             class: "pal-block hw-add",
@@ -1764,6 +1871,62 @@ function openCad(model, { name, licence, own }) {
   exp.onclick = () => download(`${safeFileName(name, "")}.svg`.replace(/\.\.svg$/, ".svg"), state.cad.svgText(), "image/svg+xml");
 }
 
+// --- Python editor: line numbers and highlighting under a transparent textarea ---
+
+function renderCodeEditor() {
+  const text = $("code-edit").value;
+  renderHighlighted($("code-hl"), `${text}\n`);
+  const lines = text.split("\n").length;
+  $("code-gutter").textContent = Array.from({ length: lines }, (_, i) => i + 1).join("\n");
+  syncCodeScroll();
+}
+
+function syncCodeScroll() {
+  const ta = $("code-edit");
+  $("code-hl").scrollTop = ta.scrollTop;
+  $("code-hl").scrollLeft = ta.scrollLeft;
+  $("code-gutter").scrollTop = ta.scrollTop;
+}
+
+// --- Palette search -------------------------------------------------------------------
+
+function filterPalette(query) {
+  const q = query.trim().toLowerCase();
+  for (const group of document.querySelectorAll("#palette-groups .palette-group")) {
+    let shown = 0;
+    for (const b of group.querySelectorAll(".pal-block")) {
+      const hit = !q || b.textContent.toLowerCase().includes(q) || (b.dataset.group || "").includes(q);
+      b.hidden = !hit;
+      if (hit) shown += 1;
+    }
+    group.hidden = shown === 0;
+  }
+}
+
+// --- Keyboard shortcuts -----------------------------------------------------------------
+
+function onKey(e) {
+  const mod = e.metaKey || e.ctrlKey;
+  const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+  const editorOpen = !$("screen-editor").hidden && !document.querySelector("dialog[open]");
+  if (!editorOpen) return;
+  if (mod && e.key === "Enter") {
+    e.preventDefault();
+    runOnBoard();
+  } else if (e.key === "Escape" && !inField) {
+    stopBoard();
+  } else if (mod && !inField && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    if (e.shiftKey) redo();
+    else undo();
+  } else if (mod && !inField && e.key.toLowerCase() === "y") {
+    e.preventDefault();
+    redo();
+  } else if (!inField && e.key === "?") {
+    $("shortcuts").showModal();
+  }
+}
+
 function init() {
   $("browser-warning").hidden = BoardConnection.supported();
   loadProgress();
@@ -1810,12 +1973,28 @@ function init() {
     state.project.mode = "code";
     changed();
   };
+  let typing = 0;
   $("code-edit").addEventListener("input", (e) => {
+    // One undo step per pause in typing, not per key.
+    if (!typing) state.history.record(state.committed);
+    clearTimeout(typing);
+    typing = setTimeout(() => {
+      typing = 0;
+      state.committed = snapshot();
+      renderHistory();
+    }, 800);
     state.project.code = e.target.value.slice(0, LIMITS.maxCodeLength);
     state.project.modified = new Date().toISOString();
     storeProject();
-    $("code-preview").textContent = state.project.code;
+    renderCodeEditor();
+    renderHighlighted($("code-preview"), state.project.code);
   });
+  $("code-edit").addEventListener("scroll", syncCodeScroll);
+  $("undo").onclick = undo;
+  $("redo").onclick = redo;
+  $("palette-search").addEventListener("input", (e) => filterPalette(e.target.value));
+  $("shortcuts-open").onclick = () => $("shortcuts").showModal();
+  document.addEventListener("keydown", onKey);
   $("setup-board").onclick = openSetup;
   $("connect").onclick = toggleConnection;
   $("run").onclick = runOnBoard;

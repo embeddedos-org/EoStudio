@@ -55,6 +55,7 @@ projects.
 | `js/emulator.js` | RP2040 chip emulation with emulated parts and I2C devices |
 | `js/cgen.js`, `js/zip.js` | C/EoS export and the ZIP writer |
 | `js/cad.js`, `js/kicad.js`, `js/cadview.js` | BOM, wiring, netlist; KiCad reader and viewer |
+| `js/store.js`, `js/pyhl.js` | Saved projects and undo history; Python highlighting |
 | `js/drivers/` | Embedded SSD1306 driver (MicroPython) and 8x8 font (C) |
 | `vendor/rp2040js/`, `vendor/micropython/` | rp2040js 1.4.2 and MicroPython v1.24.1 firmware (MIT) |
 | `js/board3d.js` | The 3D board: procedural PCB, parts per pin, wires, press-able switch, knob |
@@ -133,6 +134,20 @@ KiCad netlist (version E) to start a schematic or PCB. Open KiCad boards
 (`.kicad_pcb`, KiCad 6-10) in a layered 2D viewer with pan and zoom; boards the
 website publishes are listed with their licence, and All Rights Reserved boards
 are view-only (no export or remix), as EB:B10 asks.
+
+## Editing
+
+- **Your projects**: every project is kept in this browser (newest first, open,
+  duplicate, delete); export to keep it elsewhere. Damaged entries are skipped.
+- **Undo / redo** for every change (buttons, Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or
+  Ctrl+Y), one step per pause when typing Python.
+- **Shortcuts**: Ctrl/Cmd+Enter runs, Esc stops, ? lists them.
+- **Python editor** with line numbers and syntax highlighting (also in the
+  generated-code view); highlighting renders text only, never markup.
+- **Block search** in the palette.
+- three.js loads after the page, so the launcher is usable at once.
+- Accessibility: no axe-core violations (WCAG 2.1 A/AA and best practices) on
+  any screen at desktop or phone width; no horizontal scrolling on phones.
 
 ## The 3D board
 
