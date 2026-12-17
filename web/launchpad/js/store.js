@@ -26,54 +26,72 @@ function safeSet(storage, key, value) {
 
 const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-// Reads the list, dropping anything that does not load; migrates the single
-// project the first version kept.
-export function listProjects(storage) {
-  let raw = [];
+const ID = /^p[a-z0-9]{1,30}$/;
+
+// Raw entries as stored. Entries this version cannot read (damaged, or from a
+// newer version) are kept as they are, never dropped on the next write.
+function readRaw(storage) {
   try {
-    raw = JSON.parse(safeGet(storage, PROJECTS_KEY) || "[]");
+    const raw = JSON.parse(safeGet(storage, PROJECTS_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((e) => e && typeof e.id === "string" && ID.test(e.id)) : [];
   } catch {
-    raw = [];
+    return [];
   }
+}
+
+// The projects this version can open, newest first. Migrates (once) the
+// single project the first version kept, then removes that old key.
+export function listProjects(storage) {
+  const raw = readRaw(storage);
   const out = [];
-  for (const e of Array.isArray(raw) ? raw.slice(0, MAX_PROJECTS) : []) {
-    if (!e || typeof e.id !== "string" || !/^p[a-z0-9]{1,30}$/.test(e.id)) continue;
+  for (const e of raw) {
     try {
       out.push({ id: e.id, project: fromEoStudio(e.data) });
     } catch {
-      // a damaged entry is skipped, not allowed to break the list
+      // shown nowhere, but kept in storage (see readRaw)
     }
   }
   const legacy = safeGet(storage, LEGACY_KEY);
-  if (legacy && !out.length) {
+  if (legacy !== null) {
     try {
-      out.push({ id: newId(), project: fromEoStudio(JSON.parse(legacy)) });
-      writeAll(storage, out);
+      const project = fromEoStudio(JSON.parse(legacy));
+      const id = newId();
+      raw.unshift({ id, data: toEoStudio(project) });
+      if (safeSet(storage, PROJECTS_KEY, JSON.stringify(raw))) out.push({ id, project });
     } catch {
-      // ignore an unreadable old entry
+      // an unreadable old entry is left alone
+    }
+    try {
+      if (readRaw(storage).length >= raw.length) storage.removeItem(LEGACY_KEY);
+    } catch {
+      // storage without removeItem: harmless, the migration just repeats nothing
     }
   }
   return out.sort((a, b) => String(b.project.modified).localeCompare(String(a.project.modified)));
 }
 
-function writeAll(storage, list) {
-  return safeSet(storage, PROJECTS_KEY, JSON.stringify(list.slice(0, MAX_PROJECTS).map(({ id, project }) => ({ id, data: toEoStudio(project) }))));
+export class StoreFullError extends Error {
+  constructor() {
+    super(`This browser already keeps ${MAX_PROJECTS} projects. Delete or export some first.`);
+    this.name = "StoreFullError";
+  }
 }
 
-// Saves `project` under `id` (a new id if none); returns the id.
+// Saves `project` under `id` (a new id if none) and returns the id. A new
+// project is refused when the store is full: nothing is ever evicted.
 export function saveProject(storage, project, id = null) {
-  const list = listProjects(storage).filter((e) => e.id !== id);
-  const pid = id || newId();
-  list.unshift({ id: pid, project });
-  writeAll(storage, list);
-  return pid;
+  const raw = readRaw(storage);
+  const entry = { id: id || newId(), data: toEoStudio(project) };
+  const at = raw.findIndex((e) => e.id === entry.id);
+  if (at === -1 && raw.length >= MAX_PROJECTS) throw new StoreFullError();
+  if (at !== -1) raw.splice(at, 1);
+  raw.unshift(entry);
+  safeSet(storage, PROJECTS_KEY, JSON.stringify(raw));
+  return entry.id;
 }
 
 export function deleteProject(storage, id) {
-  writeAll(
-    storage,
-    listProjects(storage).filter((e) => e.id !== id),
-  );
+  safeSet(storage, PROJECTS_KEY, JSON.stringify(readRaw(storage).filter((e) => e.id !== id)));
 }
 
 export function duplicateProject(storage, id) {

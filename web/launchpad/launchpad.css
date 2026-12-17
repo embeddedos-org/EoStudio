@@ -2317,3 +2317,24 @@ select.param {
     max-width: 100%;
   }
 }
+
+/* The focus ring goes around the whole editor, not the textarea's edge. */
+.code-input:focus-visible {
+  outline: none;
+}
+
+.code-wrap:focus-within {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* Neither editor layer shows scrollbars, so their scroll ranges match on
+   every platform (a scrollbar on one would shift the colours off the text).
+   Wheel, trackpad and keyboard scrolling still work. */
+textarea.code.code-input {
+  scrollbar-width: none;
+}
+
+textarea.code.code-input::-webkit-scrollbar {
+  display: none;
+}

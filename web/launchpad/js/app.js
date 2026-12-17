@@ -30,7 +30,7 @@ import {
 import { STARTERS } from "./starters.js";
 import { BoardConnection, sleep } from "./serial.js";
 import { Simulator, pinPlan } from "./sim.js";
-import { History, deleteProject, duplicateProject, listProjects, saveProject } from "./store.js";
+import { History, StoreFullError, deleteProject, duplicateProject, listProjects, saveProject } from "./store.js";
 import { renderHighlighted } from "./pyhl.js";
 
 // three.js (about 670 KB) loads in the background so the page is usable at
@@ -732,8 +732,18 @@ function startMission(mission) {
 // Storage (per-browser convenience only; export is the real save)
 // ---------------------------------------------------------------------------
 
+// A project is saved once it has been changed (or was opened from the list),
+// so trying missions does not fill "Your projects". A full store refuses new
+// projects with a message instead of dropping old ones.
 function storeProject() {
-  state.projectId = saveProject(storage, state.project, state.projectId);
+  try {
+    state.projectId = saveProject(storage, state.project, state.projectId);
+  } catch (err) {
+    if (err instanceof StoreFullError && !state.storeFullWarned) {
+      state.storeFullWarned = true;
+      toast(err.message);
+    }
+  }
 }
 
 function snapshot() {
@@ -742,6 +752,8 @@ function snapshot() {
 
 // --- Undo / redo ----------------------------------------------------------------------
 
+let typingTimer = 0; // pending "end of a typing step" in the Python editor
+
 function renderHistory() {
   $("undo").disabled = !state.history.canUndo();
   $("redo").disabled = !state.history.canRedo();
@@ -749,6 +761,9 @@ function renderHistory() {
 
 function restore(project) {
   if (!project) return;
+  // A pending typing step belongs to the state being left.
+  clearTimeout(typingTimer);
+  typingTimer = 0;
   stopSim();
   state.project = project;
   state.committed = snapshot();
@@ -883,7 +898,11 @@ function renderLaunch() {
             "aria-label": `Duplicate ${project.name}`,
             text: "⧉",
             onclick: () => {
-              duplicateProject(storage, id);
+              try {
+                duplicateProject(storage, id);
+              } catch (err) {
+                toast(err.message);
+              }
               renderLaunch();
             },
           }),
@@ -915,6 +934,7 @@ function openProject(project, id = null) {
   stopSim();
   state.projectId = id;
   state.history.clear();
+  state.storeFullWarned = false;
   state.restartSim = false;
   state.project = project;
   state.board = project.board;
@@ -928,7 +948,7 @@ function openProject(project, id = null) {
   renderTargets();
   $("console").textContent = "";
   if (state.conn && state.conn.connected) state.events.add("connected");
-  storeProject();
+  if (id) storeProject();
   state.committed = snapshot();
   renderHistory();
   showScreen("editor");
@@ -1973,13 +1993,15 @@ function init() {
     state.project.mode = "code";
     changed();
   };
-  let typing = 0;
   $("code-edit").addEventListener("input", (e) => {
     // One undo step per pause in typing, not per key.
-    if (!typing) state.history.record(state.committed);
-    clearTimeout(typing);
-    typing = setTimeout(() => {
-      typing = 0;
+    if (!typingTimer) {
+      state.history.record(state.committed);
+      renderHistory();
+    }
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => {
+      typingTimer = 0;
       state.committed = snapshot();
       renderHistory();
     }, 800);

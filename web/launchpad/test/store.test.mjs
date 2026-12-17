@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { makeBlock, newProject, toEoStudio } from "../js/core.js";
-import { History, LEGACY_KEY, PROJECTS_KEY, deleteProject, duplicateProject, listProjects, saveProject } from "../js/store.js";
+import { History, LEGACY_KEY, MAX_PROJECTS, PROJECTS_KEY, StoreFullError, deleteProject, duplicateProject, listProjects, saveProject } from "../js/store.js";
 import { tokenize } from "../js/pyhl.js";
 
 class MemStorage {
@@ -12,6 +12,9 @@ class MemStorage {
   }
   getItem(k) {
     return this.m.has(k) ? this.m.get(k) : null;
+  }
+  removeItem(k) {
+    this.m.delete(k);
   }
   setItem(k, v) {
     this.m.set(k, String(v));
@@ -43,6 +46,9 @@ test("projects: damaged or hostile entries are skipped; the old single project m
   const s = new MemStorage();
   s.setItem(PROJECTS_KEY, JSON.stringify([{ id: "bad id", data: {} }, { id: "pok", data: { nope: 1 } }, "x"]));
   assert.deepEqual(listProjects(s), []);
+  // An entry this version cannot read survives the next save.
+  saveProject(s, proj("New", "2026-05-01T00:00:00Z"));
+  assert.match(s.getItem(PROJECTS_KEY), /"pok"/);
   s.setItem(PROJECTS_KEY, "{not json");
   s.setItem(LEGACY_KEY, JSON.stringify(toEoStudio(proj("Old", "2026-01-01T00:00:00Z"))));
   assert.deepEqual(listProjects(s).map((e) => e.project.name), ["Old"]);
@@ -94,4 +100,23 @@ test("pyhl: tokens cover the source exactly and classify Python", () => {
   assert.deepEqual(kinds("builtin"), ["print"]);
   // Unterminated strings and odd characters still cover the text.
   for (const s of ['"open', "'''x", "a = é ~ $"]) assert.equal(tokenize(s).map((t) => t[1]).join(""), s);
+});
+
+test("projects: a full store refuses new projects and never evicts one", () => {
+  const s = new MemStorage();
+  const first = saveProject(s, proj("Precious", "2026-01-01T00:00:00Z"));
+  for (let i = 1; i < MAX_PROJECTS; i += 1) saveProject(s, proj(`P${i}`, `2026-02-01T00:00:${String(i % 60).padStart(2, "0")}Z`));
+  assert.throws(() => saveProject(s, proj("One too many", "2026-03-01T00:00:00Z")), StoreFullError);
+  assert.ok(listProjects(s).some((e) => e.id === first), "nothing was dropped");
+  // Saving an existing project still works when full.
+  assert.equal(saveProject(s, proj("Precious edited", "2026-04-01T00:00:00Z"), first), first);
+});
+
+test("projects: the old key is removed after migrating, so a delete sticks", () => {
+  const s = new MemStorage();
+  s.setItem(LEGACY_KEY, JSON.stringify(toEoStudio(proj("Old", "2026-01-01T00:00:00Z"))));
+  const [{ id }] = listProjects(s);
+  assert.equal(s.getItem(LEGACY_KEY), null);
+  deleteProject(s, id);
+  assert.deepEqual(listProjects(s), []);
 });
