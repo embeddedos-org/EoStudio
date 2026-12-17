@@ -55,7 +55,7 @@ projects.
 | `js/emulator.js` | RP2040 chip emulation with emulated parts and I2C devices |
 | `js/cgen.js`, `js/zip.js` | C/EoS export and the ZIP writer |
 | `js/cad.js`, `js/kicad.js`, `js/cadview.js` | BOM, wiring, netlist; KiCad reader and viewer |
-| `js/store.js`, `js/pyhl.js`, `js/share.js` | Saved projects and undo history; Python highlighting; share links |
+| `js/store.js`, `js/pyhl.js`, `js/share.js`, `js/plot.js` | Saved projects and undo history; Python highlighting; share links; the live plot |
 | `js/drivers/` | Embedded SSD1306 driver (MicroPython) and 8x8 font (C) |
 | `vendor/rp2040js/`, `vendor/micropython/` | rp2040js 1.4.2 and MicroPython v1.24.1 firmware (MIT) |
 | `js/board3d.js` | The 3D board: procedural PCB, parts per pin, wires, press-able switch, knob |
@@ -145,6 +145,11 @@ are view-only (no export or remix), as EB:B10 asks.
 - **Python editor** with line numbers and syntax highlighting (also in the
   generated-code view); highlighting renders text only, never markup.
 - **Block search** in the palette.
+- **Plot** tab: numbers the program prints are drawn live, from the
+  virtual board, the emulated chip or a USB board, like a serial plotter.
+  A line of only numbers is one reading: `42`, `12, 30` or `light: 42
+  temp: 21.5` (up to six lines, the last 300 readings); any other output
+  is ignored. The latest values are also listed as text.
 - **Share link** (Export menu): the whole project, compressed, in the link's
   `#project=` fragment. Browsers never send the fragment to the server, so
   nothing is uploaded. Opening a link runs the same checks as opening a file,

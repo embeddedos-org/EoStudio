@@ -2347,3 +2347,83 @@ textarea.code.code-input {
 textarea.code.code-input::-webkit-scrollbar {
   display: none;
 }
+
+/* Plot tab ----------------------------------------------------------------------- */
+
+.plot-wrap {
+  position: relative;
+  height: 280px;
+  margin: 0.6rem 0 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.plot-wrap canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.plot-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 1.25rem;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.plot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.plot-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.plot-legend strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.plot-legend .swatch {
+  width: 0.8rem;
+  height: 0.25rem;
+  border-radius: 2px;
+}
+
+/* Same order as PLOT_COLORS in app.js. */
+.swatch.s0 {
+  background: var(--amber);
+}
+.swatch.s1 {
+  background: var(--teal);
+}
+.swatch.s2 {
+  background: var(--green);
+}
+.swatch.s3 {
+  background: var(--purple);
+}
+.swatch.s4 {
+  background: var(--danger);
+}
+.swatch.s5 {
+  background: var(--amber-light);
+}

@@ -43,6 +43,7 @@ const board3dReady = import("./board3d.js")
   .catch(() => {
     createBoard3D = () => null;
   });
+import { Plotter, drawPlot, formatValue } from "./plot.js";
 import { ShareError, decodeShare, encodeShare, payloadFromHash, shareSupported, shareUrl } from "./share.js";
 import { PART_TYPES, autoPins, i2cBus, isIdent, nextPartId, validateProfile } from "./hw.js";
 import { EmulatedBoard, Mpu6050Device, Ssd1306Device } from "./emulator.js";
@@ -77,6 +78,7 @@ const state = {
   target: "root", // id of the container new blocks go into
   conn: null,
   filter: new ReplFilter(),
+  plot: new Plotter(),
   busy: false,
   progress: emptyProgress(),
   events: new Set(), // what happened while the current project was open
@@ -559,13 +561,64 @@ async function runSim() {
   }
 }
 
+const VIEW_TABS = ["board", "python", "plot"];
+
 function selectTab(which) {
-  const board = which === "board";
-  $("tab-board").setAttribute("aria-selected", String(board));
-  $("tab-python").setAttribute("aria-selected", String(!board));
-  $("pane-board").hidden = !board;
-  $("pane-python").hidden = board;
-  if (board) ensureBoard3D();
+  for (const k of VIEW_TABS) {
+    $(`tab-${k}`).setAttribute("aria-selected", String(k === which));
+    $(`pane-${k}`).hidden = k !== which;
+  }
+  if (which === "board") ensureBoard3D();
+  if (which === "plot") schedulePlot();
+}
+
+// --- Plot ----------------------------------------------------------------------------
+
+// Same order as the .swatch.sN classes in launchpad.css.
+const PLOT_COLORS = ["--amber", "--teal", "--green", "--purple", "--danger", "--amber-light"];
+let plotFrame = 0;
+let plotDrawn = -1;
+
+// Redraws at most once a frame, and only while the Plot tab is showing.
+function schedulePlot() {
+  if (plotFrame || $("pane-plot").hidden) return;
+  plotFrame = requestAnimationFrame(renderPlot);
+}
+
+function renderPlot() {
+  plotFrame = 0;
+  const canvas = $("plot-canvas");
+  const box = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.floor(box.width));
+  const h = Math.max(1, Math.floor(box.height));
+  const sized = canvas.width === Math.round(w * dpr) && canvas.height === Math.round(h * dpr);
+  if (sized && plotDrawn === state.plot.version) return;
+  if (!sized) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  plotDrawn = state.plot.version;
+  const css = getComputedStyle(document.documentElement);
+  const colors = PLOT_COLORS.map((v) => css.getPropertyValue(v).trim());
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawPlot(ctx, state.plot, w, h, { grid: css.getPropertyValue("--border-strong").trim(), text: css.getPropertyValue("--muted").trim(), colors });
+  const latest = state.plot.latest();
+  $("plot-empty").hidden = latest.length > 0;
+  // Swatches use classes, not inline styles: the CSP allows no style attributes.
+  $("plot-legend").replaceChildren(
+    ...latest.map((s, k) => el("li", {}, el("span", { class: `swatch s${k % colors.length}` }), el("span", { text: `${s.name} ` }), el("strong", { text: formatValue(s.value) }))),
+  );
+  canvas.setAttribute(
+    "aria-label",
+    latest.length ? `Plot of ${state.plot.count} readings. Latest: ${latest.map((s) => `${s.name} ${formatValue(s.value)}`).join(", ")}.` : "Plot: no numbers printed yet",
+  );
+}
+
+function clearPlot() {
+  state.plot.clear();
+  schedulePlot();
 }
 
 async function startHero() {
@@ -950,6 +1003,7 @@ function openProject(project, id = null) {
   if (state.emu) state.emu.disconnect();
   renderTargets();
   $("console").textContent = "";
+  clearPlot();
   if (state.conn && state.conn.connected) state.events.add("connected");
   if (id) storeProject();
   state.committed = snapshot();
@@ -1315,6 +1369,8 @@ function renderConnection() {
 
 function appendConsole(text) {
   if (!text) return;
+  state.plot.push(text);
+  schedulePlot();
   const con = $("console");
   const next = (con.textContent + text).slice(-CONSOLE_LIMIT);
   con.textContent = next;
@@ -2041,6 +2097,8 @@ function init() {
   }, 500);
   $("tab-board").onclick = () => selectTab("board");
   $("tab-python").onclick = () => selectTab("python");
+  $("tab-plot").onclick = () => selectTab("plot");
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => schedulePlot()).observe($("plot-canvas").parentElement);
   $("project-name").addEventListener("change", (e) => {
     state.project.name = cleanName(e.target.value);
     changed();
@@ -2088,6 +2146,7 @@ function init() {
   $("stop").onclick = stopBoard;
   $("save-board").onclick = saveToBoard;
   $("clear-console").onclick = () => {
+    clearPlot();
     $("console").textContent = "";
   };
   $("export-menu").addEventListener("change", (e) => {

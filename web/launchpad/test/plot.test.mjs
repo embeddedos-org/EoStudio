@@ -1,0 +1,117 @@
+// Run with: node --test web/launchpad/test/plot.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  PLOT_LIMITS,
+  Plotter,
+  formatValue,
+  niceStep,
+  parseLine,
+} from "../js/plot.js";
+
+test("plot: number lines are data; text, errors and the REPL are not", () => {
+  assert.deepEqual(parseLine("42"), [{ label: null, value: 42 }]);
+  assert.deepEqual(parseLine(" -3.5 "), [{ label: null, value: -3.5 }]);
+  assert.deepEqual(parseLine("12, 30"), [
+    { label: null, value: 12 },
+    { label: null, value: 30 },
+  ]);
+  assert.deepEqual(
+    parseLine("12 30\t7"),
+    [12, 30, 7].map((value) => ({ label: null, value })),
+  );
+  assert.deepEqual(parseLine("light: 42 temp: 21.5"), [
+    { label: "light", value: 42 },
+    { label: "temp", value: 21.5 },
+  ]);
+  assert.deepEqual(parseLine("light level=1e3"), [
+    { label: "light level", value: 1000 },
+  ]);
+  for (const bad of [
+    "",
+    "Motion!",
+    ">>> 5",
+    "Traceback (most recent call last):",
+    '  File "<stdin>", line 5',
+    "OK",
+    "temp 21.5",
+    "1, two",
+    "nan",
+    "Infinity",
+    "1e999",
+    "x: ",
+    "a:b:3",
+    "<script>: 1",
+  ]) {
+    assert.equal(parseLine(bad), null, JSON.stringify(bad));
+  }
+  assert.equal(
+    parseLine("1 ".repeat(PLOT_LIMITS.series + 1)),
+    null,
+    "too many values on one line",
+  );
+  assert.equal(
+    parseLine("1".repeat(PLOT_LIMITS.lineChars + 1)),
+    null,
+    "overlong line",
+  );
+});
+
+test("plot: console chunks split mid-line are joined before parsing", () => {
+  const p = new Plotter();
+  for (const chunk of ["1", "0\r\n2", "0\n", "Hello\n3", "0"]) p.push(chunk);
+  assert.deepEqual(
+    p.series.map((s) => s.values),
+    [[10, 20]],
+    "the unfinished '30' waits for its newline",
+  );
+  p.push("\n");
+  assert.deepEqual(p.series[0].values, [10, 20, 30]);
+  assert.deepEqual(p.latest(), [{ name: "value 1", value: 30 }]);
+});
+
+test("plot: series stay aligned when one starts late or skips a line", () => {
+  const p = new Plotter();
+  p.push("a: 1\na: 2\na: 3 b: 10\nb: 20\na: 4 a: 99\n");
+  const by = Object.fromEntries(p.series.map((s) => [s.name, s.values]));
+  assert.deepEqual(
+    by.a,
+    [1, 2, 3, null, 4],
+    "first value wins for a repeated label",
+  );
+  assert.deepEqual(by.b, [null, null, 10, 20, null]);
+});
+
+test("plot: memory is bounded and the range is padded", () => {
+  const p = new Plotter();
+  for (let i = 0; i < PLOT_LIMITS.points * 3; i += 1) p.push(`${i}, ${-i}\n`);
+  assert.ok(p.series.every((s) => s.values.length === PLOT_LIMITS.points));
+  assert.equal(
+    p.series[0].values.at(-1),
+    PLOT_LIMITS.points * 3 - 1,
+    "keeps the newest",
+  );
+  for (let i = 0; i < 10; i += 1) p.push(`k${i}: ${i}\n`);
+  assert.equal(p.series.length, PLOT_LIMITS.series, "at most six lines");
+  const flat = new Plotter();
+  flat.push("5\n5\n");
+  assert.deepEqual(
+    flat.range(),
+    { lo: 4, hi: 6 },
+    "a flat line is still visible",
+  );
+  assert.equal(new Plotter().range(), null);
+  p.clear();
+  assert.deepEqual([p.series.length, p.count], [0, 0]);
+});
+
+test("plot: grid steps and labels read well", () => {
+  assert.equal(niceStep(100), 50);
+  assert.equal(niceStep(7), 2);
+  assert.equal(niceStep(0.3), 0.1);
+  assert.equal(niceStep(0), 1);
+  assert.equal(formatValue(21.53333), "21.533");
+  assert.equal(formatValue(2500000), "2.50e+6");
+  assert.equal(formatValue(null), "–");
+});

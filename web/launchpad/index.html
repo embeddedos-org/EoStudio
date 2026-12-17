@@ -267,6 +267,7 @@
               <div class="tabs" role="tablist" aria-label="View">
                 <button id="tab-board" class="tab" type="button" role="tab" aria-selected="true" aria-controls="pane-board">Virtual board</button>
                 <button id="tab-python" class="tab" type="button" role="tab" aria-selected="false" aria-controls="pane-python">Python</button>
+                <button id="tab-plot" class="tab" type="button" role="tab" aria-selected="false" aria-controls="pane-plot">Plot</button>
                 <span id="sim-state" class="sim-state">Idle</span>
               </div>
               <div id="pane-board" role="tabpanel" aria-labelledby="tab-board">
@@ -280,6 +281,16 @@
               </div>
               <div id="pane-python" role="tabpanel" aria-labelledby="tab-python" hidden>
                 <pre id="code-preview" class="code preview" tabindex="0" aria-label="Generated Python"></pre>
+              </div>
+              <div id="pane-plot" role="tabpanel" aria-labelledby="tab-plot" hidden>
+                <div class="plot-wrap">
+                  <canvas id="plot-canvas" role="img" aria-label="Plot: no numbers printed yet"></canvas>
+                  <p id="plot-empty" class="plot-empty">
+                    Numbers the program prints are plotted here, from the virtual board, the emulated chip or a USB board. Use “print value”, or in
+                    Python print several on one line: <code>print(a, b)</code> or <code>print("light:", a)</code>.
+                  </p>
+                </div>
+                <ul id="plot-legend" class="plot-legend" aria-label="Latest values"></ul>
               </div>
             </div>
             <div class="panel-head">
