@@ -13,7 +13,8 @@ const NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
 // (a counter, then a value) is not read as one label "reading 5 temp".
 const LABEL = /^[A-Za-z_][A-Za-z0-9_]*(?: [A-Za-z_][A-Za-z0-9_]*){0,3}$/;
 // "KeyError: 3" and "OSError: -1" end MicroPython tracebacks: not data.
-const ERROR_LABEL = /(Error|Exception|Warning|Interrupt|Exit)$/;
+// Python's exception names are capitalised, so "pidError: 0.5" is still data.
+const ERROR_LABEL = /^[A-Z][A-Za-z]*(Error|Exception|Warning|Interrupt|Exit)$/;
 
 /**
  * The values on one line of output, or null if it is not a data line.
@@ -50,6 +51,7 @@ export class Plotter {
 
   clear() {
     this.partial = "";
+    this.skip = false; // discard output up to the next line end
     this.series = []; // { name, values: number[] } in first-seen order
     this.count = 0; // data lines plotted, for the x axis
     this.dropped = false; // a line had more series than fit
@@ -61,14 +63,25 @@ export class Plotter {
   /** Feeds console text, which may end in the middle of a line. */
   push(text) {
     if (!text) return;
+    if (this.skip) {
+      const end = text.search(/[\r\n]/);
+      if (end === -1) return;
+      this.skip = false;
+      text = text.slice(end + 1);
+    }
     // A lone "\r" ends a line too (print(x, end="\r")).
     const lines = (this.partial + text).split(/\r\n|\r|\n/);
     this.partial = lines.pop().slice(-PLOT_LIMITS.lineChars);
     for (const line of lines) this.addLine(line);
   }
 
-  /** Forgets a half-received line, e.g. before the page prints a message of its own. */
+  /**
+   * Called before the page prints a message of its own: a line the board was
+   * part-way through is now broken, so the rest of it is discarded too
+   * ("12", a message, then "3\n" is not a reading of 3).
+   */
   dropPartial() {
+    if (this.partial) this.skip = true;
     this.partial = "";
   }
 
@@ -110,9 +123,11 @@ export class Plotter {
   }
 
   /**
-   * The value range to show. Padded, and never narrower than a millionth of
-   * the values' size: past 2^53 "v - 1" equals v, so a fixed pad would give
-   * an empty range.
+   * The value range to show, padded. A flat line gets a window of 5 % of its
+   * value (1 at zero); otherwise the span is kept above a billionth of the
+   * values' size, which only matters where float precision runs out (past
+   * 2^53 "v - 1" equals v). Small signals such as 3.300-3.310 V still fill
+   * the height.
    */
   range() {
     let lo = Infinity;
@@ -126,9 +141,13 @@ export class Plotter {
     }
     if (lo === Infinity) return null;
     const mag = Math.max(Math.abs(lo), Math.abs(hi));
-    const minSpan = Math.max(2, mag * 1e-6);
     // Halves keep the arithmetic finite even for +-1e308.
     const half = hi / 2 - lo / 2;
+    if (half === 0) {
+      const d = mag === 0 ? 1 : mag * 0.05;
+      return { lo: lo - d, hi: hi + d };
+    }
+    const minSpan = mag * 1e-9;
     if (half * 2 < minSpan) {
       const mid = lo / 2 + hi / 2;
       return { lo: mid - minSpan / 2, hi: mid + minSpan / 2 };

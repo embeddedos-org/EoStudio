@@ -114,7 +114,13 @@ test("objectives cannot be ticked by an edit that breaks the program", () => {
     "alarm branch moved out of the loop": (b) => { b[1].body[1].body[0].params.value = "440"; b.push(b[1].body.splice(1, 1)[0]); },
     "alarm branch nested in the quiet one": (b) => { b[1].body[1].body[0].params.value = "440"; b[1].body[2].body.push(b[1].body.splice(1, 1)[0]); },
     "sensor never read": (b) => { b[1].body[1].body[0].params.value = "440"; b[1].body.splice(0, 1); },
-    "an extra siren write": (b) => { b[1].body[1].body[0].params.value = "440"; b.push(siren("880")); },
+    "an extra siren write in the loop": (b) => { b[1].body[1].body[0].params.value = "440"; b[1].body.push(siren("880")); },
   };
   for (const [why, edit] of Object.entries(wrong)) assert.ok(!done("motion-alarm", edit).includes("pitch"), why);
+  // Harmless setup before the loop, or an empty loop first, still count.
+  const fine = {
+    "siren off at start-up": (b) => { b[1].body[1].body[0].params.value = "440"; b.unshift(siren("0")); },
+    "an empty loop first": (b) => { b[1].body[1].body[0].params.value = "440"; b.unshift({ type: "forever", params: {}, body: [] }); },
+  };
+  for (const [why, edit] of Object.entries(fine)) assert.ok(done("motion-alarm", edit).includes("pitch"), why);
 });

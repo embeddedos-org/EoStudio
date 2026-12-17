@@ -378,10 +378,12 @@ export const STARTERS = [
         check: ({ project }) => {
           const isSiren = (b) => b.type === "set_part" && b.params?.part === "siren1";
           const lastSiren = (list) => (list || []).filter(isSiren).at(-1)?.params.value;
-          const loop = (project.blocks || []).find((b) => b.type === "forever");
+          const branchIn = (body, v) => (body || []).find((b) => b.type === "if_compare" && b.params?.a === "motion" && b.params.op === "==" && b.params.b === v);
+          // The loop that does the work (an empty one before it is ignored).
+          const loop = (project.blocks || []).find((b) => b.type === "forever" && branchIn(b.body, "1"));
           if (!loop) return false;
           const body = loop.body || [];
-          const branch = (v) => body.find((b) => b.type === "if_compare" && b.params?.a === "motion" && b.params.op === "==" && b.params.b === v);
+          const branch = (v) => branchIn(body, v);
           const on = branch("1");
           const off = branch("0");
           const reads = body.some((b) => b.type === "read" && b.params?.part === "pir1" && b.params.into === "motion");
@@ -390,7 +392,8 @@ export const STARTERS = [
             if (isSiren(b)) sirens += 1;
             walk(b.body);
           });
-          walk(project.blocks);
+          // Writes outside the loop run once at most (setup), so only the loop counts.
+          walk(body);
           const expected = (on?.body || []).filter(isSiren).length + (off?.body || []).filter(isSiren).length;
           return Boolean(on && off && reads) && lastSiren(on.body) === "440" && lastSiren(off.body) === "0" && sirens === expected;
         },

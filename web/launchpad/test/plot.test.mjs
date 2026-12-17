@@ -90,11 +90,7 @@ test("plot: memory is bounded and the range is padded", () => {
   assert.equal(p.series.length, PLOT_LIMITS.series, "at most six lines");
   const flat = new Plotter();
   flat.push("5\n5\n");
-  assert.deepEqual(
-    flat.range(),
-    { lo: 4, hi: 6 },
-    "a flat line is still visible",
-  );
+  assert.deepEqual(flat.range(), { lo: 4.75, hi: 5.25 }, "a flat line is still visible (5 % each side)");
   assert.equal(new Plotter().range(), null);
   p.clear();
   assert.deepEqual([p.series.length, p.count], [0, 0]);
@@ -189,4 +185,30 @@ test("plot: values past the six-line limit are flagged, not counted", () => {
   p.push("g: 7\n");
   assert.equal(p.count, count, "a line with nothing plotted is not counted");
   assert.equal(p.dropped, true);
+});
+
+test("plot: small signals fill the height; flat lines get a sensible window", () => {
+  const span = (text) => {
+    const p = new Plotter();
+    p.push(text);
+    const r = p.range();
+    return r.hi - r.lo;
+  };
+  assert.ok(span("3.300\n3.310\n") < 0.02, "3.300-3.310 V is not squashed into a 2 V window");
+  assert.ok(span("21.3\n21.7\n") < 0.6);
+  assert.ok(span("0.0001\n0.0002\n") < 0.0002);
+  assert.ok(Math.abs(span("3.3\n3.3\n") - 0.33) < 1e-9, "flat line: 5 % each side");
+  assert.equal(span("0\n0\n"), 2, "flat at zero: 1 each side");
+  assert.deepEqual(parseLine("pidError: 0.5"), [{ label: "pidError", value: 0.5 }], "only capitalised exception names are refused");
+});
+
+test("plot: a page message breaks the line the board was printing", () => {
+  const p = new Plotter();
+  p.push("12");
+  p.dropPartial();
+  p.push("3\n45\n");
+  assert.deepEqual(p.series.map((s) => s.values), [[45]], "neither 12 nor 3 is a reading");
+  p.dropPartial(); // between lines: nothing to break, the next line counts
+  p.push("6\n");
+  assert.deepEqual(p.series[0].values, [45, 6]);
 });
