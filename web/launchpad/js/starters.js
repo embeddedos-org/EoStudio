@@ -359,8 +359,8 @@ export const STARTERS = [
     title: "Motion alarm",
     badge: "Guardian",
     color: "amber",
-    summary: "A motion sensor guards the room: the buzzer sounds and a warning light comes on when someone walks past. A real PIR needs about a minute to settle after power-up, and stays on for its own hold time after the motion ends.",
-    needs: "A PIR motion sensor (such as the HC-SR501, powered from 5 V; its output is 3.3 V), a passive buzzer and an LED. Any board.",
+    summary: "A motion sensor guards the room: a buzzer and a warning light come on when someone walks past, for as long as the sensor holds its output.",
+    needs: "A PIR sensor (5 V power; give it a minute to settle), a passive buzzer and an LED. Any board.",
     objectives: [
       ran,
       {
