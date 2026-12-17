@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { makeBlock, newProject, toEoStudio } from "../js/core.js";
-import { History, LEGACY_KEY, MAX_PROJECTS, PROJECTS_KEY, StoreFullError, deleteProject, duplicateProject, listProjects, saveProject } from "../js/store.js";
+import { History, LEGACY_KEY, MAX_PROJECTS, MIGRATED_KEY, PROJECTS_KEY, StoreFullError, deleteProject, duplicateProject, listProjects, saveProject } from "../js/store.js";
 import { tokenize } from "../js/pyhl.js";
 
 class MemStorage {
@@ -119,4 +119,28 @@ test("projects: the old key is removed after migrating, so a delete sticks", () 
   assert.equal(s.getItem(LEGACY_KEY), null);
   deleteProject(s, id);
   assert.deepEqual(listProjects(s), []);
+});
+
+test("projects: migration runs once even when the old key cannot be removed, and respects the limit", () => {
+  const legacy = JSON.stringify(toEoStudio(proj("Old", "2026-01-01T00:00:00Z")));
+  for (const removeItem of [undefined, () => { throw new Error("no"); }]) {
+    const s = new MemStorage();
+    s.removeItem = removeItem;
+    s.setItem(LEGACY_KEY, legacy);
+    for (let i = 0; i < 5; i += 1) listProjects(s);
+    assert.equal(listProjects(s).length, 1, "one copy, not one per render");
+    assert.equal(s.getItem(MIGRATED_KEY), "1");
+  }
+  const full = new MemStorage();
+  for (let i = 0; i < MAX_PROJECTS; i += 1) saveProject(full, proj(`P${i}`, "2026-02-01T00:00:00Z"));
+  full.setItem(LEGACY_KEY, legacy);
+  assert.equal(listProjects(full).length, MAX_PROJECTS, "a full list is not grown by the migration");
+  assert.notEqual(full.getItem(LEGACY_KEY), null, "the old project is kept, not lost");
+});
+
+test("projects: unreadable entries do not use up the limit", () => {
+  const s = new MemStorage();
+  s.setItem(PROJECTS_KEY, JSON.stringify(Array.from({ length: MAX_PROJECTS }, (_, i) => ({ id: `pbad${i}`, data: { future: true } }))));
+  assert.ok(saveProject(s, proj("Mine", "2026-03-01T00:00:00Z")));
+  assert.deepEqual(listProjects(s).map((e) => e.project.name), ["Mine"]);
 });

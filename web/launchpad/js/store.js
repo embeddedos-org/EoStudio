@@ -6,6 +6,19 @@ import { fromEoStudio, toEoStudio } from "./core.js";
 export const PROJECTS_KEY = "eostudio-launchpad:projects:v1";
 export const LEGACY_KEY = "eostudio-launchpad:v1";
 export const MAX_PROJECTS = 50;
+export const MIGRATED_KEY = "eostudio-launchpad:migrated:v1";
+// Unreadable entries (from a newer version) are kept but do not count toward
+// MAX_PROJECTS; this caps everything stored.
+const MAX_STORED = MAX_PROJECTS * 2;
+
+function readable(e) {
+  try {
+    fromEoStudio(e.data);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function safeGet(storage, key) {
   try {
@@ -51,20 +64,25 @@ export function listProjects(storage) {
       // shown nowhere, but kept in storage (see readRaw)
     }
   }
+  // Migrate once: a marker stops a repeat even where the old key cannot be
+  // removed, and a full list keeps the old key instead of growing past it.
   const legacy = safeGet(storage, LEGACY_KEY);
-  if (legacy !== null) {
+  if (legacy !== null && safeGet(storage, MIGRATED_KEY) === null && out.length < MAX_PROJECTS && raw.length < MAX_STORED) {
     try {
       const project = fromEoStudio(JSON.parse(legacy));
       const id = newId();
       raw.unshift({ id, data: toEoStudio(project) });
-      if (safeSet(storage, PROJECTS_KEY, JSON.stringify(raw))) out.push({ id, project });
+      if (safeSet(storage, PROJECTS_KEY, JSON.stringify(raw))) {
+        out.push({ id, project });
+        safeSet(storage, MIGRATED_KEY, "1");
+        try {
+          storage.removeItem(LEGACY_KEY);
+        } catch {
+          // the marker already prevents a second migration
+        }
+      }
     } catch {
       // an unreadable old entry is left alone
-    }
-    try {
-      if (readRaw(storage).length >= raw.length) storage.removeItem(LEGACY_KEY);
-    } catch {
-      // storage without removeItem: harmless, the migration just repeats nothing
     }
   }
   return out.sort((a, b) => String(b.project.modified).localeCompare(String(a.project.modified)));
@@ -83,7 +101,7 @@ export function saveProject(storage, project, id = null) {
   const raw = readRaw(storage);
   const entry = { id: id || newId(), data: toEoStudio(project) };
   const at = raw.findIndex((e) => e.id === entry.id);
-  if (at === -1 && raw.length >= MAX_PROJECTS) throw new StoreFullError();
+  if (at === -1 && (raw.filter(readable).length >= MAX_PROJECTS || raw.length >= MAX_STORED)) throw new StoreFullError();
   if (at !== -1) raw.splice(at, 1);
   raw.unshift(entry);
   safeSet(storage, PROJECTS_KEY, JSON.stringify(raw));

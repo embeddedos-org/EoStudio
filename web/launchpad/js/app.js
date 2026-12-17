@@ -935,6 +935,8 @@ function openProject(project, id = null) {
   state.projectId = id;
   state.history.clear();
   state.storeFullWarned = false;
+  clearTimeout(typingTimer);
+  typingTimer = 0;
   state.restartSim = false;
   state.project = project;
   state.board = project.board;
