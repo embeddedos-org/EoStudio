@@ -229,3 +229,22 @@ test("plot: a pending prompt does not cost a reading; tiny values stay finite", 
   drawPlot(ctx, tiny, 600, 280, { grid: "#333", text: "#999", colors: ["#f00"] });
   assert.ok(coords.length > 0 && coords.every(Number.isFinite), "all coordinates finite");
 });
+
+test("plot: continuation prompt, odd spaces and a flat line near the float limit", () => {
+  const p = new Plotter();
+  p.push("... ");
+  p.dropPartial();
+  p.push("7\n8\n");
+  assert.deepEqual(p.series[0].values, [7, 8]);
+  const q = new Plotter();
+  q.push("12\u00a0");
+  q.dropPartial();
+  q.push("3\n4\n");
+  assert.deepEqual(q.series[0].values, [4], "the cut-off fragment is skipped");
+  for (const v of ["1.72e308", "-1.75e308", "1.7976931348623157e308"]) {
+    const f = new Plotter();
+    f.push(`${v}\n${v}\n`);
+    const r = f.range();
+    assert.ok(Number.isFinite(r.lo) && Number.isFinite(r.hi) && r.hi > r.lo, v);
+  }
+});

@@ -83,7 +83,8 @@ export class Plotter {
   dropPartial() {
     // Only a line that could be data is broken off; a pending prompt
     // (">>> ") is not, so the board's next line still counts.
-    if (/^[A-Za-z0-9_ .,:=+\t-]+$/.test(this.partial)) this.skip = true;
+    // The REPL's continuation prompt ("... ") can't start a reading either.
+    if (/^[\w\s.,:=+-]+$/.test(this.partial) && !this.partial.startsWith("... ")) this.skip = true;
     this.partial = "";
   }
 
@@ -148,7 +149,7 @@ export class Plotter {
     if (half === 0) {
       // The 1e-300 floor stops 5 % of a subnormal value rounding to zero.
       const d = mag === 0 ? 1 : Math.max(mag * 0.05, 1e-300);
-      return { lo: lo - d, hi: hi + d };
+      return { lo: Math.max(-Number.MAX_VALUE, lo - d), hi: Math.min(Number.MAX_VALUE, hi + d) };
     }
     // 1e-300 keeps subnormal values (5e-324) from dividing by zero.
     const minSpan = Math.max(mag * 1e-9, 1e-300);
