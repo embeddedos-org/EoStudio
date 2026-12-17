@@ -354,4 +354,176 @@ export const STARTERS = [
       return [loop];
     },
   },
+  {
+    id: "motion-alarm",
+    title: "Motion alarm",
+    badge: "Guardian",
+    color: "amber",
+    summary: "A motion sensor guards the room: the buzzer sounds and a warning light comes on when someone walks past.",
+    needs: "A PIR motion sensor, a buzzer and an LED. Any board.",
+    objectives: [
+      ran,
+      {
+        id: "intruder",
+        text: "Walk past it: switch motion on while it runs",
+        check: ({ events }) => events.has("analog"),
+      },
+      {
+        id: "pitch",
+        text: "Make the alarm lower: set the buzzer to 440 Hz",
+        check: ({ blocks }) => blocks.some((b) => b.type === "set_part" && b.params.part === "siren1" && b.params.value === "440"),
+      },
+      kept,
+    ],
+    hardware: (profile = BOARD_PROFILES.pico) =>
+      kit(profile, [
+        ["pir1", "pir"],
+        ["siren1", "buzzer"],
+        ["warn1", "led"],
+      ]),
+    build: () => {
+      const loop = makeBlock("forever");
+      const seen = makeBlock("if_compare", { a: "motion", op: "==", b: "1" });
+      seen.body.push(makeBlock("set_part", { part: "siren1", value: "880" }), makeBlock("set_part", { part: "warn1", value: "100" }), makeBlock("print", { text: "Motion!" }));
+      const quiet = makeBlock("if_compare", { a: "motion", op: "==", b: "0" });
+      quiet.body.push(makeBlock("set_part", { part: "siren1", value: "0" }), makeBlock("set_part", { part: "warn1", value: "0" }));
+      loop.body.push(makeBlock("read", { part: "pir1", into: "motion" }), seen, quiet, makeBlock("wait", { seconds: 0.2 }));
+      return [loop];
+    },
+  },
+  {
+    id: "thermometer",
+    title: "Thermometer",
+    badge: "Weather Station",
+    color: "teal",
+    summary: "Read a temperature sensor, show it on a screen, and colour an RGB strip blue, green or red.",
+    needs: "A TMP36 temperature sensor, an SSD1306 OLED (I2C) and a NeoPixel strip. Any board.",
+    objectives: [
+      ran,
+      {
+        id: "warm",
+        text: "Warm it up: move the temperature while it runs",
+        check: ({ events }) => events.has("analog"),
+      },
+      {
+        id: "hot-at-25",
+        text: "Make it call 25 °C hot: change 30 to 25",
+        check: ({ blocks }) => blocks.some((b) => b.type === "if_compare" && b.params.a === "temp" && b.params.op === ">" && b.params.b === "25"),
+      },
+      kept,
+    ],
+    hardware: (profile = BOARD_PROFILES.pico) =>
+      kit(profile, [
+        ["temp1", "temperature"],
+        ["screen1", "oled"],
+        ["strip1", "neopixel"],
+      ]),
+    build: () => {
+      const loop = makeBlock("forever");
+      const cold = makeBlock("if_compare", { a: "temp", op: "<", b: "15" });
+      cold.body.push(makeBlock("pixels_fill", { part: "strip1", r: "0", g: "90", b: "255" }), makeBlock("show_text", { part: "screen1", line: 2, text: "Cold" }));
+      const hot = makeBlock("if_compare", { a: "temp", op: ">", b: "30" });
+      hot.body.push(makeBlock("pixels_fill", { part: "strip1", r: "255", g: "40", b: "0" }), makeBlock("show_text", { part: "screen1", line: 2, text: "Hot" }));
+      // Comfortable: 15 <= temp <= 30.
+      const mild = makeBlock("if_compare", { a: "temp", op: ">=", b: "15" });
+      const notHot = makeBlock("if_compare", { a: "temp", op: "<=", b: "30" });
+      notHot.body.push(makeBlock("pixels_fill", { part: "strip1", r: "0", g: "220", b: "90" }), makeBlock("show_text", { part: "screen1", line: 2, text: "Comfy" }));
+      mild.body.push(notHot);
+      loop.body.push(
+        makeBlock("read", { part: "temp1", into: "temp" }),
+        makeBlock("show_text", { part: "screen1", line: 0, text: "Temperature" }),
+        makeBlock("show_text", { part: "screen1", line: 1, text: "{temp} C" }),
+        cold,
+        mild,
+        hot,
+        makeBlock("wait", { seconds: 0.5 }),
+      );
+      return [loop];
+    },
+  },
+  {
+    id: "servo-dial",
+    title: "Servo dial",
+    badge: "Steady Hand",
+    color: "purple",
+    summary: "Turn a knob and a servo follows it: the basis of every robot arm and remote-control steering.",
+    needs: "A potentiometer (knob) and a servo. Any board.",
+    objectives: [
+      ran,
+      {
+        id: "turn",
+        text: "Turn the knob while it runs and watch the servo follow",
+        check: ({ events }) => events.has("analog"),
+      },
+      {
+        id: "show-angle",
+        text: "Print the angle: add “print value” with angle inside the loop",
+        check: ({ blocks }) => blocks.some((b) => b.type === "print_value" && b.params.value === "angle"),
+      },
+      kept,
+    ],
+    hardware: (profile = BOARD_PROFILES.pico) =>
+      kit(profile, [
+        ["knob1", "potentiometer"],
+        ["servo1", "servo"],
+      ]),
+    build: () => {
+      const loop = makeBlock("forever");
+      // The knob reads 0-100 %; doubling it, less a little, keeps the servo
+      // inside its 0-180 degree range.
+      const cap = makeBlock("if_compare", { a: "angle", op: ">", b: "180" });
+      cap.body.push(makeBlock("set_var", { var: "angle", value: "180" }));
+      loop.body.push(
+        makeBlock("read", { part: "knob1", into: "angle" }),
+        makeBlock("change_var", { var: "angle", by: "angle" }),
+        cap,
+        makeBlock("set_part", { part: "servo1", value: "angle" }),
+        makeBlock("wait", { seconds: 0.05 }),
+      );
+      return [loop];
+    },
+  },
+  {
+    id: "pixel-counter",
+    title: "Pixel counter",
+    badge: "Pixel Artist",
+    color: "green",
+    summary: "Every press of a button lights the next pixel of an RGB strip; after the eighth it starts again.",
+    needs: "A button and a NeoPixel strip (8 pixels). Any board.",
+    objectives: [
+      ran,
+      {
+        id: "press",
+        text: "Press the button a few times while it runs",
+        check: ({ events }) => events.has("analog") || events.has("pressed"),
+      },
+      {
+        id: "colour",
+        text: "Pick your own colour for the pixels",
+        check: ({ blocks }) => blocks.some((b) => b.type === "pixel_set" && !(b.params.r === "0" && b.params.g === "200" && b.params.b === "255")),
+      },
+      kept,
+    ],
+    hardware: (profile = BOARD_PROFILES.pico) =>
+      kit(profile, [
+        ["button1", "button"],
+        ["strip1", "neopixel"],
+      ]),
+    build: () => {
+      const loop = makeBlock("forever");
+      const pressed = makeBlock("if_compare", { a: "press", op: "==", b: "1" });
+      const wrap = makeBlock("if_compare", { a: "count", op: ">", b: "7" });
+      wrap.body.push(makeBlock("set_var", { var: "count", value: "0" }), makeBlock("pixels_fill", { part: "strip1", r: "0", g: "0", b: "0" }));
+      pressed.body.push(
+        makeBlock("pixel_set", { part: "strip1", index: "count", r: "0", g: "200", b: "255" }),
+        makeBlock("change_var", { var: "count", by: "1" }),
+        wrap,
+        makeBlock("print_value", { value: "count" }),
+        // Wait for the press to end, so one press lights one pixel.
+        makeBlock("wait", { seconds: 0.3 }),
+      );
+      loop.body.push(makeBlock("read", { part: "button1", into: "press" }), pressed, makeBlock("wait", { seconds: 0.02 }));
+      return [makeBlock("set_var", { var: "count", value: "0" }), makeBlock("pixels_fill", { part: "strip1", r: "0", g: "0", b: "0" }), loop];
+    },
+  },
 ];

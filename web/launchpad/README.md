@@ -20,7 +20,7 @@ refreshes its copy with `scripts/sync-eostudio-lab.mjs`.
 | Step | What the user does | How it works |
 | --- | --- | --- |
 | 1. Choose a board | Pico, Pico W, Pico 2, Pico 2 W | `BOARDS` in `js/core.js` |
-| 2. Pick a mission | Five missions, or a free build, or open a file | `js/starters.js` |
+| 2. Pick a mission | 13 missions, or a free build, or open a file | `js/starters.js` |
 | 3. Set up the board | Hold BOOTSEL, drag the MicroPython `.uf2` onto the drive | Dialog links to micropython.org; the page never ships or fetches firmware |
 | 4. Connect | Choose the board in the browser's port picker | Web Serial, filtered to Raspberry Pi USB devices (VID 2E8A) |
 | 5. Run / Stop | With no board connected, Run plays the program on the 3D virtual board; with one, it sends it to the board | `js/sim.js` + `js/board3d.js`; MicroPython raw REPL (`js/core.js`: `ENTER_RAW`, `rawExec`, `STOP`) |
