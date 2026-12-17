@@ -2,13 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import {
-  PLOT_LIMITS,
-  Plotter,
-  formatValue,
-  niceStep,
-  parseLine,
-} from "../js/plot.js";
+import { PLOT_LIMITS, Plotter, drawPlot, formatValue, niceStep, parseLine } from "../js/plot.js";
 
 test("plot: number lines are data; text, errors and the REPL are not", () => {
   assert.deepEqual(parseLine("42"), [{ label: null, value: 42 }]);
@@ -114,4 +108,85 @@ test("plot: grid steps and labels read well", () => {
   assert.equal(formatValue(21.53333), "21.533");
   assert.equal(formatValue(2500000), "2.50e+6");
   assert.equal(formatValue(null), "–");
+});
+
+// A canvas stand-in that records what is drawn and fails on a runaway loop.
+function mockCtx() {
+  const calls = { text: [], lineTo: 0, arc: 0, stroke: 0 };
+  let ops = 0;
+  const tick = () => {
+    ops += 1;
+    if (ops > 100000) throw new Error("runaway drawing loop");
+  };
+  const ctx = new Proxy(
+    {},
+    {
+      get: (_, k) => {
+        if (k === "fillText") return (t) => (tick(), calls.text.push(t));
+        if (k === "lineTo" || k === "arc" || k === "stroke") return () => (tick(), (calls[k] += 1));
+        return () => tick();
+      },
+      set: () => true,
+    },
+  );
+  return { ctx, calls };
+}
+const draw = (text) => {
+  const p = new Plotter();
+  p.push(text);
+  const m = mockCtx();
+  drawPlot(m.ctx, p, 600, 280, { grid: "#333", text: "#999", colors: ["#f00", "#0f0"] });
+  return { p, ...m.calls };
+};
+
+test("plot: huge, near-equal and extreme values draw without hanging", () => {
+  for (const text of ["1700000000000000000\n", "1700000000000000000\n1700000000000000000\n", "1e16\n10000000000000002\n", "1e308\n-1e308\n", "5e-300\n6e-300\n"]) {
+    const r = draw(text);
+    assert.ok(r.text.length >= 2 && r.text.length <= 12, `${JSON.stringify(text)}: ${r.text.length} grid labels`);
+    assert.ok(r.text.every((t) => !/NaN|Infinity/.test(t)), r.text.join(" "));
+    assert.equal(new Set(r.text).size, r.text.length, `labels differ: ${r.text.join(" ")}`);
+    const range = r.p.range();
+    assert.ok(Number.isFinite(range.lo) && Number.isFinite(range.hi) && range.hi > range.lo);
+  }
+  const narrow = draw("1.0001\n1.0003\n");
+  assert.equal(new Set(narrow.text).size, narrow.text.length, `narrow span labels differ: ${narrow.text.join(" ")}`);
+});
+
+test("plot: one reading, and series printed on separate lines, are drawn", () => {
+  assert.ok(draw("42\n").arc === 1, "a single reading gets a dot");
+  const alt = draw("temp: 21\nlight: 40\ntemp: 22\nlight: 45\n");
+  assert.equal(alt.arc, 2, "a dot per series");
+  assert.ok(alt.lineTo >= 2, "lines bridge the other series' lines");
+});
+
+test("plot: a clear always forces a redraw", () => {
+  const p = new Plotter();
+  p.push("1\n2\n3\n");
+  const seen = p.version;
+  p.clear();
+  p.push("100\n100\n100\n");
+  assert.notEqual(p.version, seen, "same reading count after a clear is still a new version");
+});
+
+test("plot: counters, error lines and carriage returns are not mistaken for data", () => {
+  assert.equal(parseLine("reading 5 temp: 21"), null);
+  assert.equal(parseLine("temp 21 hum: 40"), null);
+  assert.deepEqual(parseLine("light level: 3"), [{ label: "light level", value: 3 }]);
+  for (const e of ["KeyError: 3", "OSError: -1", "ValueError: 2", "KeyboardInterrupt: 1"]) assert.equal(parseLine(e), null, e);
+  const p = new Plotter();
+  p.push("1\r2\r3\r");
+  assert.deepEqual(p.series.map((s) => s.values), [[1, 2, 3]], "print(x, end='\\r') is one series");
+  p.push("4");
+  p.dropPartial();
+  p.push("\n");
+  assert.deepEqual(p.series[0].values, [1, 2, 3], "a page message drops the half-received number");
+});
+
+test("plot: values past the six-line limit are flagged, not counted", () => {
+  const p = new Plotter();
+  p.push("a:1 b:1 c:1 d:1 e:1 f:1\n");
+  const count = p.count;
+  p.push("g: 7\n");
+  assert.equal(p.count, count, "a line with nothing plotted is not counted");
+  assert.equal(p.dropped, true);
 });

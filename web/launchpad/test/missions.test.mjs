@@ -106,4 +106,15 @@ test("objectives cannot be ticked by an edit that breaks the program", () => {
   assert.ok(!done("motion-alarm", (b) => { b[1].body[2].body[0].params.value = "440"; }).includes("pitch"), "quiet branch at 440");
   assert.ok(!done("motion-alarm", (b) => { b[1].body[1].body[0].params.value = "0"; b[1].body[2].body[0].params.value = "440"; }).includes("pitch"), "alarm inverted");
   assert.ok(done("motion-alarm", (b) => { b[1].body[1].body[0].params.value = "440"; }).includes("pitch"));
+  // Programs that would not sound at 440 Hz when someone walks past.
+  const siren = (v) => ({ type: "set_part", params: { part: "siren1", value: v } });
+  const wrong = {
+    "440 then 880": (b) => { b[1].body[1].body[0].params.value = "440"; b[1].body[1].body.splice(1, 0, siren("880")); },
+    "quiet branch ends at 440": (b) => { b[1].body[1].body[0].params.value = "440"; b[1].body[2].body.push(siren("440")); },
+    "alarm branch moved out of the loop": (b) => { b[1].body[1].body[0].params.value = "440"; b.push(b[1].body.splice(1, 1)[0]); },
+    "alarm branch nested in the quiet one": (b) => { b[1].body[1].body[0].params.value = "440"; b[1].body[2].body.push(b[1].body.splice(1, 1)[0]); },
+    "sensor never read": (b) => { b[1].body[1].body[0].params.value = "440"; b[1].body.splice(0, 1); },
+    "an extra siren write": (b) => { b[1].body[1].body[0].params.value = "440"; b.push(siren("880")); },
+  };
+  for (const [why, edit] of Object.entries(wrong)) assert.ok(!done("motion-alarm", edit).includes("pitch"), why);
 });

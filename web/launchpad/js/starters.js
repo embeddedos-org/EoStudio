@@ -371,15 +371,28 @@ export const STARTERS = [
       {
         id: "pitch",
         text: "Make the alarm lower: set the buzzer to 440 Hz",
-        // The 440 must be the alarm itself (inside "if motion == 1"), and the
-        // quiet branch must still switch the siren off.
+        // Judged on the program's shape, so only a working alarm at 440 Hz
+        // counts: in the main loop, the sensor is read, the motion branch's
+        // last siren write is 440, the quiet branch's is 0, and nothing
+        // else sets the siren.
         check: ({ project }) => {
-          const branch = (b) => b.type === "if_compare" && b.params.a === "motion" && b.params.op === "==";
-          const siren = (list, v) => (list || []).some((x) => x.type === "set_part" && x.params.part === "siren1" && x.params.value === v);
-          const all = [];
-          const walk = (list) => (list || []).forEach((b) => (all.push(b), walk(b.body)));
+          const isSiren = (b) => b.type === "set_part" && b.params?.part === "siren1";
+          const lastSiren = (list) => (list || []).filter(isSiren).at(-1)?.params.value;
+          const loop = (project.blocks || []).find((b) => b.type === "forever");
+          if (!loop) return false;
+          const body = loop.body || [];
+          const branch = (v) => body.find((b) => b.type === "if_compare" && b.params?.a === "motion" && b.params.op === "==" && b.params.b === v);
+          const on = branch("1");
+          const off = branch("0");
+          const reads = body.some((b) => b.type === "read" && b.params?.part === "pir1" && b.params.into === "motion");
+          let sirens = 0;
+          const walk = (list) => (list || []).forEach((b) => {
+            if (isSiren(b)) sirens += 1;
+            walk(b.body);
+          });
           walk(project.blocks);
-          return all.some((b) => branch(b) && b.params.b === "1" && siren(b.body, "440")) && all.some((b) => branch(b) && b.params.b === "0" && siren(b.body, "0"));
+          const expected = (on?.body || []).filter(isSiren).length + (off?.body || []).filter(isSiren).length;
+          return Boolean(on && off && reads) && lastSiren(on.body) === "440" && lastSiren(off.body) === "0" && sirens === expected;
         },
       },
       kept,

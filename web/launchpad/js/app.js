@@ -141,7 +141,7 @@ async function setRunTarget(target) {
   if (state.emu && target !== "emu") await state.emu.disconnect();
   state.runTarget = target;
   renderConnection();
-  if (target === "emu") appendConsole("\nRun now boots the official MicroPython firmware on an emulated RP2040 chip. Python mode runs there too.\n");
+  if (target === "emu") appendNote("\nRun now boots the official MicroPython firmware on an emulated RP2040 chip. Python mode runs there too.\n");
 }
 
 // --- Emulated chip ------------------------------------------------------------------
@@ -155,7 +155,7 @@ function gpioOf(pin) {
 
 async function ensureEmu() {
   if (state.emu && state.emu.connected) return state.emu;
-  appendConsole("\nStarting the emulated RP2040...\n");
+  appendNote("\nStarting the emulated RP2040...\n");
   state.emuReady = false;
   const emu = new EmulatedBoard({
     onText: (t) => {
@@ -184,7 +184,7 @@ function configureEmu(emu) {
     if (part.type === "oled" || part.type === "imu") {
       const bus = i2cBus(prof, part.pins.sda, part.pins.scl);
       if (bus === null) {
-        appendConsole(`\n${part.id}: ${part.pins.sda}/${part.pins.scl} is not a hardware I2C pin pair; the emulator emulates devices on hardware I2C buses only.\n`);
+        appendNote(`\n${part.id}: ${part.pins.sda}/${part.pins.scl} is not a hardware I2C pin pair; the emulator emulates devices on hardware I2C buses only.\n`);
         continue;
       }
       if (part.type === "oled") emu.addI2cDevice(bus, 0x3c, new Ssd1306Device((fb) => state.board3d?.setDisplay(part.id, { bitmap: fb })));
@@ -492,13 +492,13 @@ function stopSim() {
 
 async function runSim() {
   if (state.project.mode === "code") {
-    appendConsole("\nThe virtual board runs block programs. Connect a board to run your Python.\n");
+    appendNote("\nThe virtual board runs block programs. Connect a board to run your Python.\n");
     return;
   }
   const { errors } = projectCode(state.project);
   if (errors.length) {
     showErrors(errors);
-    appendConsole("\nFix the problems under the program first.\n");
+    appendNote("\nFix the problems under the program first.\n");
     return;
   }
   if (state.sim) {
@@ -547,7 +547,7 @@ async function runSim() {
       profile: state.project.profile || null,
     });
   } catch (err) {
-    appendConsole(`\n${err.message}\n`);
+    appendNote(`\n${err.message}\n`);
     outcome = "error";
   } finally {
     state.sim = null;
@@ -563,11 +563,17 @@ async function runSim() {
 
 const VIEW_TABS = ["board", "python", "plot"];
 
+// Only the selected tab of each tab list is in the Tab order.
+function syncTabStops() {
+  for (const t of document.querySelectorAll('[role="tab"]')) t.tabIndex = t.getAttribute("aria-selected") === "true" ? 0 : -1;
+}
+
 function selectTab(which) {
   for (const k of VIEW_TABS) {
     $(`tab-${k}`).setAttribute("aria-selected", String(k === which));
     $(`pane-${k}`).hidden = k !== which;
   }
+  syncTabStops();
   if (which === "board") ensureBoard3D();
   if (which === "plot") schedulePlot();
 }
@@ -606,6 +612,7 @@ function renderPlot() {
   drawPlot(ctx, state.plot, w, h, { grid: css.getPropertyValue("--border-strong").trim(), text: css.getPropertyValue("--muted").trim(), colors });
   const latest = state.plot.latest();
   $("plot-empty").hidden = latest.length > 0;
+  $("plot-dropped").hidden = !state.plot.dropped;
   // Swatches use classes, not inline styles: the CSP allows no style attributes.
   $("plot-legend").replaceChildren(
     ...latest.map((s, k) => el("li", {}, el("span", { class: `swatch s${k % colors.length}` }), el("span", { text: `${s.name} ` }), el("strong", { text: formatValue(s.value) }))),
@@ -1367,10 +1374,23 @@ function renderConnection() {
 // Board
 // ---------------------------------------------------------------------------
 
+// Output from the program (simulator, emulator or board): also plotted.
 function appendConsole(text) {
   if (!text) return;
   state.plot.push(text);
   schedulePlot();
+  writeConsole(text);
+}
+
+// The page's own messages: never plotted, and a half-received number from
+// the board before one is not completed by it.
+function appendNote(text) {
+  state.plot.dropPartial();
+  writeConsole(text);
+}
+
+function writeConsole(text) {
+  if (!text) return;
   const con = $("console");
   const next = (con.textContent + text).slice(-CONSOLE_LIMIT);
   con.textContent = next;
@@ -1386,7 +1406,7 @@ async function toggleConnection() {
     state.conn = new BoardConnection({
       onText: (t) => appendConsole(state.filter.push(t)),
       onState: (s, message) => {
-        if (message) appendConsole(`\n${message}\n`);
+        if (message) appendNote(`\n${message}\n`);
         renderConnection();
       },
     });
@@ -1394,7 +1414,7 @@ async function toggleConnection() {
     note("connected");
   } catch (err) {
     // NotFoundError means the user closed the picker without choosing.
-    if (err && err.name !== "NotFoundError") appendConsole(`\nCould not connect: ${err.message}\n`);
+    if (err && err.name !== "NotFoundError") appendNote(`\nCould not connect: ${err.message}\n`);
     renderConnection();
   }
 }
@@ -1402,7 +1422,7 @@ async function toggleConnection() {
 async function withBoard(action) {
   const conn = activeConn();
   if (!conn || !conn.connected) {
-    appendConsole("\nConnect a board first.\n");
+    appendNote("\nConnect a board first.\n");
     return;
   }
   state.busy = true;
@@ -1410,7 +1430,7 @@ async function withBoard(action) {
   try {
     await action(conn);
   } catch (err) {
-    appendConsole(`\n${err.message}\n`);
+    appendNote(`\n${err.message}\n`);
   } finally {
     state.busy = false;
     renderConnection();
@@ -1421,7 +1441,7 @@ function runnableCode() {
   const { code, errors } = projectCode(state.project);
   if (errors.length) {
     showErrors(errors);
-    appendConsole("\nFix the problems under the program first.\n");
+    appendNote("\nFix the problems under the program first.\n");
     return null;
   }
   return code;
@@ -1438,7 +1458,7 @@ async function runOnBoard() {
       configureEmu(emu);
       selectTab("board");
     } catch (err) {
-      appendConsole(`\nThe emulator could not start: ${err.message}\n`);
+      appendNote(`\nThe emulator could not start: ${err.message}\n`);
       return;
     }
   }
@@ -1469,7 +1489,7 @@ async function stopBoard() {
   try {
     await conn.write(STOP);
   } catch (err) {
-    appendConsole(`\n${err.message}\n`);
+    appendNote(`\n${err.message}\n`);
   }
 }
 
@@ -1481,7 +1501,7 @@ async function saveToEmulator(code) {
   renderConnection();
   try {
     if (state.emu) await state.emu.disconnect();
-    appendConsole("\nSaved as the emulated board's main.py. Power-cycling the chip...\n");
+    appendNote("\nSaved as the emulated board's main.py. Power-cycling the chip...\n");
     const emu = await ensureEmu();
     configureEmu(emu);
     selectTab("board");
@@ -1493,7 +1513,7 @@ async function saveToEmulator(code) {
     setSimState("Running main.py on the emulated RP2040", true);
     note("saved");
   } catch (err) {
-    appendConsole(`\n${err.message}\n`);
+    appendNote(`\n${err.message}\n`);
   } finally {
     state.busy = false;
     renderConnection();
@@ -1581,6 +1601,7 @@ function selectSide(which) {
     $(`stab-${k}`).setAttribute("aria-selected", String(k === which));
     $(`spane-${k}`).hidden = k !== which;
   }
+  syncTabStops();
 }
 
 function renameRefs(list, kind, from, to) {
@@ -2098,6 +2119,23 @@ function init() {
   $("tab-board").onclick = () => selectTab("board");
   $("tab-python").onclick = () => selectTab("python");
   $("tab-plot").onclick = () => selectTab("plot");
+  // A change of screen (another monitor's pixel ratio) fires resize.
+  window.addEventListener("resize", schedulePlot);
+  // Tabs: arrow keys, Home and End move between tabs (ARIA tabs pattern).
+  for (const list of document.querySelectorAll('[role="tablist"]')) {
+    list.addEventListener("keydown", (e) => {
+      const tabs = [...list.querySelectorAll('[role="tab"]')];
+      const at = tabs.indexOf(document.activeElement);
+      if (at === -1) return;
+      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const tab = tabs[(to + tabs.length) % tabs.length];
+      tab.focus();
+      tab.click();
+    });
+  }
+  syncTabStops();
   if (typeof ResizeObserver === "function") new ResizeObserver(() => schedulePlot()).observe($("plot-canvas").parentElement);
   $("project-name").addEventListener("change", (e) => {
     state.project.name = cleanName(e.target.value);
