@@ -459,6 +459,8 @@ class ConfigManager:
         schema = self._schemas.get(key)
         if schema is None:
             return True
+        if isinstance(value, bool) and schema.type is not bool:
+            return False
         if not isinstance(value, schema.type):
             return False
         if schema.enum_values is not None and value not in schema.enum_values:
