@@ -130,11 +130,16 @@ def extract(lp: LaunchpadProject, out_dir: str) -> List[Path]:
 
 
 class SerialLike(Protocol):
-    def write(self, data: bytes) -> Any: ...
+    """The part of ``serial.Serial`` (pyserial) that saving to a board uses."""
 
-    def read(self, size: int = 1) -> bytes: ...
+    def write(self, data: bytes) -> Any:
+        """Send ``data`` to the board."""
 
-    def reset_input_buffer(self) -> None: ...
+    def read(self, size: int = 1) -> bytes:
+        """Read up to ``size`` bytes, or fewer when the read times out."""
+
+    def reset_input_buffer(self) -> None:
+        """Drop any bytes already received."""
 
 
 ENTER_RAW = b"\r\x03\x03\x01"

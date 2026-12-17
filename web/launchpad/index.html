@@ -188,6 +188,7 @@
               <option value="python">MicroPython (main.py)</option>
               <option value="eos">EoS C project for ebuild (.zip)</option>
               <option value="cad">Hardware files: BOM, wiring, KiCad netlist (.zip)</option>
+              <option value="link">Share link (copies a link to this project)</option>
             </select>
           </div>
         </div>
@@ -372,6 +373,20 @@
         </dl>
         <p class="fine">Blocks: Tab to a block's buttons; ↑ and ↓ move it, ✕ deletes it. Click a palette block to add it to the highlighted spot.</p>
         <div class="row end"><button class="btn primary" value="close">Done</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="share-dialog" aria-labelledby="share-title">
+      <form method="dialog">
+        <h2 id="share-title">Share this project</h2>
+        <p>Anyone who opens this link gets a copy of the project. The project is inside the link itself: nothing is uploaded.</p>
+        <label class="field"><span>Link</span><input id="share-link" class="param" type="text" readonly spellcheck="false" /></label>
+        <p class="fine">The link is selected: copy it with the button, or with <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>C</kbd>.</p>
+        <p id="share-copy-msg" class="fine warn" role="status"></p>
+        <div class="row end">
+          <button id="share-copy" class="btn" type="button">Copy link</button>
+          <button class="btn primary" value="close">Done</button>
+        </div>
       </form>
     </dialog>
 

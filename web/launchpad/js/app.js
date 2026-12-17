@@ -43,6 +43,7 @@ const board3dReady = import("./board3d.js")
   .catch(() => {
     createBoard3D = () => null;
   });
+import { ShareError, decodeShare, encodeShare, payloadFromHash, shareSupported, shareUrl } from "./share.js";
 import { PART_TYPES, autoPins, i2cBus, isIdent, nextPartId, validateProfile } from "./hw.js";
 import { EmulatedBoard, Mpu6050Device, Ssd1306Device } from "./emulator.js";
 import { cTargetsFor, generateEosC, C_TARGETS } from "./cgen.js";
@@ -1796,6 +1797,68 @@ function exportAs(what) {
     };
     downloadBytes(`${stem}-hardware.zip`, makeZip(files), "application/zip");
     toast("Hardware files: BOM, wiring diagram, KiCad netlist");
+  } else if (what === "link") {
+    shareLink();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Share links: the project travels in the URL fragment (see share.js)
+// ---------------------------------------------------------------------------
+
+async function shareLink() {
+  let url;
+  try {
+    url = shareUrl(location.href, await encodeShare(state.project));
+  } catch (err) {
+    return showErrors([`Share link: ${err instanceof ShareError ? err.message : "could not be made"}.`]);
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    // No note("exported") here: a mission's export reward toast would hide
+    // this confirmation, and a link is not a file the user keeps.
+    toast("Link copied. Anyone who opens it gets a copy of this project.");
+  } catch {
+    // No clipboard permission: show the link to copy by hand.
+    const input = $("share-link");
+    input.value = url;
+    $("share-copy-msg").textContent = "";
+    $("share-dialog").showModal();
+    input.focus();
+    input.select();
+  }
+}
+
+// Whether the open project is in storage exactly as it is now.
+function currentProjectSaved() {
+  if (!state.projectId) return false;
+  const e = listProjects(storage).find((x) => x.id === state.projectId);
+  return Boolean(e) && JSON.stringify(toEoStudio(e.project)) === snapshot();
+}
+
+// Opens the project in the page's #project=... fragment, if there is one.
+// The fragment is then cleared, so a reload or a later link does not open
+// the same copy twice; the project is saved here only once it is changed.
+async function openFromHash() {
+  const payload = payloadFromHash(location.hash);
+  if (payload === null) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  try {
+    const project = await decodeShare(payload);
+    // A link must never replace the open project silently: the user may
+    // have unsaved work, and another page that opened this window can
+    // change its fragment without a reload.
+    if (!$("screen-editor").hidden && state.project) {
+      const here = `"${state.project.name}"`;
+      const keep = currentProjectSaved() ? `${here} stays in Your projects.` : `${here} is not saved in this browser and will be lost: export it first if you need it.`;
+      if (!confirm(`A link wants to open the shared project "${project.name}" in place of ${here}. ${keep}\n\nOpen the shared project?`)) return;
+    }
+    openProject(project);
+    toast("Opened a shared project. Check its code before you run it on a board.");
+  } catch (err) {
+    const msg = `Could not open the shared project: ${err instanceof ShareError ? err.message : "the link is damaged"}.`;
+    if ($("screen-editor").hidden) alert(msg);
+    else showErrors([msg]);
   }
 }
 
@@ -2042,6 +2105,21 @@ function init() {
   $("cad-zoom-out").onclick = () => state.cad?.zoom(1.4);
   $("cad-reset").onclick = () => state.cad?.reset();
   renderCadList();
+  openFromHash();
+  window.addEventListener("hashchange", openFromHash);
+  // Share links need deflate-raw compression; older browsers do not offer it.
+  if (!shareSupported()) $("export-menu").querySelector('option[value="link"]').remove();
+  $("share-copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($("share-link").value);
+      $("share-dialog").close();
+      toast("Link copied. Anyone who opens it gets a copy of this project.");
+    } catch {
+      // Inside the dialog: a toast would sit under the modal's backdrop.
+      $("share-link").select();
+      $("share-copy-msg").textContent = "This browser would not copy it: press Ctrl/⌘ + C, or long-press the link.";
+    }
+  };
   // The chip emulator needs the RP2040 boot ROM file; offer it only if present.
   fetch(new URL("../vendor/rp2040-bootrom.js", import.meta.url), { method: "HEAD" })
     .then((r) => {

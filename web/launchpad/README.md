@@ -55,7 +55,7 @@ projects.
 | `js/emulator.js` | RP2040 chip emulation with emulated parts and I2C devices |
 | `js/cgen.js`, `js/zip.js` | C/EoS export and the ZIP writer |
 | `js/cad.js`, `js/kicad.js`, `js/cadview.js` | BOM, wiring, netlist; KiCad reader and viewer |
-| `js/store.js`, `js/pyhl.js` | Saved projects and undo history; Python highlighting |
+| `js/store.js`, `js/pyhl.js`, `js/share.js` | Saved projects and undo history; Python highlighting; share links |
 | `js/drivers/` | Embedded SSD1306 driver (MicroPython) and 8x8 font (C) |
 | `vendor/rp2040js/`, `vendor/micropython/` | rp2040js 1.4.2 and MicroPython v1.24.1 firmware (MIT) |
 | `js/board3d.js` | The 3D board: procedural PCB, parts per pin, wires, press-able switch, knob |
@@ -145,6 +145,13 @@ are view-only (no export or remix), as EB:B10 asks.
 - **Python editor** with line numbers and syntax highlighting (also in the
   generated-code view); highlighting renders text only, never markup.
 - **Block search** in the palette.
+- **Share link** (Export menu): the whole project, compressed, in the link's
+  `#project=` fragment. Browsers never send the fragment to the server, so
+  nothing is uploaded. Opening a link runs the same checks as opening a file,
+  refuses anything that would expand past 1 MB, and opens a copy that is
+  saved only once it is changed. If a project is open, it asks first and
+  says whether that project is saved. A project too large for a link (over
+  32 KB of link text) gets a message to export the `.EoStudio` file instead.
 - three.js loads after the page, so the launcher is usable at once.
 - Accessibility: no axe-core violations (WCAG 2.1 A/AA and best practices) on
   any screen at desktop or phone width; no horizontal scrolling on phones.
