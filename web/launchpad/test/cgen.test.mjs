@@ -126,6 +126,19 @@ test("device parts compile in C: OLED with placeholders, IMU, classify", { skip:
   compile(r.files);
 });
 
+test("the thermometer's banding compiles in C (its strip has no EoS driver yet)", { skip: (!HAVE_EOS && "no EoS checkout") || (!CC && "no C compiler") }, () => {
+  const m = STARTERS.find((s) => s.id === "thermometer");
+  const strip = (list) => list.filter((b) => b.type !== "pixels_fill").map((b) => (b.body ? { ...b, body: strip(b.body) } : b));
+  for (const prof of [BOARD_PROFILES.pico, BOARD_PROFILES.esp32_devkitc]) {
+    for (const target of cTargetsFor(prof)) {
+      const r = generateEosC(strip(m.build()), prof.id, { hardware: m.hardware(prof).filter((p) => p.type !== "neopixel"), target, name: m.id });
+      assert.deepEqual(r.errors, [], `${prof.id}/${target}`);
+      assert.match(r.files["main.c"], /v_cooler/);
+      compile(r.files);
+    }
+  }
+});
+
 test("makeZip writes a valid archive", () => {
   assert.equal(crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
   const zip = makeZip({ "app/main.c": "int main(void){return 0;}\n", "app/README.md": "hi\n" });

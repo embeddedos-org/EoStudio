@@ -113,7 +113,15 @@ test("objectives cannot be ticked by an edit that breaks the program", () => {
   assert.ok(!done("thermometer", (b) => { b[7].body[4].params.b = "25"; }).includes("hot-at-25"), "only the hot edge moved, as a number");
   assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[7].body[4].params.b = "30"; }).includes("hot-at-25"), "hot edge left at 30");
   assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[4].params.value = "30"; }).includes("hot-at-25"), "margin left at 30");
-  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[7].body.unshift({ type: "set_var", params: { var: "hot", value: "30" }, body: undefined }); }).includes("hot-at-25"), "set back to 30 in the loop");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[7].body.unshift({ type: "set_var", params: { var: "hot", value: "30" } }); }).includes("hot-at-25"), "set back to 30 in the loop");
+  assert.ok(done("thermometer", (b) => { b[1].params.value = "25.0"; }).includes("hot-at-25"), "25.0 is 25");
+  const change = (v, by) => ({ type: "change_var", params: { var: v, by } });
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b.splice(2, 0, change("hot", "5")); }).includes("hot-at-25"), "hot changed back up");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b.splice(5, 1); }).includes("hot-at-25"), "margin removed");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[5].params.by = "10"; }).includes("hot-at-25"), "margin above the edge");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b.splice(5, 0, b.splice(1, 1)[0]); }).includes("hot-at-25"), "hot set after the margin");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b.splice(7, 0, b[7].body.splice(4, 1)[0]); }).includes("hot-at-25"), "hot test outside the loop");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[2].params.value = "16"; }).includes("hot-at-25"), "cold margin broken");
   // Motion alarm: 440 Hz must be the alarm itself, inside the motion branch.
   assert.ok(!done("motion-alarm", (b) => { b[1].body[2].body[0].params.value = "440"; }).includes("pitch"), "quiet branch at 440");
   assert.ok(!done("motion-alarm", (b) => { b[1].body[1].body[0].params.value = "0"; b[1].body[2].body[0].params.value = "440"; }).includes("pitch"), "alarm inverted");

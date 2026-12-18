@@ -386,7 +386,10 @@ const HELPERS = {
   rgb: "def _c(v):\n    return max(0, min(255, int(v)))",
   pct: "def _pct(v):\n    return int(max(0, min(100, v)) * 655.35)",
   tone: "def _tone(p, hz):\n    if hz > 0:\n        p.freq(int(hz))\n        p.duty_u16(32768)\n    else:\n        p.duty_u16(0)",
-  servo: "def _servo(p, a, lo=500, hi=2500):\n    a = max(0, min(180, a))\n    p.duty_u16(int((lo + a * (hi - lo) / 180) * 65535 / 20000))",
+  servo: "def _servo(p, a):\n    a = max(0, min(180, a))\n    p.duty_u16(int((500 + a * 2000 / 180) * 65535 / 20000))",
+  // Used instead of "servo" when a servo has its own pulse range; the
+  // defaults keep calls for the other servos as they are.
+  servo_range: "def _servo(p, a, lo=500, hi=2500):\n    a = max(0, min(180, a))\n    p.duty_u16(int((lo + a * (hi - lo) / 180) * 65535 / 20000))",
   motor: "def _motor(sp, dr, s):\n    s = max(-100, min(100, s))\n    dr.value(1 if s < 0 else 0)\n    sp.duty_u16(int(abs(s) * 655.35))",
   distance:
     "def _distance(t, e):\n    t.value(0)\n    time.sleep_us(2)\n    t.value(1)\n    time.sleep_us(10)\n    t.value(0)\n    us = time_pulse_us(e, 1, 30000)\n    return round(us * 0.0343 / 2, 1) if us > 0 else -1",
@@ -529,9 +532,10 @@ export function generateMicroPython(blocks, board = "pico", { hardware = [], mod
         helpers.add("tone");
         return `_tone(${v}, ${val})`;
       case "servo":
-        helpers.add("servo");
-        // The pulse range is passed only when it differs from the helper's
-        // defaults, so unchanged projects generate the same program as before.
+        // The pulse range is passed only when it differs from the default,
+        // so a project that never set one generates the same program (and
+        // saves the same file) as before ranges existed.
+        helpers.add(part.settings ? "servo_range" : "servo");
         return `_servo(${partVar(part, "signal")}, ${val}${part.settings ? `, ${partSettings(part).min_us}, ${partSettings(part).max_us}` : ""})`;
       case "motor":
         helpers.add("motor");
@@ -827,6 +831,7 @@ export function generateMicroPython(blocks, board = "pico", { hardware = [], mod
   if (needTime) head.push("import time");
 
   const parts = [head.join("\n")];
+  if (helpers.has("servo_range")) helpers.delete("servo");
   // The OLED driver first (it defines classes the helpers use), then the rest.
   const helperCode = [...helpers].sort((a, b) => (a === "ssd1306" ? -1 : b === "ssd1306" ? 1 : a.localeCompare(b))).map((h) => HELPERS[h]);
   const trained = [...usedModels.entries()].filter(([, t]) => t);

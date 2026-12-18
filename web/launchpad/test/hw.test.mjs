@@ -103,7 +103,7 @@ test("every part type generates MicroPython on the Pico and the ESP32", () => {
     assert.match(code, /p_strip1\[int\(3\) % 8\] = \(_c\(255\), _c\(0\), _c\(v_tilt\)\)\np_strip1\.write\(\)/);
     // The OLED and the IMU share one I2C bus object.
     assert.equal((code.match(/= I2C\(/g) || []).length, 1);
-    assert.match(code, /def _servo\(p, a, lo=500, hi=2500\):/);
+    assert.match(code, /def _servo\(p, a\):/);
     assert.match(code, /def _distance\(t, e\):/);
     assert.match(code, /_motor\(p_motor1__speed, p_motor1__direction, 50\)/);
     assert.match(code, /v_x_pot1 = round\(p_pot1\.read_u16\(\) \/ 655\.35\)/);
@@ -363,6 +363,12 @@ test("servo pulse range: defaults are not stored, custom values round-trip and r
   const py = (hw) => generateMicroPython(p.blocks, "pico", { hardware: hw });
   assert.match(py([plain]).code, /_servo\(p_srv1, 45\)\n/);
   assert.match(py([sg90]).code, /_servo\(p_srv1, 45, 1000, 2000\)/);
+  // One helper, with the range, when only some servos have one.
+  const both = py([sg90, { id: "srv2", type: "servo", pins: { signal: "GP14" } }]).code;
+  assert.equal((both.match(/def _servo/g) || []).length, 1);
+  assert.match(both, /def _servo\(p, a, lo=500, hi=2500\):/);
+  // A project without ranges saves the same file as before ranges existed.
+  assert.match(py([plain]).code, /def _servo\(p, a\):\n    a = max\(0, min\(180, a\)\)\n    p\.duty_u16\(int\(\(500 \+ a \* 2000 \/ 180\) \* 65535 \/ 20000\)\)/);
   assert.deepEqual(py([sg90]).errors, []);
 
   const c = generateEosC(p.blocks, "esp32_devkitc", { hardware: [{ ...sg90, pins: { signal: "GPIO13" } }], target: "esp32" });
@@ -372,20 +378,16 @@ test("servo pulse range: defaults are not stored, custom values round-trip and r
 });
 
 test("servo pulse range: the MicroPython helper gives the right pulse at each end", (t) => {
-  const helper = generateMicroPython([makeBlock("set_part", { part: "srv1", value: "0" })], "pico", { hardware: [{ id: "srv1", type: "servo", pins: { signal: "GP15" } }] }).code.match(/def _servo[\s\S]*?\n(?=\S)/)[0];
-  const script = `${helper}
-class P:
-    def duty_u16(self, d):
-        print(round(d * 20000 / 65535))
-for a, lo, hi in ((0, 500, 2500), (180, 500, 2500), (90, 500, 2500), (0, 1000, 2000), (180, 1000, 2000), (-30, 1000, 2000), (999, 1000, 2000)):
-    _servo(P(), a, lo, hi)
-`;
-  let out;
   try {
-    out = execFileSync("python3", ["-c", script], { encoding: "utf8" });
+    execFileSync("python3", ["--version"]);
   } catch {
     t.skip("no python3");
     return;
   }
-  assert.deepEqual(out.trim().split("\n").map(Number), [500, 2500, 1500, 1000, 2000, 1000, 2000]);
+  const helper = (settings) =>
+    generateMicroPython([makeBlock("set_part", { part: "srv1", value: "0" })], "pico", { hardware: [{ id: "srv1", type: "servo", pins: { signal: "GP15" }, ...settings }] }).code.match(/def _servo[\s\S]*?\n(?=\S)/)[0];
+  const run = (code, calls) => execFileSync("python3", ["-c", `${code}\nclass P:\n    def duty_u16(self, d):\n        print(round(d * 20000 / 65535))\n${calls}`], { encoding: "utf8" }).trim().split("\n").map(Number);
+  // Errors from python3 now fail the test rather than skip it.
+  assert.deepEqual(run(helper({ settings: { min_us: 1000, max_us: 2000 } }), "for a, lo, hi in ((0, 500, 2500), (180, 500, 2500), (90, 500, 2500), (0, 1000, 2000), (180, 1000, 2000), (-30, 1000, 2000), (999, 1000, 2000)):\n    _servo(P(), a, lo, hi)\n_servo(P(), 90)"), [500, 2500, 1500, 1000, 2000, 1000, 2000, 1500]);
+  assert.deepEqual(run(helper({}), "for a in (0, 90, 180, -5, 200):\n    _servo(P(), a)"), [500, 1500, 2500, 500, 2500]);
 });

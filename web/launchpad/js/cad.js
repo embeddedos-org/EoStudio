@@ -42,7 +42,10 @@ export function bomCsv(project, profile) {
   rows.push(["U1", `${profile.name} (${profile.chip})`, "", "USB", "MicroPython board"]);
   for (const p of project.hardware || []) {
     const n = NEEDS[p.type] || {};
-    rows.push([p.id, PART_TYPES[p.type].label, Object.entries(p.pins).map(([r, v]) => `${r}=${v}`).join(" "), n.power ?? "", n.note ?? ""]);
+    // A changed setting (a servo's pulse range) goes in the notes, so whoever
+    // builds it can check the part matches.
+    const set = (PART_TYPES[p.type].settings || []).filter((s) => p.settings?.[s.key] !== undefined).map((s) => `${s.label} ${p.settings[s.key]} ${s.unit}`);
+    rows.push([p.id, PART_TYPES[p.type].label, Object.entries(p.pins).map(([r, v]) => `${r}=${v}`).join(" "), n.power ?? "", [n.note, ...set].filter(Boolean).join("; ")]);
   }
   return `${rows.map((r) => r.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }

@@ -81,8 +81,10 @@ boot-strapping pins); every pin can be changed. `checkHardware` reports a pin
 the board lacks, a pin that cannot do the job, or a pin used twice.
 A servo also has its pulse at 0° and at 180° (default 500 and 2500 µs; an
 SG90, for example, is rated 1000–2000 µs). The generated Python and C use
-them, and the emulator turns the horn by them. Only values that differ from
-the default are saved, so older projects and links are unchanged.
+them, the emulator turns the horn by them, and bom.csv lists a changed range.
+Only values that differ from the default are saved, and the MicroPython
+helper takes a range only when a servo has one, so a project that never sets
+one saves the same file and program as before.
 
 **Program.** Blocks for control (repeat, if with comparisons, wait), parts
 (read a sensor into a variable, set an output), values (variables) and AI, plus

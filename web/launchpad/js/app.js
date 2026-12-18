@@ -1663,7 +1663,7 @@ function renderHardware() {
       });
       const values = partSettings(part);
       const settingRows = (spec.settings || []).map((s) => {
-        const input = el("input", { class: "param", type: "number", min: String(s.min), max: String(s.max), step: "10", inputmode: "numeric", "aria-label": `${part.id} ${s.label} in ${s.unit}` });
+        const input = el("input", { class: "param", type: "number", min: String(s.min), max: String(s.max), step: "1", inputmode: "numeric", "aria-label": `${part.id} ${s.label} in ${s.unit}` });
         input.value = String(values[s.key]);
         input.addEventListener("change", () => {
           const v = Number(input.value);

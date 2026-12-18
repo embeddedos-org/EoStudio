@@ -436,15 +436,34 @@ export const STARTERS = [
       {
         id: "hot-at-25",
         text: "Make it call 25 °C hot: change “let hot” from 30 to 25",
-        // The hot edge and the 1 °C margin below it both follow "hot", so
-        // the bands move together and no reading is both Comfy and Hot.
-        check: ({ blocks }) => {
-          const hot = blocks.filter((b) => b.type === "set_var" && b.params.var === "hot");
+        // Works out the edges the setup blocks (before the loop) leave, so
+        // the tick means the program really calls 25 °C hot with its 1 °C
+        // margins intact, however the blocks were edited.
+        check: ({ project }) => {
+          const top = project.blocks;
+          const at = top.findIndex((b) => b.type === "forever");
+          if (at < 0) return false;
+          const vars = new Map();
+          const num = (v) => (vars.has(v) ? vars.get(v) : Number(v));
+          for (const b of top.slice(0, at)) {
+            if (b.body) return false;
+            if (b.type === "set_var") vars.set(b.params.var, num(b.params.value));
+            if (b.type === "change_var") vars.set(b.params.var, num(b.params.var) + num(b.params.by));
+          }
+          const loop = [];
+          const walk = (list) => list.forEach((b) => (loop.push(b), walk(b.body || [])));
+          walk(top[at].body);
+          const edges = ["cold", "hot", "warmer", "cooler"];
+          const has = (op, b) => loop.some((x) => x.type === "if_compare" && x.params.a === "temp" && x.params.op === op && x.params.b === b);
           return (
-            hot.length > 0 &&
-            hot.every((b) => b.params.value === "25") &&
-            blocks.some((b) => b.type === "if_compare" && b.params.a === "temp" && b.params.op === ">" && b.params.b === "hot") &&
-            blocks.some((b) => b.type === "set_var" && b.params.var === "cooler" && b.params.value === "hot")
+            vars.get("hot") === 25 &&
+            vars.get("cooler") === 24 &&
+            vars.get("warmer") === vars.get("cold") + 1 &&
+            !loop.some((x) => ["set_var", "change_var"].includes(x.type) && edges.includes(x.params.var)) &&
+            has("<", "cold") &&
+            has(">", "hot") &&
+            has(">=", "warmer") &&
+            has("<=", "cooler")
           );
         },
       },
