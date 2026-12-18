@@ -377,6 +377,20 @@ test("servo pulse range: defaults are not stored, custom values round-trip and r
   assert.match(c.files["main.c"], /static void servo\(uint8_t ch, double deg, double lo_us, double hi_us\)/);
 });
 
+test("servo pulse range: bom.csv lists both ends of a changed range, in plain ASCII", async () => {
+  const { bomCsv } = await import("../js/cad.js");
+  const p = newProject("pico");
+  p.hardware = [
+    { id: "srv1", type: "servo", pins: { signal: "GP15" }, settings: { min_us: 1000 } },
+    { id: "srv2", type: "servo", pins: { signal: "GP14" } },
+  ];
+  const csv = bomCsv(p, BOARD_PROFILES.pico);
+  const rows = csv.split("\r\n");
+  assert.match(rows.find((r) => r.startsWith('"srv1"')), /min_us=1000 max_us=2500/);
+  assert.doesNotMatch(rows.find((r) => r.startsWith('"srv2"')), /_us=/);
+  assert.match(csv, /^[\x00-\x7f]*$/, "ASCII only");
+});
+
 test("servo pulse range: the MicroPython helper gives the right pulse at each end", (t) => {
   try {
     execFileSync("python3", ["--version"]);

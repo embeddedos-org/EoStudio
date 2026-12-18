@@ -2,7 +2,7 @@
 // materials (CSV), a wiring diagram (SVG) and a KiCad netlist (S-expression,
 // version "E") to start a schematic or PCB from. Pure logic.
 
-import { PART_TYPES } from "./hw.js";
+import { PART_TYPES, partSettings } from "./hw.js";
 
 // What each part needs besides its signal pins, for the BOM and the nets.
 const NEEDS = {
@@ -42,9 +42,10 @@ export function bomCsv(project, profile) {
   rows.push(["U1", `${profile.name} (${profile.chip})`, "", "USB", "MicroPython board"]);
   for (const p of project.hardware || []) {
     const n = NEEDS[p.type] || {};
-    // A changed setting (a servo's pulse range) goes in the notes, so whoever
-    // builds it can check the part matches.
-    const set = (PART_TYPES[p.type].settings || []).filter((s) => p.settings?.[s.key] !== undefined).map((s) => `${s.label} ${p.settings[s.key]} ${s.unit}`);
+    // Changed settings (a servo's pulse range) go in the notes with every
+    // value of that part, defaults included, so whoever builds it can check
+    // the part matches. Keys and numbers only: the file stays plain ASCII.
+    const set = p.settings ? [Object.entries(partSettings(p)).map(([k, v]) => `${k}=${v}`).join(" ")] : [];
     rows.push([p.id, PART_TYPES[p.type].label, Object.entries(p.pins).map(([r, v]) => `${r}=${v}`).join(" "), n.power ?? "", [n.note, ...set].filter(Boolean).join("; ")]);
   }
   return `${rows.map((r) => r.map(csvCell).join(",")).join("\r\n")}\r\n`;

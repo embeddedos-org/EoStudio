@@ -443,23 +443,27 @@ export const STARTERS = [
           const top = project.blocks;
           const at = top.findIndex((b) => b.type === "forever");
           if (at < 0) return false;
+          const edges = ["cold", "hot", "warmer", "cooler"];
+          // A block that stores into an edge (read, classify, ...) other than
+          // let/change would make the edge something the setup cannot know.
+          const storesEdge = (b) => edges.includes(b.params?.into);
           const vars = new Map();
           const num = (v) => (vars.has(v) ? vars.get(v) : Number(v));
           for (const b of top.slice(0, at)) {
-            if (b.body) return false;
+            if (b.body || storesEdge(b)) return false;
             if (b.type === "set_var") vars.set(b.params.var, num(b.params.value));
             if (b.type === "change_var") vars.set(b.params.var, num(b.params.var) + num(b.params.by));
           }
           const loop = [];
           const walk = (list) => list.forEach((b) => (loop.push(b), walk(b.body || [])));
           walk(top[at].body);
-          const edges = ["cold", "hot", "warmer", "cooler"];
           const has = (op, b) => loop.some((x) => x.type === "if_compare" && x.params.a === "temp" && x.params.op === op && x.params.b === b);
           return (
             vars.get("hot") === 25 &&
             vars.get("cooler") === 24 &&
             vars.get("warmer") === vars.get("cold") + 1 &&
-            !loop.some((x) => ["set_var", "change_var"].includes(x.type) && edges.includes(x.params.var)) &&
+            vars.get("warmer") < vars.get("cooler") &&
+            !loop.some((x) => storesEdge(x) || (["set_var", "change_var"].includes(x.type) && edges.includes(x.params.var))) &&
             has("<", "cold") &&
             has(">", "hot") &&
             has(">=", "warmer") &&

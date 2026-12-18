@@ -122,6 +122,10 @@ test("objectives cannot be ticked by an edit that breaks the program", () => {
   assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b.splice(5, 0, b.splice(1, 1)[0]); }).includes("hot-at-25"), "hot set after the margin");
   assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b.splice(7, 0, b[7].body.splice(4, 1)[0]); }).includes("hot-at-25"), "hot test outside the loop");
   assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[2].params.value = "16"; }).includes("hot-at-25"), "cold margin broken");
+  const readInto = (into) => ({ type: "read", params: { part: "temp1", into } });
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[7].body.unshift(readInto("hot")); }).includes("hot-at-25"), "hot read from a sensor in the loop");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b.splice(6, 0, readInto("cooler")); }).includes("hot-at-25"), "margin read from a sensor in setup");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[0].params.value = "40"; }).includes("hot-at-25"), "cold above hot");
   // Motion alarm: 440 Hz must be the alarm itself, inside the motion branch.
   assert.ok(!done("motion-alarm", (b) => { b[1].body[2].body[0].params.value = "440"; }).includes("pitch"), "quiet branch at 440");
   assert.ok(!done("motion-alarm", (b) => { b[1].body[1].body[0].params.value = "0"; b[1].body[2].body[0].params.value = "440"; }).includes("pitch"), "alarm inverted");
