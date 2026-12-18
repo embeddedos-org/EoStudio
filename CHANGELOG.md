@@ -3,6 +3,15 @@
 ## [Unreleased]
 
 ### Fixed
+- **Exported SVG is well-formed for any shape values**: `SVGExporter`
+  wrote attribute values (`fill`, `stroke`, coordinates, `width`/`height`)
+  into the markup unescaped, so a value such as `"/><script>…` closed the
+  attribute and injected elements (#115). Text content was escaped, but XML
+  1.0-forbidden code points (C0 controls other than tab/LF/CR, lone
+  surrogates, U+FFFE/U+FFFF) have no escaped form and still made the file
+  unparseable (#157). Every interpolated value is now escaped, and forbidden
+  code points in text or attributes are replaced with U+FFFD so the loss is
+  visible (`eostudio/formats/svg.py`).
 - **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
   `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one
   size cell. The Cortex-A and RISC-V templates set `#address-cells` and
