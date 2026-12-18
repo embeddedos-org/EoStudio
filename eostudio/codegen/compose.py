@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+import re
+from typing import Any, Dict, List, Set, Tuple
 
 
 class ComposeGenerator:
@@ -38,11 +39,11 @@ class ComposeGenerator:
         if not screens:
             screens = [{"name": "Home", "components": components}]
 
+        identifiers = self._screen_identifiers(screens)
         files["MainActivity.kt"] = self._generate_main_activity(screens)
-        files["navigation/NavGraph.kt"] = self._generate_nav_graph(screens)
+        files["navigation/NavGraph.kt"] = self._generate_nav_graph(identifiers)
 
-        for screen in screens:
-            cname = self._class_name(screen.get("name", "Home"))
+        for screen, (cname, _) in zip(screens, identifiers):
             screen_comps = screen.get("components", components)
             files[f"screens/{cname}Screen.kt"] = self._generate_screen(cname, screen_comps)
 
@@ -71,22 +72,17 @@ class ComposeGenerator:
             "}\n"
         )
 
-    def _generate_nav_graph(self, screens: List[Dict[str, Any]]) -> str:
+    def _generate_nav_graph(self, identifiers: List[Tuple[str, str]]) -> str:
         imports: List[str] = []
         destinations: List[str] = []
 
-        for i, screen in enumerate(screens):
-            cname = self._class_name(screen.get("name", "Home"))
-            route = self._route(screen.get("name", "home"))
+        for cname, route in identifiers:
             imports.append(f"import com.example.eostudio.screens.{cname}Screen")
-            if i == 0:
-                destinations.append(f'        composable("{route}") {{ {cname}Screen(navController) }}')
-            else:
-                destinations.append(f'        composable("{route}") {{ {cname}Screen(navController) }}')
+            destinations.append(f'        composable("{route}") {{ {cname}Screen(navController) }}')
 
         imports_str = "\n".join(imports)
         dests_str = "\n".join(destinations)
-        start_route = self._route(screens[0].get("name", "home"))
+        start_route = identifiers[0][1]
 
         return (
             "package com.example.eostudio.navigation\n\n"
@@ -206,13 +202,55 @@ class ComposeGenerator:
                 lines.append(self._collect_state_vars([child]))
         return "".join(lines)
 
+    @classmethod
+    def _screen_identifiers(cls, screens: List[Dict[str, Any]]) -> List[Tuple[str, str]]:
+        """Return a unique ``(class_name, route)`` pair for each screen, in order.
+
+        Two screen names can sanitise to the same identifier (``Ho"me`` and
+        ``Home``), and two different class names can share a route (``myapp``
+        and ``MyApp``). A repeat gets the lowest free numeric suffix (``Home2``,
+        ``home2``) so no screen file or destination silently replaces another
+        (#158). Class names and routes are de-duplicated independently.
+        """
+        used_classes: Set[str] = set()
+        used_routes: Set[str] = set()
+        identifiers: List[Tuple[str, str]] = []
+        for screen in screens:
+            name = str(screen.get("name", "Home"))
+            identifiers.append(
+                (
+                    cls._unique(cls._class_name(name), used_classes),
+                    cls._unique(cls._route(name), used_routes),
+                )
+            )
+        return identifiers
+
+    @staticmethod
+    def _unique(candidate: str, used: Set[str]) -> str:
+        result, n = candidate, 2
+        while result in used:
+            result, n = f"{candidate}{n}", n + 1
+        used.add(result)
+        return result
+
     @staticmethod
     def _class_name(name: str) -> str:
-        return "".join(w.capitalize() for w in name.replace("-", " ").replace("_", " ").split())
+        """Sanitise ``name`` to a Kotlin identifier of ``[A-Za-z0-9_]``.
+
+        Characters outside that set are dropped rather than escaped: a class
+        name is an identifier, not a string literal, so no escape exists.
+        """
+        words = (re.sub(r"[^A-Za-z0-9]", "", w) for w in name.replace("-", " ").replace("_", " ").split())
+        result = "".join(w.capitalize() for w in words)
+        if not result:
+            return "Screen"
+        return f"_{result}" if result[0].isdigit() else result
 
     @staticmethod
     def _route(name: str) -> str:
-        return name.lower().replace(" ", "_").replace("-", "_")
+        """Sanitise ``name`` to a route of ``[a-z0-9_]``, safe inside a Kotlin string literal."""
+        route = re.sub(r"[^a-z0-9_]", "", name.lower().replace(" ", "_").replace("-", "_"))
+        return route or "screen"
 
     @staticmethod
     def _var_name(label: str) -> str:
