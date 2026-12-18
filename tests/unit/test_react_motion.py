@@ -4,7 +4,7 @@ import json
 import pytest
 
 from eostudio.codegen.react_motion import ReactMotionGenerator
-from eostudio.core.animation.timeline import AnimationTimeline, AnimationClip
+from eostudio.core.animation.timeline import AnimationTimeline, AnimationClip, Direction
 from eostudio.core.animation.keyframe import KeyframeTrack, EasingFunction
 from eostudio.core.animation.presets import get_preset
 
@@ -234,3 +234,110 @@ class TestWithPresets:
         files = gen.generate(AnimationTimeline(), _sample_components())
         assert "src/App.jsx" in files
         # Should still generate valid files with empty timeline
+
+
+# -----------------------------------------------------------------------
+# Repeating clips (#78)
+# -----------------------------------------------------------------------
+
+def _repeating_timeline(iterations: int = 3) -> AnimationTimeline:
+    """``logo`` (1.0 s, repeating) sequenced before ``title`` (1.0 s), as in #78."""
+    tl = AnimationTimeline(name="Repeat")
+    logo = AnimationClip(target_id="logo", duration=1.0, iterations=iterations)
+    title = AnimationClip(target_id="title", duration=1.0)
+    for clip in (logo, title):
+        track = clip.add_track("x")
+        track.add_keyframe(0.0, 0.0)
+        track.add_keyframe(1.0, 10.0)
+    tl.sequence([logo, title])
+    return tl
+
+
+class TestRepeatingClips:
+    def _gsap(self, tl):
+        return ReactMotionGenerator(library="gsap").generate(tl, [])["src/animations/gsapTimeline.js"]
+
+    def test_gsap_emits_repeat_and_absolute_positions(self):
+        js = self._gsap(_repeating_timeline(3))
+        assert "tl.to('.logo', { x: 10.0, duration: 1.0, repeat: 2 }, 0.0);" in js
+        assert "tl.to('.title', { x: 10.0, duration: 1.0 }, 3.0);" in js
+        assert '"-=' not in js
+
+    def test_gsap_infinite_clip_repeats_forever(self):
+        js = self._gsap(_repeating_timeline(-1))
+        assert "tl.to('.logo', { x: 10.0, duration: 1.0, repeat: -1 }, 0.0);" in js
+
+    def test_gsap_single_play_has_no_repeat(self):
+        js = self._gsap(_repeating_timeline(1))
+        assert "repeat" not in js.split("createScrollAnimations")[0]
+
+    def test_gsap_clip_without_tracks_is_valid_js(self):
+        tl = AnimationTimeline(name="Empty")
+        tl.clips.append(AnimationClip(target_id="box", duration=0.5))
+        assert "tl.to('.box', { duration: 0.5 }, 0.0);" in self._gsap(tl)
+
+    def test_framer_variants_emit_repeat(self):
+        files = ReactMotionGenerator().generate(_repeating_timeline(3), [])
+        variants = files["src/animations/variants.js"]
+        assert "transition: { duration: 1.0, delay: 0.0, repeat: 2 }" in variants
+        assert "transition: { duration: 1.0, delay: 3.0 }" in variants
+
+    def test_framer_variants_infinite_repeat(self):
+        files = ReactMotionGenerator().generate(_repeating_timeline(-1), [])
+        assert "repeat: Infinity" in files["src/animations/variants.js"]
+
+    def test_framer_screen_passes_repeat_to_animated_component(self):
+        # A screen receives the clips whose target_id starts with its name.
+        comps = [{"type": "Text", "label": "Logo", "id": "logo"}]
+        files = ReactMotionGenerator().generate(_repeating_timeline(3), comps, [{"name": "Logo", "components": comps}])
+        assert '<AnimatedComponent preset="fadeInUp" delay={0.0} repeat={2}>' in files["src/screens/Logo.jsx"]
+
+    def test_framer_screen_single_play_has_no_repeat(self):
+        comps = [{"type": "Text", "label": "Logo", "id": "logo"}]
+        files = ReactMotionGenerator().generate(_repeating_timeline(1), comps, [{"name": "Logo", "components": comps}])
+        assert '<AnimatedComponent preset="fadeInUp" delay={0.0}>' in files["src/screens/Logo.jsx"]
+
+    def test_animated_component_applies_repeat(self):
+        files = ReactMotionGenerator().generate(_repeating_timeline(3), [])
+        comp = files["src/components/AnimatedComponent.jsx"]
+        assert "repeat = 0" in comp
+        assert "transition: { duration, delay, repeat," in comp
+
+
+class TestAlternatingClips:
+    def _timeline(self, direction):
+        tl = _repeating_timeline(3)
+        tl.clips[0].direction = direction
+        return tl
+
+    def test_gsap_alternate_yoyos(self):
+        js = ReactMotionGenerator(library="gsap").generate(self._timeline(Direction.ALTERNATE), [])
+        assert "repeat: 2, yoyo: true }, 0.0);" in js["src/animations/gsapTimeline.js"]
+
+    def test_framer_alternate_reverses(self):
+        comps = [{"type": "Text", "label": "Logo", "id": "logo"}]
+        files = ReactMotionGenerator().generate(
+            self._timeline(Direction.ALTERNATE), comps, [{"name": "Logo", "components": comps}]
+        )
+        assert "repeat: 2, repeatType: 'reverse' }" in files["src/animations/variants.js"]
+        assert 'delay={0.0} repeat={2} repeatType="reverse">' in files["src/screens/Logo.jsx"]
+        assert "repeatType = 'loop'" in files["src/components/AnimatedComponent.jsx"]
+
+    def test_normal_direction_does_not_alternate(self):
+        js = ReactMotionGenerator(library="gsap").generate(self._timeline(Direction.NORMAL), [])
+        assert "yoyo" not in js["src/animations/gsapTimeline.js"]
+
+
+class TestClipIterationsFromDict:
+    @pytest.mark.parametrize("raw, expected", [(3, 3), (3.0, 3), (-1, -1)])
+    def test_whole_numbers_load(self, raw, expected):
+        clip = AnimationClip.from_dict({"target_id": "a", "iterations": raw})
+        assert clip.iterations == expected and isinstance(clip.iterations, int)
+
+    @pytest.mark.parametrize("raw", [2.5, "3", None, True, float("inf"), float("nan")])
+    def test_non_whole_numbers_are_rejected(self, raw):
+        with pytest.raises(ValueError, match="whole number"):
+            AnimationClip.from_dict({"target_id": "a", "iterations": raw})
+
+    def test_missing_iterations_defaults_to_one(self):
+        assert AnimationClip.from_dict({"target_id": "a"}).iterations == 1

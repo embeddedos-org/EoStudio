@@ -3,6 +3,18 @@
 ## [Unreleased]
 
 ### Fixed
+- **Repeating animation clips export with their real timing**: the React
+  motion generator never emitted a repeat count, so a clip with
+  `iterations > 1` played once. GSAP tweens now carry `repeat` (and `yoyo` for
+  `ALTERNATE` clips) and are placed at the clip's absolute start time instead
+  of a `"-="` offset that pulled later clips earlier; clips that were never
+  sequenced (all `delay` 0) now start together, as the core timeline plays
+  them. Framer Motion variants and `AnimatedComponent` take `repeat` and
+  `repeatType`. `AnimationClip.from_dict()` now raises `ValueError` for
+  `iterations` that is not a whole number (`2.5`, `"3"`, `True`), which
+  `evaluate()` and `total_duration` disagreed on
+  (`eostudio/codegen/react_motion.py`, `eostudio/core/animation/timeline.py`)
+  (#78).
 - **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
   `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one
   size cell. The Cortex-A and RISC-V templates set `#address-cells` and
