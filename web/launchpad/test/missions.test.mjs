@@ -1,0 +1,150 @@
+// Run with: node --test web/launchpad/test/missions.test.mjs
+// The device missions do what their summaries say, on the simulator.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { BOARD_PROFILES } from "../js/hw.js";
+import { Simulator } from "../js/sim.js";
+import { STARTERS } from "../js/starters.js";
+
+const mission = (id) => STARTERS.find((s) => s.id === id);
+
+// Runs a mission for `ms` of simulated time; `input(part, now)` gives readings.
+async function play(id, input, ms = 2000) {
+  const m = mission(id);
+  const log = { parts: [], prints: [], display: [], pixels: [] };
+  let now = 0;
+  const sim = new Simulator({
+    sleep: async (t) => {
+      now += t;
+      if (now > ms) sim.stop();
+    },
+    output: () => {},
+    print: (t) => log.prints.push([now, t.trim()]),
+    pressed: () => false,
+    analog: () => 0,
+    readPart: (part) => input(part, now),
+    writePart: (part, v) => log.parts.push([now, part.id, v]),
+    display: (part, row, text) => log.display.push([now, row, text]),
+    pixels: (part, index, rgb) => log.pixels.push([now, index, rgb]),
+  });
+  const hardware = m.hardware(BOARD_PROFILES.pico);
+  assert.equal(await sim.run(m.build(), "pico", { hardware }), "stopped");
+  return log;
+}
+const last = (rows, pred) => rows.filter(pred).at(-1);
+
+test("motion alarm: quiet until motion, then siren and light, then quiet again", async () => {
+  const log = await play("motion-alarm", (p, now) => (p.id === "pir1" && now >= 500 && now < 1000 ? 1 : 0));
+  const at = (t, id) => last(log.parts, ([n, pid]) => n <= t && pid === id)?.[2];
+  assert.equal(at(400, "siren1"), 0);
+  assert.equal(at(900, "siren1"), 880);
+  assert.equal(at(900, "warn1"), 100);
+  assert.deepEqual(log.prints.map(([, t]) => t), ["Motion!"], "printed once per detection, not on every pass");
+  assert.equal(at(1900, "siren1"), 0, "stops when the motion ends");
+});
+
+test("thermometer: shows the reading and colours the strip by band", async () => {
+  const temps = [[0, 5], [700, 22], [1400, 40]];
+  const log = await play("thermometer", (p, now) => (p.id === "temp1" ? temps.filter(([t]) => now >= t).at(-1)[1] : 0), 2000);
+  const shown = (t) => last(log.display, ([n, row]) => n <= t && row === 2)?.[2];
+  const colour = (t) => last(log.pixels, ([n]) => n <= t)?.[2];
+  assert.equal(shown(600), "Cold");
+  assert.deepEqual(colour(600), [0, 90, 255]);
+  assert.equal(shown(1300), "Comfy");
+  assert.deepEqual(colour(1300), [0, 220, 90]);
+  assert.equal(shown(1990), "Hot");
+  assert.deepEqual(colour(1990), [255, 40, 0]);
+  assert.ok(log.display.some(([, row, text]) => row === 1 && /^22(\.0)? C$/.test(text)), "the reading is on line 1");
+});
+
+test("thermometer: a reading must pass an edge by 1 °C to leave Cold or Hot", async () => {
+  // 14 Cold; 15 is no longer below the edge but stays Cold; 16 is Comfy;
+  // 31 Hot; 30 stays Hot; 29 is Comfy again.
+  const temps = [[0, 14], [600, 15], [1200, 16], [1800, 31], [2400, 30], [3000, 29]];
+  const log = await play("thermometer", (p, now) => (p.id === "temp1" ? temps.filter(([t]) => now >= t).at(-1)[1] : 0), 3500);
+  const shown = (t) => last(log.display, ([n, row]) => n <= t && row === 2)?.[2];
+  assert.deepEqual([550, 1150, 1750, 2350, 2950, 3490].map(shown), ["Cold", "Cold", "Comfy", "Hot", "Hot", "Comfy"]);
+});
+
+test("servo dial: knob 0/50/100 % gives 0/90/180 degrees; only 5 % at each end is dead", async () => {
+  for (const [knob, angle] of [[0, 0], [5, 0], [6, 2], [50, 90], [94, 178], [95, 180], [100, 180]]) {
+    const log = await play("servo-dial", (p) => (p.id === "knob1" ? knob : 0), 200);
+    assert.equal(log.parts.filter(([, id]) => id === "servo1").at(-1)[2], angle, `knob ${knob} %`);
+  }
+});
+
+test("servo dial: the servo follows the knob and never leaves 0-180 degrees", async () => {
+  const log = await play("servo-dial", (p, now) => (p.id === "knob1" ? Math.min(100, Math.floor(now / 15)) : 0), 1600);
+  const angles = log.parts.filter(([, id]) => id === "servo1").map(([, , v]) => v);
+  assert.ok(angles.every((a) => a >= 0 && a <= 180), `range: ${Math.min(...angles)}-${Math.max(...angles)}`);
+  assert.ok(angles.some((a) => a > 0 && a < 180), "moves through the middle");
+  assert.equal(angles.at(-1), 180, "full knob = full turn");
+});
+
+test("pixel counter: one press lights one pixel; the ninth press starts again", async () => {
+  // Nine presses, each 100 ms long, 500 ms apart.
+  const log = await play("pixel-counter", (p, now) => (p.id === "button1" && now % 500 < 100 && now < 4500 ? 1 : 0), 4600);
+  const lit = log.pixels.filter(([, index]) => index !== null).map(([, index]) => index);
+  assert.deepEqual(lit, [0, 1, 2, 3, 4, 5, 6, 7, 0], "each press lights the next pixel, then wraps");
+  const clears = log.pixels.filter(([, index, rgb]) => index === null && rgb.every((c) => c === 0)).map(([n]) => n);
+  assert.equal(clears.length, 2, "cleared at the start and by the ninth press");
+  assert.ok(clears[1] >= 4000, `the full strip stays lit until the ninth press (cleared at ${clears[1]} ms)`);
+});
+
+test("pixel counter: holding the button down lights one pixel, not one per pass", async () => {
+  const log = await play("pixel-counter", (p, now) => (p.id === "button1" && now >= 100 && now < 2000 ? 1 : 0), 2500);
+  assert.deepEqual(log.pixels.filter(([, index]) => index !== null).map(([, index]) => index), [0]);
+});
+
+test("objectives cannot be ticked by an edit that breaks the program", () => {
+  const all = new Set(["ran", "saved", "exported", "pressed", "analog"]);
+  const done = (id, edit) => {
+    const m = mission(id);
+    const blocks = structuredClone(m.build());
+    edit(blocks);
+    const flat = [];
+    const walk = (list) => list.forEach((b) => { flat.push(b); walk(b.body || []); });
+    walk(blocks);
+    return m.objectives.filter((o) => o.check({ project: { models: [], blocks }, events: all, blocks: flat })).map((o) => o.id);
+  };
+  // Thermometer: "hot" must be 25 everywhere, and both edges must still follow it.
+  assert.ok(done("thermometer", (b) => { b[1].params.value = "25"; }).includes("hot-at-25"));
+  assert.ok(!done("thermometer", (b) => { b[7].body[4].params.b = "25"; }).includes("hot-at-25"), "only the hot edge moved, as a number");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[7].body[4].params.b = "30"; }).includes("hot-at-25"), "hot edge left at 30");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[4].params.value = "30"; }).includes("hot-at-25"), "margin left at 30");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[7].body.unshift({ type: "set_var", params: { var: "hot", value: "30" } }); }).includes("hot-at-25"), "set back to 30 in the loop");
+  assert.ok(done("thermometer", (b) => { b[1].params.value = "25.0"; }).includes("hot-at-25"), "25.0 is 25");
+  const change = (v, by) => ({ type: "change_var", params: { var: v, by } });
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b.splice(2, 0, change("hot", "5")); }).includes("hot-at-25"), "hot changed back up");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b.splice(5, 1); }).includes("hot-at-25"), "margin removed");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[5].params.by = "10"; }).includes("hot-at-25"), "margin above the edge");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b.splice(5, 0, b.splice(1, 1)[0]); }).includes("hot-at-25"), "hot set after the margin");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b.splice(7, 0, b[7].body.splice(4, 1)[0]); }).includes("hot-at-25"), "hot test outside the loop");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[2].params.value = "16"; }).includes("hot-at-25"), "cold margin broken");
+  const readInto = (into) => ({ type: "read", params: { part: "temp1", into } });
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[7].body.unshift(readInto("hot")); }).includes("hot-at-25"), "hot read from a sensor in the loop");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b.splice(6, 0, readInto("cooler")); }).includes("hot-at-25"), "margin read from a sensor in setup");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[0].params.value = "40"; }).includes("hot-at-25"), "cold above hot");
+  // Motion alarm: 440 Hz must be the alarm itself, inside the motion branch.
+  assert.ok(!done("motion-alarm", (b) => { b[1].body[2].body[0].params.value = "440"; }).includes("pitch"), "quiet branch at 440");
+  assert.ok(!done("motion-alarm", (b) => { b[1].body[1].body[0].params.value = "0"; b[1].body[2].body[0].params.value = "440"; }).includes("pitch"), "alarm inverted");
+  assert.ok(done("motion-alarm", (b) => { b[1].body[1].body[0].params.value = "440"; }).includes("pitch"));
+  // Programs that would not sound at 440 Hz when someone walks past.
+  const siren = (v) => ({ type: "set_part", params: { part: "siren1", value: v } });
+  const wrong = {
+    "440 then 880": (b) => { b[1].body[1].body[0].params.value = "440"; b[1].body[1].body.splice(1, 0, siren("880")); },
+    "quiet branch ends at 440": (b) => { b[1].body[1].body[0].params.value = "440"; b[1].body[2].body.push(siren("440")); },
+    "alarm branch moved out of the loop": (b) => { b[1].body[1].body[0].params.value = "440"; b.push(b[1].body.splice(1, 1)[0]); },
+    "alarm branch nested in the quiet one": (b) => { b[1].body[1].body[0].params.value = "440"; b[1].body[2].body.push(b[1].body.splice(1, 1)[0]); },
+    "sensor never read": (b) => { b[1].body[1].body[0].params.value = "440"; b[1].body.splice(0, 1); },
+    "an extra siren write in the loop": (b) => { b[1].body[1].body[0].params.value = "440"; b[1].body.push(siren("880")); },
+  };
+  for (const [why, edit] of Object.entries(wrong)) assert.ok(!done("motion-alarm", edit).includes("pitch"), why);
+  // Harmless setup before the loop, or an empty loop first, still count.
+  const fine = {
+    "siren off at start-up": (b) => { b[1].body[1].body[0].params.value = "440"; b.unshift(siren("0")); },
+    "an empty loop first": (b) => { b[1].body[1].body[0].params.value = "440"; b.unshift({ type: "forever", params: {}, body: [] }); },
+  };
+  for (const [why, edit] of Object.entries(fine)) assert.ok(done("motion-alarm", edit).includes("pitch"), why);
+});
