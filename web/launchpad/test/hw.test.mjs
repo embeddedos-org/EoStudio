@@ -388,7 +388,7 @@ test("servo pulse range: bom.csv lists both ends of a changed range, in plain AS
   const rows = csv.split("\r\n");
   assert.match(rows.find((r) => r.startsWith('"srv1"')), /min_us=1000 max_us=2500/);
   assert.doesNotMatch(rows.find((r) => r.startsWith('"srv2"')), /_us=/);
-  assert.match(csv, /^[\x00-\x7f]*$/, "ASCII only");
+  assert.match(csv, /^\uFEFF[\x00-\x7f]*$/, "the range notes are ASCII");
 });
 
 test("servo pulse range: the MicroPython helper gives the right pulse at each end", (t) => {

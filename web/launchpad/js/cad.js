@@ -48,7 +48,9 @@ export function bomCsv(project, profile) {
     const set = p.settings ? [Object.entries(partSettings(p)).map(([k, v]) => `${k}=${v}`).join(" ")] : [];
     rows.push([p.id, PART_TYPES[p.type].label, Object.entries(p.pins).map(([r, v]) => `${r}=${v}`).join(" "), n.power ?? "", [n.note, ...set].filter(Boolean).join("; ")]);
   }
-  return `${rows.map((r) => r.map(csvCell).join(",")).join("\r\n")}\r\n`;
+  // The UTF-8 byte order mark makes Excel read names such as "128×64" and
+  // "I²C" as UTF-8 instead of the system code page.
+  return `\uFEFF${rows.map((r) => r.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }
 
 const kq = (s) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;

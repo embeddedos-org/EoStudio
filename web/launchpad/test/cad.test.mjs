@@ -79,6 +79,7 @@ const design = {
 
 test("BOM lists the board and every part with wiring notes, safe for spreadsheets", () => {
   const csv = bomCsv(design, BOARD_PROFILES.pico);
+  assert.ok(csv.startsWith("\uFEFF\"Reference\","), "UTF-8 mark first, for Excel");
   const lines = csv.trim().split("\r\n");
   assert.equal(lines.length, 6);
   assert.match(lines[2], /^"light1","Light sensor","pin=GP26","3V3","LDR \+ 10 k divider/);
