@@ -1835,6 +1835,14 @@ dialog h2 {
   min-width: 0;
 }
 
+.hw-setting {
+  grid-template-columns: 1fr 6rem;
+}
+
+.hw-setting input {
+  min-width: 0;
+}
+
 [data-group="outputs"] {
   --group: var(--amber);
 }

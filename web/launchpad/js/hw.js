@@ -239,7 +239,21 @@ export const PART_TYPES = Object.freeze({
   led: { label: "LED", group: "Outputs", io: "out", pins: [{ role: "pin", cap: "out" }], range: [0, 100], unit: "% brightness" },
   relay: { label: "Relay", group: "Outputs", io: "out", pins: [{ role: "pin", cap: "out" }], range: [0, 1], unit: "0 off / 1 on" },
   buzzer: { label: "Buzzer", group: "Outputs", io: "out", pins: [{ role: "pin", cap: "pwm" }], range: [0, 5000], unit: "Hz (0 = silent)" },
-  servo: { label: "Servo", group: "Motion", io: "out", pins: [{ role: "signal", cap: "pwm" }], range: [0, 180], unit: "degrees" },
+  // Servos differ in the pulse they take for each end (an SG90 is rated
+  // 1000-2000 us, many others 500-2500), so both ends are settings. The two
+  // ranges never overlap, so the pulse at 0 degrees is always the shorter.
+  servo: {
+    label: "Servo",
+    group: "Motion",
+    io: "out",
+    pins: [{ role: "signal", cap: "pwm" }],
+    range: [0, 180],
+    unit: "degrees",
+    settings: [
+      { key: "min_us", label: "pulse at 0°", unit: "µs", min: 400, max: 1400, default: 500 },
+      { key: "max_us", label: "pulse at 180°", unit: "µs", min: 1600, max: 2600, default: 2500 },
+    ],
+  },
   motor: {
     label: "DC motor",
     group: "Motion",
@@ -327,8 +341,25 @@ export function sanitizeHardware(raw) {
       if (typeof v !== "string" || !/^[A-Za-z0-9_]{1,12}$/.test(v)) throw new Error(`${p.id}: choose a pin for ${role}`);
       pins[role] = v;
     }
-    return { id: p.id, type: p.type, pins };
+    if (p.settings != null && (typeof p.settings !== "object" || Array.isArray(p.settings))) throw new Error(`${p.id}: settings must be an object`);
+    // Only settings that differ from the default are kept, so a project
+    // that never changed one saves exactly as it did before settings existed.
+    const settings = {};
+    for (const s of spec.settings || []) {
+      const v = p.settings?.[s.key];
+      if (v === undefined || v === s.default) continue;
+      if (!Number.isInteger(v) || v < s.min || v > s.max) throw new Error(`${p.id}: ${s.label} must be a whole number from ${s.min} to ${s.max} ${s.unit}`);
+      settings[s.key] = v;
+    }
+    return Object.keys(settings).length ? { id: p.id, type: p.type, pins, settings } : { id: p.id, type: p.type, pins };
   });
+}
+
+// A part's settings with the defaults filled in.
+export function partSettings(part) {
+  const out = {};
+  for (const s of PART_TYPES[part.type]?.settings || []) out[s.key] = part.settings?.[s.key] ?? s.default;
+  return out;
 }
 
 export const IMU_AXES = Object.freeze(["pitch", "roll", "ax", "ay", "az", "gx", "gy", "gz"]);

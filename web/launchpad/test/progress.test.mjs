@@ -43,10 +43,7 @@ test("every mission can be completed", () => {
     radar: (p) => { p.blocks[0].body[4].params.b = "30"; },
     "tilt-display": (p) => { p.blocks[0].body[2].params.text = "Hello {roll}"; },
     "motion-alarm": (p) => { p.blocks[1].body[1].body[0].params.value = "440"; },
-    thermometer: (p) => {
-      p.blocks[0].body[5].params.b = "25";
-      p.blocks[0].body[4].body[0].params.b = "25";
-    },
+    thermometer: (p) => { p.blocks[1].params.value = "25"; },
     "servo-dial": (p) => { p.blocks[0].body.push({ type: "print_value", params: { value: "angle" } }); },
     "pixel-counter": (p) => { p.blocks[3].body[1].body[1].params.r = "255"; },
     "teach-room": (p) => {

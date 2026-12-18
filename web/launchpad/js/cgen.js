@@ -17,7 +17,7 @@
 //           a PC; pins do nothing useful there.
 // EoS has no RP2040/RP2350 HAL yet, so Pico boards export for the host only.
 
-import { PART_TYPES, isIdent } from "./hw.js";
+import { PART_TYPES, isIdent, partSettings } from "./hw.js";
 import { PLACEHOLDER, programVars, resolveProfile } from "./core.js";
 import { train } from "./ai.js";
 import { FONT8X8_H } from "./drivers/font8x8.js";
@@ -358,7 +358,7 @@ export function generateEosC(blocks, board, { hardware = [], models = [], profil
         return [`tone(${usePwm(g("pin"), 1000)}, ${val});`];
       case "servo":
         helpers.add("servo");
-        return [`servo(${usePwm(g("signal"), 50)}, ${val});`];
+        return [`servo(${usePwm(g("signal"), 50)}, ${val}, ${partSettings(part).min_us}.0, ${partSettings(part).max_us}.0);`];
       case "motor":
         helpers.add("motor");
         return [`motor(${usePwm(g("speed"), 1000)}, ${g("direction")}, ${val});`];
@@ -543,7 +543,7 @@ export function generateEosC(blocks, board, { hardware = [], models = [], profil
   if (helpers.has("imu")) H.push(IMU_C, "");
   if (helpers.has("pct")) H.push("static uint16_t pct_x10(double v)\n{\n    return (uint16_t)(v < 0.0 ? 0.0 : v > 100.0 ? 1000.0 : v * 10.0);\n}", "");
   if (helpers.has("tone")) H.push("static void tone(uint8_t ch, double hz)\n{\n    if (hz > 0.0) {\n        eos_pwm_set_freq(ch, (uint32_t)hz);\n        eos_pwm_set_duty(ch, 500);\n    } else {\n        eos_pwm_set_duty(ch, 0);\n    }\n}", "");
-  if (helpers.has("servo")) H.push("static void servo(uint8_t ch, double deg)\n{\n    deg = deg < 0.0 ? 0.0 : deg > 180.0 ? 180.0 : deg;\n    /* 0.5-2.5 ms of a 20 ms period, in tenths of a percent */\n    eos_pwm_set_duty(ch, (uint16_t)lround((500.0 + deg * 2000.0 / 180.0) / 20000.0 * 1000.0));\n}", "");
+  if (helpers.has("servo")) H.push("static void servo(uint8_t ch, double deg, double lo_us, double hi_us)\n{\n    deg = deg < 0.0 ? 0.0 : deg > 180.0 ? 180.0 : deg;\n    /* lo_us at 0 degrees to hi_us at 180, of a 20 ms period, in tenths of a percent */\n    eos_pwm_set_duty(ch, (uint16_t)lround((lo_us + deg * (hi_us - lo_us) / 180.0) / 20000.0 * 1000.0));\n}", "");
   if (helpers.has("motor")) H.push("static void motor(uint8_t ch, uint16_t dir_pin, double speed)\n{\n    speed = speed < -100.0 ? -100.0 : speed > 100.0 ? 100.0 : speed;\n    eos_gpio_write(dir_pin, speed < 0.0);\n    eos_pwm_set_duty(ch, (uint16_t)((speed < 0.0 ? -speed : speed) * 10.0));\n}", "");
   if (helpers.has("distance")) H.push(DISTANCE_C, "");
   if (helpers.has("classify")) H.push(CLASSIFY_C, "");

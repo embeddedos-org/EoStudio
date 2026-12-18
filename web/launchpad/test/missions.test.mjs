@@ -58,6 +58,15 @@ test("thermometer: shows the reading and colours the strip by band", async () =>
   assert.ok(log.display.some(([, row, text]) => row === 1 && /^22(\.0)? C$/.test(text)), "the reading is on line 1");
 });
 
+test("thermometer: a reading must pass an edge by 1 °C to leave Cold or Hot", async () => {
+  // 14 Cold; 15 is no longer below the edge but stays Cold; 16 is Comfy;
+  // 31 Hot; 30 stays Hot; 29 is Comfy again.
+  const temps = [[0, 14], [600, 15], [1200, 16], [1800, 31], [2400, 30], [3000, 29]];
+  const log = await play("thermometer", (p, now) => (p.id === "temp1" ? temps.filter(([t]) => now >= t).at(-1)[1] : 0), 3500);
+  const shown = (t) => last(log.display, ([n, row]) => n <= t && row === 2)?.[2];
+  assert.deepEqual([550, 1150, 1750, 2350, 2950, 3490].map(shown), ["Cold", "Cold", "Comfy", "Hot", "Hot", "Comfy"]);
+});
+
 test("servo dial: knob 0/50/100 % gives 0/90/180 degrees; only 5 % at each end is dead", async () => {
   for (const [knob, angle] of [[0, 0], [5, 0], [6, 2], [50, 90], [94, 178], [95, 180], [100, 180]]) {
     const log = await play("servo-dial", (p) => (p.id === "knob1" ? knob : 0), 200);
@@ -99,9 +108,12 @@ test("objectives cannot be ticked by an edit that breaks the program", () => {
     walk(blocks);
     return m.objectives.filter((o) => o.check({ project: { models: [], blocks }, events: all, blocks: flat })).map((o) => o.id);
   };
-  // Thermometer: moving only one of the two 30s would make 25-30 C both Comfy and Hot.
-  assert.ok(!done("thermometer", (b) => { b[0].body[5].params.b = "25"; }).includes("hot-at-25"));
-  assert.ok(done("thermometer", (b) => { b[0].body[5].params.b = "25"; b[0].body[4].body[0].params.b = "25"; }).includes("hot-at-25"));
+  // Thermometer: "hot" must be 25 everywhere, and both edges must still follow it.
+  assert.ok(done("thermometer", (b) => { b[1].params.value = "25"; }).includes("hot-at-25"));
+  assert.ok(!done("thermometer", (b) => { b[7].body[4].params.b = "25"; }).includes("hot-at-25"), "only the hot edge moved, as a number");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[7].body[4].params.b = "30"; }).includes("hot-at-25"), "hot edge left at 30");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[4].params.value = "30"; }).includes("hot-at-25"), "margin left at 30");
+  assert.ok(!done("thermometer", (b) => { b[1].params.value = "25"; b[7].body.unshift({ type: "set_var", params: { var: "hot", value: "30" }, body: undefined }); }).includes("hot-at-25"), "set back to 30 in the loop");
   // Motion alarm: 440 Hz must be the alarm itself, inside the motion branch.
   assert.ok(!done("motion-alarm", (b) => { b[1].body[2].body[0].params.value = "440"; }).includes("pitch"), "quiet branch at 440");
   assert.ok(!done("motion-alarm", (b) => { b[1].body[1].body[0].params.value = "0"; b[1].body[2].body[0].params.value = "440"; }).includes("pitch"), "alarm inverted");

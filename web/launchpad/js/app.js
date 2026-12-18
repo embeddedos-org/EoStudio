@@ -45,7 +45,7 @@ const board3dReady = import("./board3d.js")
   });
 import { Plotter, drawPlot, formatValue } from "./plot.js";
 import { ShareError, decodeShare, encodeShare, payloadFromHash, shareSupported, shareUrl } from "./share.js";
-import { PART_TYPES, autoPins, i2cBus, isIdent, nextPartId, validateProfile } from "./hw.js";
+import { PART_TYPES, autoPins, i2cBus, isIdent, nextPartId, partSettings, validateProfile } from "./hw.js";
 import { EmulatedBoard, Mpu6050Device, Ssd1306Device } from "./emulator.js";
 import { cTargetsFor, generateEosC, C_TARGETS } from "./cgen.js";
 import { makeZip } from "./zip.js";
@@ -245,7 +245,8 @@ function applyEmuPins(pins) {
         break;
       case "servo": {
         const s = m("signal");
-        if (s.freq > 20) b3.setPart(part.id, ((s.duty / s.freq) * 1e6 - 500) / 2000 * 180);
+        const { min_us: lo, max_us: hi } = partSettings(part);
+        if (s.freq > 20) b3.setPart(part.id, (((s.duty / s.freq) * 1e6 - lo) / (hi - lo)) * 180);
         break;
       }
       case "motor":
@@ -1660,6 +1661,28 @@ function renderHardware() {
         });
         return el("label", { class: "hw-pin" }, el("span", { class: "muted small", text: role }), sel);
       });
+      const values = partSettings(part);
+      const settingRows = (spec.settings || []).map((s) => {
+        const input = el("input", { class: "param", type: "number", min: String(s.min), max: String(s.max), step: "10", inputmode: "numeric", "aria-label": `${part.id} ${s.label} in ${s.unit}` });
+        input.value = String(values[s.key]);
+        input.addEventListener("change", () => {
+          const v = Number(input.value);
+          // A value out of range is reported and the field goes back to the
+          // value in use, which is valid, so it is not marked invalid.
+          if (!Number.isInteger(v) || v < s.min || v > s.max) {
+            showErrors([`${part.id}: ${s.label} must be a whole number from ${s.min} to ${s.max} ${s.unit}`]);
+            input.value = String(partSettings(part)[s.key]);
+            return;
+          }
+          // Defaults are not stored, so the file stays as it was without settings.
+          const next = { ...part.settings, [s.key]: v };
+          if (v === s.default) delete next[s.key];
+          if (Object.keys(next).length) part.settings = next;
+          else delete part.settings;
+          changed();
+        });
+        return el("label", { class: "hw-pin hw-setting" }, el("span", { class: "muted small", text: `${s.label} (${s.unit})` }), input);
+      });
       return el(
         "div",
         { class: "hw-part", "data-group": spec.group.toLowerCase() },
@@ -1681,6 +1704,7 @@ function renderHardware() {
         ),
         el("span", { class: "muted small", text: `${spec.label} · ${spec.io === "in" ? "reads" : "sets"} ${spec.unit}` }),
         ...pinRows,
+        ...settingRows,
       );
     }),
   );

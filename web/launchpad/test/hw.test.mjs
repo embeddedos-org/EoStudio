@@ -1,11 +1,12 @@
 // Run with: node --test web/launchpad/test/hw.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { fromEoStudio, generateMicroPython, makeBlock, newProject, toEoStudio } from "../js/core.js";
-import { BOARD_PROFILES, PART_TYPES, autoPins, checkHardware, nextPartId, sanitizeHardware, validateProfile } from "../js/hw.js";
+import { BOARD_PROFILES, PART_TYPES, autoPins, checkHardware, nextPartId, partSettings, sanitizeHardware, validateProfile } from "../js/hw.js";
 import { classify, pythonModel, sanitizeModels, train } from "../js/ai.js";
 import { Simulator } from "../js/sim.js";
 
@@ -102,7 +103,7 @@ test("every part type generates MicroPython on the Pico and the ESP32", () => {
     assert.match(code, /p_strip1\[int\(3\) % 8\] = \(_c\(255\), _c\(0\), _c\(v_tilt\)\)\np_strip1\.write\(\)/);
     // The OLED and the IMU share one I2C bus object.
     assert.equal((code.match(/= I2C\(/g) || []).length, 1);
-    assert.match(code, /def _servo\(p, a\):/);
+    assert.match(code, /def _servo\(p, a, lo=500, hi=2500\):/);
     assert.match(code, /def _distance\(t, e\):/);
     assert.match(code, /_motor\(p_motor1__speed, p_motor1__direction, 50\)/);
     assert.match(code, /v_x_pot1 = round\(p_pot1\.read_u16\(\) \/ 655\.35\)/);
@@ -336,4 +337,55 @@ test("the simulator drives the OLED, IMU and NeoPixel parts", async () => {
     ["px", "strip1", 7, [255, 12, 0]],
     ["oled", "screen1", null, ""],
   ]);
+});
+
+test("servo pulse range: defaults are not stored, custom values round-trip and reach both generators", async () => {
+  const { generateEosC } = await import("../js/cgen.js");
+  const plain = { id: "srv1", type: "servo", pins: { signal: "GP15" } };
+  // A default value is dropped, so old and untouched projects save unchanged.
+  assert.deepEqual(sanitizeHardware([{ ...plain, settings: { min_us: 500, max_us: 2500 } }]), [plain]);
+  assert.deepEqual(partSettings(plain), { min_us: 500, max_us: 2500 });
+  const sg90 = { ...plain, settings: { min_us: 1000, max_us: 2000 } };
+  assert.deepEqual(sanitizeHardware([sg90]), [sg90]);
+  for (const bad of [{ min_us: 399 }, { max_us: 2601 }, { min_us: 1500 }, { max_us: 1500 }, { min_us: 1000.5 }, { min_us: "1000" }]) {
+    assert.throws(() => sanitizeHardware([{ ...plain, settings: bad }]), /must be a whole number/, JSON.stringify(bad));
+  }
+  assert.throws(() => sanitizeHardware([{ ...plain, settings: [] }]), /settings must be an object/);
+
+  const p = newProject("pico");
+  p.hardware = [sg90];
+  p.blocks = [makeBlock("set_part", { part: "srv1", value: "45" })];
+  const back = fromEoStudio(JSON.parse(JSON.stringify(toEoStudio(p))));
+  assert.deepEqual(back.hardware, [sg90]);
+  p.hardware = [plain];
+  assert.ok(!("settings" in toEoStudio(p).components[0]), "no settings key without a change");
+
+  const py = (hw) => generateMicroPython(p.blocks, "pico", { hardware: hw });
+  assert.match(py([plain]).code, /_servo\(p_srv1, 45\)\n/);
+  assert.match(py([sg90]).code, /_servo\(p_srv1, 45, 1000, 2000\)/);
+  assert.deepEqual(py([sg90]).errors, []);
+
+  const c = generateEosC(p.blocks, "esp32_devkitc", { hardware: [{ ...sg90, pins: { signal: "GPIO13" } }], target: "esp32" });
+  assert.deepEqual(c.errors, []);
+  assert.match(c.files["main.c"], /servo\(\d+, 45\.0, 1000\.0, 2000\.0\);/);
+  assert.match(c.files["main.c"], /static void servo\(uint8_t ch, double deg, double lo_us, double hi_us\)/);
+});
+
+test("servo pulse range: the MicroPython helper gives the right pulse at each end", (t) => {
+  const helper = generateMicroPython([makeBlock("set_part", { part: "srv1", value: "0" })], "pico", { hardware: [{ id: "srv1", type: "servo", pins: { signal: "GP15" } }] }).code.match(/def _servo[\s\S]*?\n(?=\S)/)[0];
+  const script = `${helper}
+class P:
+    def duty_u16(self, d):
+        print(round(d * 20000 / 65535))
+for a, lo, hi in ((0, 500, 2500), (180, 500, 2500), (90, 500, 2500), (0, 1000, 2000), (180, 1000, 2000), (-30, 1000, 2000), (999, 1000, 2000)):
+    _servo(P(), a, lo, hi)
+`;
+  let out;
+  try {
+    out = execFileSync("python3", ["-c", script], { encoding: "utf8" });
+  } catch {
+    t.skip("no python3");
+    return;
+  }
+  assert.deepEqual(out.trim().split("\n").map(Number), [500, 2500, 1500, 1000, 2000, 1000, 2000]);
 });

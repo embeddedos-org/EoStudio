@@ -424,7 +424,7 @@ export const STARTERS = [
     title: "Thermometer",
     badge: "Weather Station",
     color: "teal",
-    summary: "Read a temperature sensor, show it on a screen, and colour an RGB strip blue, green or red.",
+    summary: "Read a temperature sensor, show it on a screen, and colour an RGB strip blue, green or red, without flickering at the edges.",
     needs: "A TMP36 temperature sensor, an SSD1306 OLED (I2C) and a NeoPixel strip. Any board.",
     objectives: [
       ran,
@@ -435,12 +435,18 @@ export const STARTERS = [
       },
       {
         id: "hot-at-25",
-        text: "Make it call 25 °C hot: change both 30s to 25",
-        // Both edges of the bands move together, so no reading is both
-        // "Comfy" and "Hot".
-        check: ({ blocks }) =>
-          blocks.some((b) => b.type === "if_compare" && b.params.a === "temp" && b.params.op === ">" && b.params.b === "25") &&
-          blocks.some((b) => b.type === "if_compare" && b.params.a === "temp" && b.params.op === "<=" && b.params.b === "25"),
+        text: "Make it call 25 °C hot: change “let hot” from 30 to 25",
+        // The hot edge and the 1 °C margin below it both follow "hot", so
+        // the bands move together and no reading is both Comfy and Hot.
+        check: ({ blocks }) => {
+          const hot = blocks.filter((b) => b.type === "set_var" && b.params.var === "hot");
+          return (
+            hot.length > 0 &&
+            hot.every((b) => b.params.value === "25") &&
+            blocks.some((b) => b.type === "if_compare" && b.params.a === "temp" && b.params.op === ">" && b.params.b === "hot") &&
+            blocks.some((b) => b.type === "set_var" && b.params.var === "cooler" && b.params.value === "hot")
+          );
+        },
       },
       kept,
     ],
@@ -451,26 +457,40 @@ export const STARTERS = [
         ["strip1", "neopixel"],
       ]),
     build: () => {
+      const let_ = (name, value) => makeBlock("set_var", { var: name, value });
+      const when = (a, op, b, ...body) => {
+        const block = makeBlock("if_compare", { a, op, b });
+        block.body.push(...body);
+        return block;
+      };
+      const band = (n, r, g, b, text) => when("band", "==", n, makeBlock("pixels_fill", { part: "strip1", r, g, b }), makeBlock("show_text", { part: "screen1", line: 2, text }));
       const loop = makeBlock("forever");
-      const cold = makeBlock("if_compare", { a: "temp", op: "<", b: "15" });
-      cold.body.push(makeBlock("pixels_fill", { part: "strip1", r: "0", g: "90", b: "255" }), makeBlock("show_text", { part: "screen1", line: 2, text: "Cold" }));
-      const hot = makeBlock("if_compare", { a: "temp", op: ">", b: "30" });
-      hot.body.push(makeBlock("pixels_fill", { part: "strip1", r: "255", g: "40", b: "0" }), makeBlock("show_text", { part: "screen1", line: 2, text: "Hot" }));
-      // Comfortable: 15 <= temp <= 30.
-      const mild = makeBlock("if_compare", { a: "temp", op: ">=", b: "15" });
-      const notHot = makeBlock("if_compare", { a: "temp", op: "<=", b: "30" });
-      notHot.body.push(makeBlock("pixels_fill", { part: "strip1", r: "0", g: "220", b: "90" }), makeBlock("show_text", { part: "screen1", line: 2, text: "Comfy" }));
-      mild.body.push(notHot);
       loop.body.push(
         makeBlock("read", { part: "temp1", into: "temp" }),
         makeBlock("show_text", { part: "screen1", line: 0, text: "Temperature" }),
         makeBlock("show_text", { part: "screen1", line: 1, text: "{temp} C" }),
-        cold,
-        mild,
-        hot,
+        when("temp", "<", "cold", let_("band", "0")),
+        when("temp", ">", "hot", let_("band", "2")),
+        // Cold and Hot are left only 1 °C past their edge, so a reading
+        // that wobbles across an edge does not flicker between two colours.
+        when("band", "==", "0", when("temp", ">=", "warmer", let_("band", "1"))),
+        when("band", "==", "2", when("temp", "<=", "cooler", let_("band", "1"))),
+        band("0", "0", "90", "255", "Cold"),
+        band("1", "0", "220", "90", "Comfy"),
+        band("2", "255", "40", "0", "Hot"),
         makeBlock("wait", { seconds: 0.5 }),
       );
-      return [loop];
+      // band: 0 Cold (below cold), 1 Comfy, 2 Hot (above hot).
+      return [
+        let_("cold", "15"),
+        let_("hot", "30"),
+        let_("warmer", "cold"),
+        makeBlock("change_var", { var: "warmer", by: "1" }),
+        let_("cooler", "hot"),
+        makeBlock("change_var", { var: "cooler", by: "-1" }),
+        let_("band", "1"),
+        loop,
+      ];
     },
   },
   {

@@ -4,7 +4,7 @@
 // block-to-MicroPython generator, the .EoStudio project format and the
 // MicroPython raw-REPL framing are tested without a board or a browser.
 
-import { BOARD_PROFILES, IMU_AXES, PART_TYPES, checkHardware, i2cBus, isIdent, pinHas, sanitizeHardware, validateProfile } from "./hw.js";
+import { BOARD_PROFILES, IMU_AXES, PART_TYPES, checkHardware, i2cBus, isIdent, partSettings, pinHas, sanitizeHardware, validateProfile } from "./hw.js";
 import { SSD1306_PY } from "./drivers/ssd1306.js";
 import { PY_CLASSIFY, pythonModel, sanitizeModels, train } from "./ai.js";
 
@@ -386,7 +386,7 @@ const HELPERS = {
   rgb: "def _c(v):\n    return max(0, min(255, int(v)))",
   pct: "def _pct(v):\n    return int(max(0, min(100, v)) * 655.35)",
   tone: "def _tone(p, hz):\n    if hz > 0:\n        p.freq(int(hz))\n        p.duty_u16(32768)\n    else:\n        p.duty_u16(0)",
-  servo: "def _servo(p, a):\n    a = max(0, min(180, a))\n    p.duty_u16(int((500 + a * 2000 / 180) * 65535 / 20000))",
+  servo: "def _servo(p, a, lo=500, hi=2500):\n    a = max(0, min(180, a))\n    p.duty_u16(int((lo + a * (hi - lo) / 180) * 65535 / 20000))",
   motor: "def _motor(sp, dr, s):\n    s = max(-100, min(100, s))\n    dr.value(1 if s < 0 else 0)\n    sp.duty_u16(int(abs(s) * 655.35))",
   distance:
     "def _distance(t, e):\n    t.value(0)\n    time.sleep_us(2)\n    t.value(1)\n    time.sleep_us(10)\n    t.value(0)\n    us = time_pulse_us(e, 1, 30000)\n    return round(us * 0.0343 / 2, 1) if us > 0 else -1",
@@ -530,7 +530,9 @@ export function generateMicroPython(blocks, board = "pico", { hardware = [], mod
         return `_tone(${v}, ${val})`;
       case "servo":
         helpers.add("servo");
-        return `_servo(${partVar(part, "signal")}, ${val})`;
+        // The pulse range is passed only when it differs from the helper's
+        // defaults, so unchanged projects generate the same program as before.
+        return `_servo(${partVar(part, "signal")}, ${val}${part.settings ? `, ${partSettings(part).min_us}, ${partSettings(part).max_us}` : ""})`;
       case "motor":
         helpers.add("motor");
         return `_motor(${partVar(part, "speed")}, ${partVar(part, "direction")}, ${val})`;
@@ -878,7 +880,7 @@ export function toEoStudio(project) {
     scenes: {},
     active_scene: "",
     // The hardware design: one entry per part, with the pins it uses.
-    components: (project.hardware || []).map((p) => ({ id: p.id, type: p.type, pins: { ...p.pins } })),
+    components: (project.hardware || []).map((p) => ({ id: p.id, type: p.type, pins: { ...p.pins }, ...(p.settings ? { settings: { ...p.settings } } : {}) })),
     metadata: {
       launchpad: {
         format: FORMAT_VERSION,
