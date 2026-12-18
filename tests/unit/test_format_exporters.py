@@ -214,3 +214,73 @@ class TestSvgTextEscape:
             {"type": "text", "x": 5, "y": 10, "content": "Hello World"},
         ])
         assert ">Hello World</text>" in svg
+
+
+class TestSvgAttributeEscape:
+    """Attribute values must not break out of their quotes (#115)."""
+
+    PAYLOAD = '"/><script>alert(1)</script><g a="'
+
+    @pytest.mark.parametrize("shape", [
+        {"type": "rect", "fill": PAYLOAD},
+        {"type": "rect", "stroke": PAYLOAD, "width": PAYLOAD},
+        {"type": "circle", "fill": PAYLOAD, "r": PAYLOAD},
+        {"type": "line", "stroke": PAYLOAD, "x1": PAYLOAD},
+        {"type": "text", "fill": PAYLOAD, "x": PAYLOAD, "content": "t"},
+    ])
+    def test_payload_stays_inside_the_attribute(self, shape):
+        from xml.etree import ElementTree as ET
+        from eostudio.formats.svg import SVGExporter
+
+        tree = ET.fromstring(SVGExporter().export([shape]))
+        children = list(tree)
+        assert len(children) == 1, "payload injected extra elements"
+        assert all(el.tag != "{http://www.w3.org/2000/svg}script" for el in tree.iter())
+        for key, value in shape.items():
+            if key not in ("type", "content"):
+                assert children[0].get(key) == value
+
+    def test_viewport_size_is_escaped(self):
+        from xml.etree import ElementTree as ET
+        from eostudio.formats.svg import SVGExporter
+
+        tree = ET.fromstring(SVGExporter().export([], width='1" onload="x', height=2))
+        assert tree.get("width") == '1" onload="x'
+        assert tree.get("onload") is None
+
+
+class TestSvgForbiddenCharacters:
+    """XML 1.0-forbidden code points become U+FFFD instead of breaking the parse (#157)."""
+
+    @pytest.mark.parametrize("ch", ["\x00", "\x08", "\x0b", "\x0c", "\x1f", "\ud800", "\ufffe", "\uffff"])
+    def test_forbidden_char_in_text_is_replaced(self, ch):
+        from xml.etree import ElementTree as ET
+        from eostudio.formats.svg import SVGExporter
+
+        svg = SVGExporter().export([{"type": "text", "x": 0, "y": 20, "content": f"A{ch}B"}])
+        text = ET.fromstring(svg).find("{http://www.w3.org/2000/svg}text")
+        assert text.text == "A\ufffdB"
+
+    def test_forbidden_char_in_attribute_is_replaced(self):
+        from xml.etree import ElementTree as ET
+        from eostudio.formats.svg import SVGExporter
+
+        svg = SVGExporter().export([{"type": "rect", "fill": "red\x00"}])
+        assert ET.fromstring(svg)[0].get("fill") == "red\ufffd"
+
+    @pytest.mark.parametrize("ch", ["\t", "\n", "\r", "\u00e9", "\U0001f600"])
+    def test_allowed_chars_are_kept(self, ch):
+        from xml.etree import ElementTree as ET
+        from eostudio.formats.svg import SVGExporter
+
+        svg = SVGExporter().export([{"type": "text", "content": f"A{ch}B"}])
+        text = ET.fromstring(svg).find("{http://www.w3.org/2000/svg}text").text
+        # XML parsers normalise a bare CR to LF; everything else round-trips.
+        assert text == f"A{ch}B".replace("\r", "\n")
+
+    def test_file_export_with_lone_surrogate_writes_utf8(self, tmp_path):
+        from eostudio.formats.svg import export_svg
+
+        out = tmp_path / "s.svg"
+        export_svg([{"type": "text", "content": "A\ud800B"}], str(out))
+        assert "A\ufffdB" in out.read_text(encoding="utf-8")
