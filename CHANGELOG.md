@@ -3,6 +3,14 @@
 ## [Unreleased]
 
 ### Fixed
+- **`EoStudio test` counts each Jest failure once**: `TestRunner._parse_jest()`
+  counted the `✕ <title>` line of a failing test and also the
+  `● <describe> › <title>` header Jest prints above that failure's details,
+  so every failure was reported twice (`Failed : 2` for one failing test).
+  Tests skipped with `.skip` (`○ skipped`) or left as `.todo` (`✎ todo`) were
+  not counted at all. A `●` header now counts only when no `✕` line names its
+  test, as for `● Test suite failed to run`, and `○`/`✎` lines count as
+  skipped (`eostudio/core/devtools/testing.py`).
 - **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
   `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one
   size cell. The Cortex-A and RISC-V templates set `#address-cells` and
