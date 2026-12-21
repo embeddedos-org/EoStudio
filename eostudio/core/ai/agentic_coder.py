@@ -218,7 +218,7 @@ class AgenticCoder:
         self._emit(AgentStatus.DONE, summary, None, on_progress)
 
         return AgentResult(
-            success=tests_failed == 0,
+            success=tests_failed == 0 and all(s.status == "done" for s in completed),
             task=task,
             files_created=files_created,
             files_modified=files_modified,
