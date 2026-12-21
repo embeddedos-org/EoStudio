@@ -373,7 +373,7 @@ class AgenticCoder:
         """Edit an existing file according to an instruction."""
         full_path = self.workspace / rel_path
         if not full_path.exists():
-            return f"File not found: {rel_path}"
+            raise FileNotFoundError(f"File not found: {rel_path}")
 
         existing = full_path.read_text(encoding="utf-8")
         prompt = (
