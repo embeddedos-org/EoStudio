@@ -692,20 +692,33 @@ def security(path: str, scan: str, output: str, fmt: str):
 @click.option("--output", "-o", type=click.Path(), default=None, help="Output file for the profile report.")
 def profile(script: str, profile_type: str, output: str):
     """Profile a Python script for CPU or memory usage."""
+    import json
+    from dataclasses import asdict
+    from pathlib import Path
+
     from eostudio.core.devtools.profiler import Profiler
 
-    profiler = Profiler(mode=profile_type)
-    result = profiler.run(script)
+    profiler = Profiler()
+    result = profiler.profile_memory_python(script) if profile_type == "memory" else profiler.profile_python(script)
+    if not result.samples:
+        click.echo(f"Error: no profile data collected; check that {script} runs without errors", err=True)
+        raise SystemExit(1)
 
     click.echo(f"Profile type : {profile_type}")
-    click.echo(f"Total time   : {result.total_time:.3f}s")
-    click.echo(f"Peak memory  : {result.peak_memory_mb:.1f} MB")
-    click.echo("\nTop functions:")
-    for fn in result.top_functions[:10]:
-        click.echo(f"  {fn.cumtime:8.3f}s  {fn.name}")
+    if profile_type == "memory":
+        click.echo(f"Peak memory  : {result.peak_memory_mb:.1f} MB")
+        click.echo("\nTop allocations:")
+        for sample in result.samples[:10]:
+            # The memory profiler stores each allocation's size in KB here.
+            click.echo(f"  {sample.cumulative_ms:10.1f} KB  {sample.file}:{sample.line}")
+    else:
+        click.echo(f"Total time   : {result.total_time_ms / 1000:.3f}s")
+        click.echo("\nTop functions:")
+        for sample in result.samples[:10]:
+            click.echo(f"  {sample.cumulative_ms / 1000:8.3f}s  {sample.function}")
 
     if output:
-        result.save(output)
+        Path(output).write_text(json.dumps({**asdict(result), "type": result.type.value}, indent=2), encoding="utf-8")
         click.echo(f"\nFull report saved to {output}")
 
 
