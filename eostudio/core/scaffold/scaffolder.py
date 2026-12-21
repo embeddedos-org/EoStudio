@@ -68,6 +68,7 @@ class Scaffolder:
         variables = {
             "project_name": config.name,
             "project_slug": _slugify(config.name),
+            "project_module": _module_name(config.name),
             **config.variables,
         }
 
@@ -179,3 +180,9 @@ def _slugify(value: str) -> str:
     slug = re.sub(r"[^\w\s-]", "", slug)
     slug = re.sub(r"[\s_]+", "-", slug)
     return slug.strip("-")
+
+
+def _module_name(value: str) -> str:
+    """Convert *value* to a name usable as a module or package identifier."""
+    module = _slugify(value).replace("-", "_")
+    return f"_{module}" if module[:1].isdigit() else module
