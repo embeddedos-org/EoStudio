@@ -190,7 +190,7 @@ class DiagnosticEngine:
         for path in root.rglob("*"):
             if not path.is_file() or path.suffix not in exts:
                 continue
-            if any(p in path.parts for p in ignored):
+            if any(p in path.relative_to(root).parts for p in ignored):
                 continue
             diags = self.analyze_file(str(path))
             if diags:
@@ -815,7 +815,7 @@ class DuplicateDetector:
 
         for path in root.rglob("*"):
             if path.is_file() and path.suffix in exts:
-                if not any(p in path.parts for p in ignored):
+                if not any(p in path.relative_to(root).parts for p in ignored):
                     try:
                         files[str(path)] = path.read_text(encoding="utf-8", errors="ignore").splitlines()
                     except Exception:
