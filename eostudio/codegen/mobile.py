@@ -6,6 +6,7 @@ for Flutter, React Native, Kotlin (Android), and Swift (iOS).
 
 from __future__ import annotations
 
+import html
 from typing import Any, Dict, List
 
 
@@ -606,6 +607,7 @@ class MobileAppGenerator:
             ctype = comp.get("type", "Container")
             label = comp.get("label", comp.get("text", ""))
             children = comp.get("children", [])
+            label = html.escape(str(label))
 
             if ctype == "Button":
                 lines.append(
