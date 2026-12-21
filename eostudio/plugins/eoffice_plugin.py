@@ -297,10 +297,12 @@ class EOfficePlugin(Plugin):
 
         if code:
             docs = self._client.ebot_generate_docs(code, language)
-            self._client.create_doc(
+            created = self._client.create_doc(
                 title=f"Documentation: {filename}",
                 content=docs,
             )
+            if "error" in created:
+                return {"error": created["error"]}
             log.info("Auto-generated docs for %s", filename)
             return {"documentation_created": True, "title": filename}
 
@@ -328,10 +330,12 @@ class EOfficePlugin(Plugin):
                     unit = "MHz"
                 rows.append([key, str(val), unit])
 
-            self._client.create_sheet(
+            created = self._client.create_sheet(
                 title=f"Simulation Results: {platform}",
                 data=rows,
             )
+            if "error" in created:
+                return {"error": created["error"]}
             log.info("Auto-created eSheet for simulation on %s", platform)
             return {"sheet_created": True, "platform": platform}
 
@@ -371,10 +375,12 @@ class EOfficePlugin(Plugin):
 
         error_msg = data.get("message", "Unknown error")
         source = data.get("source", "EoStudio")
-        self._client.create_note(
+        created = self._client.create_note(
             title=f"Error: {source}",
             body=f"**Error:** {error_msg}\n\n**Source:** {source}\n**Time:** auto-logged by eOffice plugin",
         )
+        if "error" in created:
+            return {"error": created["error"]}
         return {"error_logged": True}
 
     # ---- Public API for EoStudio ----
