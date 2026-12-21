@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Dict, List, Optional
@@ -62,6 +63,18 @@ class PipelineTemplate:
     description: str
     provider: CIProvider
     pipeline: Pipeline
+
+
+def _yaml_str(value: object) -> str:
+    """Write *value* as a YAML string, with quotes only where YAML needs them."""
+    text = str(value)
+    plain = (
+        re.match(r"[A-Za-z_/$]|\./", text)
+        and not re.search(r": |:$| #|\s$|[^\x20-\x7e]", text)
+        and text.lower() not in ("true", "false", "yes", "no", "on", "off", "y", "n", "null")
+    )
+    # A JSON string is a valid double-quoted YAML scalar.
+    return text if plain else json.dumps(text, ensure_ascii=False)
 
 
 class PipelineBuilder:
@@ -134,7 +147,7 @@ class PipelineBuilder:
     def _to_github_actions(self, pipeline: Pipeline) -> str:
         """Generate GitHub Actions workflow YAML."""
         lines: List[str] = []
-        lines.append(f"name: {pipeline.name}")
+        lines.append(f"name: {_yaml_str(pipeline.name)}")
         lines.append("")
 
         # Triggers
@@ -146,7 +159,7 @@ class PipelineBuilder:
                     if "branches" in config:
                         lines.append("    branches:")
                         for branch in config["branches"]:
-                            lines.append(f"      - {branch}")
+                            lines.append(f"      - {_yaml_str(branch)}")
                 else:
                     lines.append(f"  {event}:")
         lines.append("")
@@ -155,7 +168,7 @@ class PipelineBuilder:
         if pipeline.env:
             lines.append("env:")
             for key, value in pipeline.env.items():
-                lines.append(f"  {key}: {value}")
+                lines.append(f"  {key}: {_yaml_str(value)}")
             lines.append("")
 
         # Jobs
@@ -163,7 +176,7 @@ class PipelineBuilder:
         for stage in pipeline.stages:
             job_id = stage.name.replace(" ", "-").replace("/", "-").lower()
             lines.append(f"  {job_id}:")
-            lines.append(f"    name: {stage.name}")
+            lines.append(f"    name: {_yaml_str(stage.name)}")
             lines.append("    runs-on: ubuntu-latest")
 
             if stage.depends_on:
@@ -175,16 +188,21 @@ class PipelineBuilder:
             lines.append("      - uses: actions/checkout@v4")
 
             for step in stage.steps:
-                lines.append(f"      - name: {step.name}")
+                lines.append(f"      - name: {_yaml_str(step.name)}")
                 if step.condition:
-                    lines.append(f"        if: {step.condition}")
+                    lines.append(f"        if: {_yaml_str(step.condition)}")
                 if step.timeout:
                     lines.append(f"        timeout-minutes: {step.timeout}")
-                lines.append(f"        run: {step.command}")
+                command = step.command.strip("\n")
+                if "\n" in command and not command.startswith((" ", "\t")):
+                    lines.append("        run: |")
+                    lines.extend(f"          {cmd_line}".rstrip() for cmd_line in command.split("\n"))
+                else:
+                    lines.append(f"        run: {_yaml_str(command)}")
                 if step.env:
                     lines.append("        env:")
                     for ek, ev in step.env.items():
-                        lines.append(f"          {ek}: {ev}")
+                        lines.append(f"          {ek}: {_yaml_str(ev)}")
 
             # Cache
             cache_paths: List[str] = []
@@ -228,7 +246,7 @@ class PipelineBuilder:
         if pipeline.env:
             lines.append("variables:")
             for key, value in pipeline.env.items():
-                lines.append(f"  {key}: {value}")
+                lines.append(f"  {key}: {_yaml_str(value)}")
             lines.append("")
 
         # Jobs
@@ -239,16 +257,16 @@ class PipelineBuilder:
                 lines.append(f"  stage: {stage.name}")
 
                 if step.image:
-                    lines.append(f"  image: {step.image}")
+                    lines.append(f"  image: {_yaml_str(step.image)}")
 
                 lines.append("  script:")
                 for cmd_line in step.command.split("\n"):
-                    lines.append(f"    - {cmd_line.strip()}")
+                    lines.append(f"    - {_yaml_str(cmd_line.strip())}")
 
                 if step.env:
                     lines.append("  variables:")
                     for ek, ev in step.env.items():
-                        lines.append(f"    {ek}: {ev}")
+                        lines.append(f"    {ek}: {_yaml_str(ev)}")
 
                 if stage.depends_on:
                     lines.append("  needs:")
@@ -257,7 +275,7 @@ class PipelineBuilder:
 
                 if step.condition:
                     lines.append("  rules:")
-                    lines.append(f"    - if: {step.condition}")
+                    lines.append(f"    - if: {_yaml_str(step.condition)}")
 
                 if step.timeout:
                     lines.append(f"  timeout: {step.timeout}m")
@@ -266,13 +284,13 @@ class PipelineBuilder:
                     lines.append("  artifacts:")
                     lines.append("    paths:")
                     for ap in step.artifacts:
-                        lines.append(f"      - {ap}")
+                        lines.append(f"      - {_yaml_str(ap)}")
 
                 if step.cache:
                     lines.append("  cache:")
                     lines.append("    paths:")
                     for cp in step.cache:
-                        lines.append(f"      - {cp}")
+                        lines.append(f"      - {_yaml_str(cp)}")
 
                 lines.append("")
 
@@ -294,6 +312,8 @@ class PipelineBuilder:
             stripped = line.strip()
             if stripped.startswith("name:"):
                 pipeline.name = stripped.split(":", 1)[1].strip()
+                if pipeline.name.startswith('"'):
+                    pipeline.name = json.loads(pipeline.name)
                 break
 
         return pipeline
