@@ -256,7 +256,7 @@ class AITestAgent:
                 "export default {\n"
                 '  preset: "ts-jest",\n'
                 '  testEnvironment: "jsdom",\n'
-                '  setupFilesAfterSetup: ["<rootDir>/src/test/setup.ts"],\n'
+                '  setupFilesAfterEnv: ["<rootDir>/src/test/setup.ts"],\n'
                 '  moduleNameMapper: { "^@/(.*)$": "<rootDir>/src/$1" },\n'
                 '  collectCoverageFrom: ["src/**/*.{ts,tsx}", "!src/**/*.d.ts"],\n'
                 "  coverageThreshold: {\n"
@@ -264,6 +264,7 @@ class AITestAgent:
                 "  },\n"
                 "};\n"
             )
+            configs["src/test/setup.ts"] = 'import "@testing-library/jest-dom";\n'
         elif fw == "pytest":
             configs["pytest.ini"] = (
                 "[pytest]\n"
