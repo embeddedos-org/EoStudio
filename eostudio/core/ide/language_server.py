@@ -243,7 +243,10 @@ class LanguageServer:
 
     def _send_message(self, msg: LSPMessage) -> None:
         """Encode and write a JSON-RPC message with Content-Length framing."""
-        body = json.dumps(msg.to_dict(), separators=(",", ":")).encode("utf-8")
+        self._write_payload(msg.to_dict())
+
+    def _write_payload(self, payload: Dict[str, Any]) -> None:
+        body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
         header = f"Content-Length: {len(body)}\r\n\r\n".encode("ascii")
         with self._write_lock:
             if self._process is None or self._process.stdin is None:
@@ -304,9 +307,12 @@ class LanguageServer:
 
             msg_id = msg.get("id")
 
-            # Server notification (no id)
+            # Server notification (no id) or request (id and method)
             if msg_id is None:
                 self._handle_notification(msg)
+                continue
+            if "method" in msg:
+                self._handle_server_request(msg)
                 continue
 
             # Response to a request we sent
@@ -327,6 +333,44 @@ class LanguageServer:
         elif method == "window/logMessage":
             text = params.get("message", "")
             logger.debug("LSP log: %s", text)
+
+    def _handle_server_request(self, msg: Dict[str, Any]) -> None:
+        """Answer a request sent by the server; it may wait for the reply."""
+        method = msg["method"]
+        params = msg.get("params") or {}
+        reply: Dict[str, Any] = {"jsonrpc": "2.0", "id": msg["id"]}
+
+        if method == "workspace/configuration":
+            reply["result"] = [self._settings_section(item.get("section")) for item in params.get("items", [])]
+        elif method == "workspace/workspaceFolders":
+            reply["result"] = [
+                {
+                    "uri": self._path_to_uri(self.workspace_path),
+                    "name": os.path.basename(self.workspace_path),
+                }
+            ]
+        elif method in (
+            "client/registerCapability",
+            "client/unregisterCapability",
+            "window/workDoneProgress/create",
+        ):
+            reply["result"] = None
+        else:
+            reply["error"] = {"code": -32601, "message": f"Method not found: {method}"}
+
+        try:
+            self._write_payload(reply)
+        except (OSError, RuntimeError):
+            logger.debug("reply to %s failed", method, exc_info=True)
+
+    def _settings_section(self, section: Optional[str]) -> Any:
+        """Look up a dotted *section* in the configured settings."""
+        value: Any = self.config.settings
+        for key in section.split(".") if section else []:
+            if not isinstance(value, dict) or key not in value:
+                return None
+            value = value[key]
+        return value
 
     # -- request / notification helpers --------------------------------------
 
