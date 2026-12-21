@@ -659,6 +659,8 @@ class DesktopAppGenerator:
     def _tkinter_render_components(self, components: List[Dict[str, Any]], parent: str, indent: int) -> str:
         lines: List[str] = []
         pad = "    " * indent
+        # Nested rows restart at 1, so prefix names with the parent's to keep them from rebinding its variable.
+        prefix = "" if parent == "frame" else f"{parent}_"
         row = 1
         for c in components:
             ct = c.get("type", "Container")
@@ -678,12 +680,12 @@ class DesktopAppGenerator:
                     f"{pad}ttk.Entry({parent}, textvariable={var}, width=40).grid(row={row}, column=0, pady=4, sticky='ew')\n"
                 )
             elif ct == "Container":
-                fname = f"cont_{row}"
+                fname = f"{prefix}cont_{row}"
                 lines.append(f"{pad}{fname} = ttk.Frame({parent})\n")
                 lines.append(f"{pad}{fname}.grid(row={row}, column=0, columnspan=2, sticky='ew', pady=4)\n")
                 lines.append(self._tkinter_render_components(ch, fname, indent))
             elif ct == "Card":
-                fname = f"card_{row}"
+                fname = f"{prefix}card_{row}"
                 lines.append(f"{pad}{fname} = ttk.LabelFrame({parent}, text='{lb}', padding=10)\n")
                 lines.append(f"{pad}{fname}.grid(row={row}, column=0, columnspan=2, sticky='ew', pady=4)\n")
                 if ch:
@@ -741,12 +743,12 @@ class DesktopAppGenerator:
                 )
             elif ct == "TabBar":
                 tabs = c.get("tabs", ch)
-                nbname = f"nb_{row}"
+                nbname = f"{prefix}nb_{row}"
                 lines.append(f"{pad}{nbname} = ttk.Notebook({parent})\n")
                 lines.append(f"{pad}{nbname}.grid(row={row}, column=0, columnspan=2, sticky='nsew', pady=4)\n")
                 for ti, t in enumerate(tabs):
                     tn = t.get("label", t.get("name", f"Tab {ti + 1}"))
-                    tfname = f"tab_{row}_{ti}"
+                    tfname = f"{prefix}tab_{row}_{ti}"
                     lines.append(f"{pad}{tfname} = ttk.Frame({nbname}, padding=8)\n")
                     lines.append(f"{pad}{nbname}.add({tfname}, text='{tn}')\n")
                     tc = t.get("children", t.get("components", []))
@@ -868,6 +870,8 @@ class DesktopAppGenerator:
     def _qt_render_components(self, components: List[Dict[str, Any]], parent_layout: str, indent: int) -> str:
         lines: List[str] = []
         pad = "    " * indent
+        # Nested indexes restart at 0, so prefix names with the parent's to keep them from rebinding its variables.
+        prefix = "" if parent_layout == "layout" else f"{parent_layout}_"
         idx = 0
         for c in components:
             ct = c.get("type", "Container")
@@ -888,16 +892,16 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}{parent_layout}.addWidget({ename})\n")
             elif ct == "Container":
                 d = c.get("direction", "column")
-                wname = f"cont_{idx}"
-                lname = f"cont_l_{idx}"
+                wname = f"{prefix}cont_{idx}"
+                lname = f"{prefix}cont_l_{idx}"
                 layout_cls = "QHBoxLayout" if d == "row" else "QVBoxLayout"
                 lines.append(f"{pad}{wname} = QWidget()\n")
                 lines.append(f"{pad}{lname} = {layout_cls}({wname})\n")
                 lines.append(self._qt_render_components(ch, lname, indent))
                 lines.append(f"{pad}{parent_layout}.addWidget({wname})\n")
             elif ct == "Card":
-                gname = f"grp_{idx}"
-                glname = f"grp_l_{idx}"
+                gname = f"{prefix}grp_{idx}"
+                glname = f"{prefix}grp_l_{idx}"
                 lines.append(f"{pad}{gname} = QGroupBox('{lb}')\n")
                 lines.append(f"{pad}{glname} = QVBoxLayout({gname})\n")
                 if ch:
@@ -953,12 +957,12 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}{parent_layout}.addWidget(btn_d_{idx})\n")
             elif ct == "TabBar":
                 tabs = c.get("tabs", ch)
-                twname = f"tabs_{idx}"
+                twname = f"{prefix}tabs_{idx}"
                 lines.append(f"{pad}{twname} = QTabWidget()\n")
                 for ti, t in enumerate(tabs):
                     tn = t.get("label", t.get("name", f"Tab {ti + 1}"))
-                    tpname = f"tab_{idx}_{ti}"
-                    tlname = f"tabl_{idx}_{ti}"
+                    tpname = f"{prefix}tab_{idx}_{ti}"
+                    tlname = f"{prefix}tabl_{idx}_{ti}"
                     lines.append(f"{pad}{tpname} = QWidget()\n")
                     lines.append(f"{pad}{tlname} = QVBoxLayout({tpname})\n")
                     tc = t.get("children", t.get("components", []))
