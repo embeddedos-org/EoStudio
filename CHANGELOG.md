@@ -196,6 +196,13 @@
   wrote, and in a `.ts` file (which holds no JSX) it gave plain helpers the
   wrong return type. The annotation is now added in `.tsx` files only
   (`eostudio/core/ai/code_quality.py`).
+- **GitLab CI export lists job names under `needs`**:
+  `PipelineBuilder` names each GitLab job `<stage>:<step>`, but wrote the
+  names of the stages a stage depends on under `needs`. GitLab expects job
+  names there, so any exported pipeline with a stage dependency was rejected
+  as an undefined need. `needs` now lists every job of each stage the stage
+  depends on, and `needs: []` when those stages have no jobs
+  (`eostudio/core/devtools/cicd.py`).
 
 ## [3.1.0] - 2026-05-27
 
