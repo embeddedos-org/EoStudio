@@ -264,7 +264,9 @@ class AgenticAILoop:
                     line for line in result.stderr.split("\n") if "error" in line.lower() or "fail" in line.lower()
                 ][:10]
             return {"passed": passed, "errors": errors, "stdout": result.stdout[-500:]}
-        except (subprocess.TimeoutExpired, FileNotFoundError):
+        except subprocess.TimeoutExpired as exc:
+            return {"passed": False, "errors": [f"Error: '{self.config.test_command}' timed out after {exc.timeout}s"]}
+        except FileNotFoundError:
             return {"passed": True, "errors": [], "note": "Test command not available"}
 
     def _run_lint(self) -> Dict[str, Any]:
@@ -280,7 +282,9 @@ class AgenticAILoop:
             passed = result.returncode == 0
             errors = [line for line in result.stdout.split("\n") if "error" in line.lower()][:10]
             return {"passed": passed, "errors": errors}
-        except (subprocess.TimeoutExpired, FileNotFoundError):
+        except subprocess.TimeoutExpired as exc:
+            return {"passed": False, "errors": [f"Error: '{self.config.lint_command}' timed out after {exc.timeout}s"]}
+        except FileNotFoundError:
             return {"passed": True, "errors": []}
 
     def _generate_fallback_project(self, spec: Dict[str, Any]) -> Dict[str, str]:
