@@ -925,13 +925,17 @@ def plugin(action: str, name: str):
 @click.argument("value", required=False)
 def config(action: str, scope: str, key: str, value: str):
     """Manage EoStudio configuration."""
+    import json
+    import os
+    from typing import Any
+
     from eostudio.core.ide.config_manager import ConfigManager, ConfigScope
 
-    mgr = ConfigManager()
+    mgr = ConfigManager(workspace_path=os.getcwd() if scope == "workspace" else None)
     cfg_scope = ConfigScope.USER if scope == "user" else ConfigScope.WORKSPACE
 
     if action == "list":
-        entries = mgr.list(cfg_scope)
+        entries = mgr.get_scope(cfg_scope)
         for k, v in entries.items():
             click.echo(f"  {k} = {v}")
 
@@ -939,7 +943,7 @@ def config(action: str, scope: str, key: str, value: str):
         if not key:
             click.echo("Error: KEY is required for get.", err=True)
             raise SystemExit(1)
-        val = mgr.get(key, scope=cfg_scope)
+        val = mgr.get(key)
         if val is None:
             click.echo(f"Key '{key}' not set.")
         else:
@@ -949,15 +953,26 @@ def config(action: str, scope: str, key: str, value: str):
         if not key or value is None:
             click.echo("Error: KEY and VALUE are required for set.", err=True)
             raise SystemExit(1)
-        mgr.set(key, value, scope=cfg_scope)
-        click.echo(f"Set {key} = {value} [{scope}]")
+        schema = mgr.get_schema(key)
+        typed_value: Any = value
+        if schema is not None and schema.type is not str:
+            try:
+                typed_value = json.loads(value)
+            except ValueError:
+                pass  # left as text, which set() refuses with the expected type
+        try:
+            mgr.set(key, typed_value, scope=cfg_scope)
+        except ValueError as exc:
+            click.echo(f"Error: {exc}", err=True)
+            raise SystemExit(1)
+        click.echo(f"Set {key} = {typed_value} [{scope}]")
 
     elif action == "reset":
         if key:
             mgr.reset(key, scope=cfg_scope)
             click.echo(f"Reset '{key}' to default [{scope}].")
         else:
-            mgr.reset_all(scope=cfg_scope)
+            mgr.reset(scope=cfg_scope)
             click.echo(f"All {scope} settings reset to defaults.")
 
 
