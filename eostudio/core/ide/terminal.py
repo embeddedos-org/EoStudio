@@ -270,6 +270,15 @@ class CommandHistory:
 # ---------------------------------------------------------------------------
 
 
+def _quoted_halves(marker: str) -> str:
+    """Quote *marker* as two adjacent strings, which a Unix shell joins.
+
+    The PTY echoes what is typed, so a marker typed whole would be found in
+    the echoed command line before the command has run.
+    """
+    return f"'{marker[:10]}''{marker[10:]}'"
+
+
 class TerminalSession:
     """A single terminal session backed by a PTY (Unix) or piped subprocess (Windows).
 
@@ -460,7 +469,9 @@ class TerminalSession:
 
         self._history.add(command)
 
-        sentinel = f"__EOSTUDIO_DONE_{id(command)}_{time.monotonic_ns()}__"
+        tag = f"{id(command)}_{time.monotonic_ns()}"
+        begin = f"__EOSTUDIO_BEGIN_{tag}__"
+        sentinel = f"__EOSTUDIO_DONE_{tag}__"
         # Drain existing output
         self.get_output()
 
@@ -471,7 +482,7 @@ class TerminalSession:
             else:
                 full = f"{command}; echo '{sentinel}'\r\n"
         else:
-            full = f"{command}; echo '{sentinel}'\n"
+            full = f"echo {_quoted_halves(begin)}; {command}; echo {_quoted_halves(sentinel)}\n"
 
         self.send_input(full)
 
@@ -486,6 +497,8 @@ class TerminalSession:
                 joined = "".join(collected)
                 if sentinel in joined:
                     result = joined.split(sentinel)[0]
+                    if begin in result:
+                        return result.split(begin, 1)[1].strip()
                     # Remove the typed command line from output
                     lines = result.split("\n")
                     cmd_stripped = command.strip()
@@ -529,7 +542,7 @@ class TerminalSession:
                 else:
                     full = f"{command}; echo '{sentinel}'\r\n"
             else:
-                full = f"{command}; echo '{sentinel}'\n"
+                full = f"{command}; echo {_quoted_halves(sentinel)}\n"
 
             self.send_input(full)
 
