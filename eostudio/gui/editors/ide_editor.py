@@ -1048,7 +1048,7 @@ class IDEEditor(tk.Frame):
                 try:
                     with open(fp, "r", encoding="utf-8") as fh:
                         content = fh.read()
-                    new_content, n = pat.subn(repl, content)
+                    new_content, n = pat.subn(repl if self._srch_regex.get() else lambda _m: repl, content)
                     if n > 0:
                         with open(fp, "w", encoding="utf-8") as fh:
                             fh.write(new_content)
