@@ -143,7 +143,7 @@ class FlutterGenerator:
 
         for comp in components:
             ctype = comp.get("type", "Container")
-            label = comp.get("label", comp.get("text", ""))
+            label = self._dart_text(comp.get("label", comp.get("text", "")))
             children = comp.get("children", [])
 
             if ctype == "Button":
@@ -154,7 +154,7 @@ class FlutterGenerator:
                 style = "Theme.of(context).textTheme.headlineMedium" if ctype == "Heading" else "null"
                 lines.append(f"{pad}Text('{label}', style: {style}),\n")
             elif ctype == "Input":
-                placeholder = comp.get("placeholder", label)
+                placeholder = self._dart_text(comp["placeholder"]) if "placeholder" in comp else label
                 lines.append(
                     f"{pad}TextField(\n"
                     f"{pad}  decoration: InputDecoration(\n"
@@ -174,7 +174,7 @@ class FlutterGenerator:
                     f"{pad}),\n"
                 )
             elif ctype == "Image":
-                src = comp.get("src", "https://via.placeholder.com/150")
+                src = self._dart_text(comp.get("src", "https://via.placeholder.com/150"))
                 lines.append(f"{pad}Image.network('{src}'),\n")
             elif ctype == "Card":
                 child_body = self._render_widgets(children, indent + 4) if children else f"{pad}    Text('{label}'),\n"
@@ -219,6 +219,12 @@ class FlutterGenerator:
     # ------------------------------------------------------------------
     # Naming helpers
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _dart_text(value: Any) -> str:
+        """Escape *value* for use between single quotes in Dart source."""
+        text = str(value).replace("\\", "\\\\").replace("'", "\\'").replace("$", "\\$")
+        return text.replace("\r", "\\r").replace("\n", "\\n")
 
     @staticmethod
     def _dart_class(name: str) -> str:
