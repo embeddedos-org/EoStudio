@@ -90,7 +90,7 @@ class FirmwareGenerator:
         if self.target == "eos":
             s.append("eos_app.c")
         elif self.target == "baremetal":
-            s.append("system_init.c")
+            s += ["startup.s", "system_init.c"]
         elif self.target == "freertos":
             s.append("main_freertos.c")
         elif self.target == "linux":
@@ -642,6 +642,7 @@ class FirmwareGenerator:
             f"    .isr_vector : {{ KEEP(*(.isr_vector)) }} > {flash_name}",
             f"    .text : {{ *(.text*) *(.rodata*) }} > {flash_name}",
             f"    .data : {{ _sdata = .; *(.data*) _edata = .; }} > {sram_name} AT> {flash_name}",
+            "    _sidata = LOADADDR(.data);",
             f"    .bss (NOLOAD) : {{ _sbss = .; *(.bss*) *(COMMON) _ebss = .; }} > {sram_name}",
             f"    _estack = ORIGIN({sram_name}) + LENGTH({sram_name});",
             "}",
@@ -727,7 +728,7 @@ class FirmwareGenerator:
             LDFLAGS = -T linker.ld -nostartfiles -Wl,--gc-sections
 
             SRCS = {src_str}
-            OBJS = $(SRCS:.c=.o)
+            OBJS = $(patsubst %.s,%.o,$(SRCS:.c=.o))
             TARGET = firmware
 
             all: $(TARGET).elf $(TARGET).bin
@@ -740,6 +741,9 @@ class FirmwareGenerator:
             \t$(OBJCOPY) -O binary $< $@
 
             %.o: %.c
+            \t$(CC) $(CFLAGS) -c -o $@ $<
+
+            %.o: %.s
             \t$(CC) $(CFLAGS) -c -o $@ $<
 
             clean:
