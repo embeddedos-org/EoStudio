@@ -69,8 +69,8 @@ unit test suite (see [Test](#test)), but not every part is finished:
   editing (Operational Transformation and CRDT code), presence and comments.
 - **Security checks** (`eostudio/core/security/`,
   `eostudio/core/devtools/security.py`): static analysis, dependency and
-  secret scanning helpers. The `EoStudio security` command does not work yet
-  (see [Status](#status)).
+  secret scanning helpers. `EoStudio security PATH` runs them from the command
+  line.
 - **Plugins** (`eostudio/plugins/`): plugin base class and marketplace, with
   bundled plugins for [eOffice](https://github.com/embeddedos-org/eOffice) and
   [EoSim](https://github.com/embeddedos-org/EoSim).

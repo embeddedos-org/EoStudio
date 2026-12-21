@@ -663,21 +663,39 @@ def remote(host: str, user: str, port: int, key: str, command: str):
 )
 def security(path: str, scan: str, output: str, fmt: str):
     """Run security scans on the project."""
+    from pathlib import Path
+
     from eostudio.core.devtools.security import SecurityScanner
 
-    scanner = SecurityScanner()
-    result = scanner.scan(path, scan_type=scan, output=output, fmt=fmt)
+    if fmt == "sarif":
+        # generate_report() falls back to its own JSON for a format it does not know.
+        raise click.ClickException("SARIF reports are not implemented; use --format json.")
 
-    click.echo(f"Scan complete — {result.issue_count} issues found")
-    for issue in result.issues:
-        icon = {"critical": "C", "high": "H", "medium": "M", "low": "L"}.get(issue.severity, "?")
-        click.echo(f"  [{icon}] [{issue.severity.upper()}] {issue.title}")
-        click.echo(f"    {issue.location}")
+    scanner = SecurityScanner(path)
+    scans = {
+        "all": scanner.scan_all,
+        "deps": scanner.scan_dependencies,
+        "code": scanner.scan_code,
+        "secrets": scanner.scan_secrets,
+    }
+    result = scans[scan]()
+    report = scanner.generate_report(result, format="markdown" if fmt == "text" else fmt)
+
+    if fmt == "json" and not output:
+        click.echo(report)
+    else:
+        click.echo(f"Scan complete — {len(result.vulnerabilities)} issues found")
+        for issue in result.vulnerabilities:
+            severity = issue.severity.value
+            icon = {"critical": "C", "high": "H", "medium": "M", "low": "L"}.get(severity, "?")
+            click.echo(f"  [{icon}] [{severity.upper()}] {issue.title}")
+            click.echo(f"    {issue.file}:{issue.line}")
 
     if output:
+        Path(output).write_text(report, encoding="utf-8")
         click.echo(f"Report saved to {output}")
 
-    raise SystemExit(1 if result.issue_count > 0 else 0)
+    raise SystemExit(1 if result.vulnerabilities else 0)
 
 
 @cli.command()
