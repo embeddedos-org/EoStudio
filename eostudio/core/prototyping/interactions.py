@@ -171,11 +171,17 @@ class InteractionManager:
                     return float(actual or 0) > float(expected)
                 if op == "<":
                     return float(actual or 0) < float(expected)
+                if op == ">=":
+                    return float(actual or 0) >= float(expected)
+                if op == "<=":
+                    return float(actual or 0) <= float(expected)
             elif len(parts) == 1:
                 return bool(self._variables.get(parts[0]))
-        except (ValueError, TypeError):
-            pass
-        return True
+        except (ValueError, TypeError, AttributeError, OverflowError):
+            # A malformed condition blocks the interaction, as a malformed
+            # guard blocks a transition in StateMachine._evaluate_guard().
+            return False
+        return False
 
     def _execute_action(self, interaction: Interaction, event_data: Dict[str, Any]) -> Dict[str, Any]:
         """Execute an interaction action and return result."""
