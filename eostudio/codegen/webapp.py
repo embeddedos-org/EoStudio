@@ -1065,16 +1065,20 @@ class WebAppGenerator:
                 "float": "db.Float",
                 "bool": "db.Boolean",
             }
+            id_type = "db.Integer"
             for field in fields:
                 fname = field.get("name", "value")
                 ftype = field.get("type", "str")
                 sa_type = type_map.get(ftype, "db.String(255)")
+                if fname == "id":
+                    id_type = sa_type
+                    continue
                 col_lines.append(f"    {fname} = db.Column({sa_type})")
             body = "\n".join(col_lines) if col_lines else "    pass"
             model_classes.append(
                 f"\n\nclass {mname}(db.Model):\n"
                 f'    __tablename__ = "{self._snake(mname)}s"\n'
-                f"    id = db.Column(db.Integer, primary_key=True)\n"
+                f"    id = db.Column({id_type}, primary_key=True)\n"
                 f"{body}\n"
             )
 
@@ -1191,6 +1195,10 @@ class WebAppGenerator:
                 fname = field.get("name", "value")
                 ftype = field.get("type", "str")
                 dj_type = dj_map.get(ftype, "models.CharField(max_length=255)")
+                if fname == "id":
+                    if ftype == "int":
+                        continue  # Django adds an auto-incrementing integer "id" itself.
+                    dj_type = dj_type[:-1] + ", primary_key=True)"
                 field_lines.append(f"    {fname} = {dj_type}")
             body = "\n".join(field_lines) if field_lines else "    pass"
             model_classes.append(
