@@ -207,7 +207,9 @@ class FlutterGenerator:
             target = self._dart_class(screen.get("name", "Home"))
             if target == current:
                 continue
-            route = f"/{self._snake(screen.get('name', 'home'))}"
+            # _generate_main registers the first screen as "/", not under its own name.
+            fname = self._snake(screen.get("name", "home"))
+            route = f"/{fname}" if fname != self._snake(screens[0].get("name", "home")) else "/"
             lines.append(
                 f"{pad}TextButton(\n"
                 f"{pad}  onPressed: () => Navigator.pushNamed(context, '{route}'),\n"
