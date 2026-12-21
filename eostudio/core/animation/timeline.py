@@ -110,7 +110,9 @@ class AnimationClip:
 
         for track in self.tracks:
             track_duration = track.duration if track.duration > 0 else self.duration
-            values[track.property_name] = track.evaluate(progress * track_duration)
+            # track.duration runs from the first keyframe, which need not be at 0.
+            start = track.keyframes[0].time if track.keyframes else 0.0
+            values[track.property_name] = track.evaluate(start + progress * track_duration)
 
         return values
 
