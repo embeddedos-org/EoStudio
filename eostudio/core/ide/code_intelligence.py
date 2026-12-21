@@ -311,7 +311,7 @@ class DiagnosticEngine:
                 for alias in node.names:
                     name = alias.asname or alias.name.split(".")[0]
                     imported[name] = node.lineno
-            elif isinstance(node, ast.ImportFrom):
+            elif isinstance(node, ast.ImportFrom) and node.module != "__future__":
                 for alias in node.names:
                     if alias.name != "*":
                         name = alias.asname or alias.name
@@ -323,8 +323,6 @@ class DiagnosticEngine:
         body = "\n".join(non_import_lines)
 
         for name, line in imported.items():
-            if name == "__future__":
-                continue
             # Simple check: name appears in body
             if not re.search(r"\b" + re.escape(name) + r"\b", body):
                 diags.append(
