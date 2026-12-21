@@ -126,15 +126,20 @@ class GitIntegration:
         code, e.g. ``" M"``, ``"??"``) and ``"file"`` (the path relative
         to the repository root).
         """
-        result = self._run_git("status", "--porcelain")
+        # -z separates entries with NUL and never quotes or escapes paths.
+        result = self._run_git("status", "--porcelain", "-z")
         entries: list[dict[str, str]] = []
-        for line in result.stdout.splitlines():
+        fields = iter(result.stdout.split("\0"))
+        for line in fields:
             if not line:
                 continue
             # Porcelain v1: first two chars are the status code, then a
-            # space, then the filename.  Renames use " -> " notation.
+            # space, then the filename.  Renames and copies put the old name
+            # in the next field; report them in " -> " notation.
             status_code = line[:2]
             file_path = line[3:]
+            if "R" in status_code or "C" in status_code:
+                file_path = f"{next(fields)} -> {file_path}"
             entries.append({"status": status_code, "file": file_path})
         return entries
 
@@ -540,9 +545,10 @@ class GitIntegration:
         result = self._run_git(
             "diff",
             "--name-only",
+            "-z",
             "--diff-filter=U",
             check=False,
         )
         if result.returncode != 0:
             return []
-        return [f for f in result.stdout.splitlines() if f.strip()]
+        return [f for f in result.stdout.split("\0") if f]
