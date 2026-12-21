@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
 
+from eostudio.core.video.export import even_size
+
 
 class LayerType(Enum):
     SCREEN_RECORDING = "screen_recording"
@@ -300,7 +302,7 @@ class VideoCompositor:
             f"{audio_input}"
             f" -c:v libx264 -pix_fmt yuv420p -crf 18"
             f"{audio_map}"
-            f" -s {self.width}x{self.height}"
+            f" -s {even_size(self.width, self.height)}"
             f' "{output_path}"'
         )
 
