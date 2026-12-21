@@ -343,17 +343,6 @@ class UIKitGenerator:
             ]
         )
 
-        # Use motion component if animated
-        if animated:
-            lines.extend(
-                [
-                    f'  const Comp = animated ? motion.div : "div";',
-                    f"  const animationProps = animated ? fadeIn : {{}};",
-                ]
-            )
-
-        lines.append("  return (")
-
         # Element based on category
         tag = {
             "input": "input" if name in ("Input", "Textarea") else "button",
@@ -363,6 +352,19 @@ class UIKitGenerator:
             "navigation": "nav",
             "layout": "div",
         }.get(comp.category, "div")
+
+        # Only motion elements understand the animation props; a plain tag would pass them on to the DOM.
+        element = tag
+        if animated:
+            element = "Comp"
+            lines.extend(
+                [
+                    f'  const Comp: React.ElementType = animated ? motion.{tag} : "{tag}";',
+                    f"  const animationProps = animated ? fadeIn : {{}};",
+                ]
+            )
+
+        lines.append("  return (")
 
         aria_attrs = ""
         for attr in comp.aria_attributes:
@@ -387,7 +389,7 @@ class UIKitGenerator:
 
         lines.extend(
             [
-                f"    <{tag}",
+                f"    <{element}",
                 f"      ref={{ref as any}}",
                 f'      className={{cn("{base_class}", {variant_ref}, {size_ref}, {responsive_ref}, className)}}',
                 f"      disabled={{disabled}}",
@@ -400,7 +402,7 @@ class UIKitGenerator:
                 f"      {{...props}}",
                 f"    >",
                 f"      {{children}}",
-                f"    </{tag}>",
+                f"    </{element}>",
                 "  );",
                 "});",
                 "",
