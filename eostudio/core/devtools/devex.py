@@ -593,7 +593,10 @@ class DockerManager:
 
     def is_available(self) -> bool:
         """Check if Docker is available."""
-        result = self._run("version", "--format", "{{.Server.Version}}")
+        try:
+            result = self._run("version", "--format", "{{.Server.Version}}")
+        except FileNotFoundError:
+            return False
         return result.returncode == 0
 
     def list_containers(self, all: bool = True) -> List[DockerContainer]:
