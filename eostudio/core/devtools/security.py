@@ -263,17 +263,25 @@ class SecurityScanner:
                             "moderate": Severity.MEDIUM,
                             "low": Severity.LOW,
                         }
+                        # "via" holds advisories (dicts) and names of vulnerable dependencies.
+                        via = advisory.get("via", [])
+                        advisories = [v for v in via if isinstance(v, dict)]
+                        causes = [v.get("title", "") for v in advisories] or [f"Depends on vulnerable {v}" for v in via]
+                        # "fixAvailable" is a bool, or a dict when the fix is a major update.
+                        fix = advisory.get("fixAvailable")
                         vulns.append(
                             Vulnerability(
                                 id=self._next_id(),
                                 type=VulnerabilityType.DEPENDENCY,
                                 severity=severity_map.get(advisory.get("severity", "high"), Severity.HIGH),
                                 title=f"Vulnerable dependency: {name}",
-                                description=advisory.get("title", ""),
+                                description="; ".join(causes),
                                 file="package.json",
                                 line=0,
-                                fix_suggestion=advisory.get("fixAvailable", {}).get("name", "Update dependency"),
-                                references=[advisory.get("url", "")],
+                                fix_suggestion=f"Update {fix['name']} to {fix['version']}"
+                                if isinstance(fix, dict)
+                                else "Update dependency",
+                                references=[v["url"] for v in advisories if v.get("url")],
                             )
                         )
                 except (json.JSONDecodeError, KeyError):
