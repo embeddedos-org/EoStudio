@@ -510,7 +510,7 @@ class DesktopAppGenerator:
             nav.append(
                 f'          <button className={{activeScreen === {i} ? "active" : ""}} onClick={{() => setActiveScreen({i})}}>{n}</button>'
             )
-            body = self._render_html_components(s.get("components", []), 6)
+            body = self._html_to_jsx(self._render_html_components(s.get("components", []), 6))
             panels.append(
                 f"        {{activeScreen === {i} && (\n          <section>\n            <h2>{n}</h2>\n{body}          </section>\n        )}}"
             )
@@ -524,6 +524,25 @@ class DesktopAppGenerator:
             "      <main>\n" + "\n".join(panels) + "\n      </main>\n"
             "    </div>\n  );\n}\n\nexport default App;\n"
         )
+
+    @staticmethod
+    def _html_to_jsx(html: str) -> str:
+        """Rewrite the HTML attributes that React names or types differently."""
+
+        def style(match: "re.Match[str]") -> str:
+            prop, value = match.group(1).split(":", 1)
+            name = re.sub(r"-(\w)", lambda m: m.group(1).upper(), prop)
+            return f" style={{{{ {name}: '{value}' }}}}"
+
+        def tag(match: "re.Match[str]") -> str:
+            text = match.group(0).replace(' class="', ' className="')
+            text = re.sub(r' style="([^"]*)"', style, text)
+            return text.replace(
+                " onclick=\"this.closest('dialog').close()\"",
+                " onClick={(e) => e.currentTarget.closest('dialog')?.close()}",
+            )
+
+        return re.sub(r"<[a-z][^<>]*>", tag, html)
 
     def _tauri_main_tsx(self) -> str:
         return (
