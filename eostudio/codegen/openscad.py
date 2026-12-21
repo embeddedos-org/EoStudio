@@ -35,8 +35,16 @@ class OpenSCADGenerator:
             lines.append("cube(1);")
             return "\n".join(lines) + "\n"
 
-        for comp in components:
-            lines.append(self._render_component(comp, indent=0))
+        cuts = [c for c in components if c.get("operation") == "subtract"]
+        solids = [c for c in components if c.get("operation") != "subtract"]
+        if cuts and solids:
+            # OpenSCAD subtracts every later child from the first, so the
+            # solids go into one union.
+            model = {"type": "difference", "children": [{"type": "union", "children": solids}, *cuts]}
+            lines.append(self._render_component(model, indent=0))
+        else:
+            for comp in components:
+                lines.append(self._render_component(comp, indent=0))
 
         return "\n".join(lines) + "\n"
 
