@@ -281,7 +281,7 @@ class SecurityScanner:
                 continue
             if any(p in path.parts for p in self.IGNORED_DIRS):
                 continue
-            if path.suffix not in self.SCANNED_EXTENSIONS:
+            if path.suffix not in self.SCANNED_EXTENSIONS and path.name not in self.SCANNED_EXTENSIONS:
                 continue
 
             try:
