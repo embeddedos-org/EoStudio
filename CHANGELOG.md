@@ -3,6 +3,13 @@
 ## [Unreleased]
 
 ### Fixed
+- **SQL export of a table keyed on several columns runs**:
+  `generate_sql()` wrote `PRIMARY KEY` after every primary-key column, so a
+  join table keyed on two columns got two primary keys and SQLite,
+  PostgreSQL and MySQL all refused the `CREATE TABLE` (SQLite: "table has
+  more than one primary key"). A key made of several columns is now written
+  once as a `PRIMARY KEY (a, b)` table constraint; tables keyed on one column
+  are written as before (`eostudio/codegen/database.py`).
 - **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
   `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one
   size cell. The Cortex-A and RISC-V templates set `#address-cells` and
