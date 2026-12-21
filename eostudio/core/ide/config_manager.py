@@ -157,6 +157,23 @@ def _read_json(path: Path) -> Dict:
     return {}
 
 
+def _read_json_for_update(path: Path) -> Dict:
+    """Read a JSON object that is about to be modified and written back.
+
+    Raises ``ValueError`` if the file exists but does not hold a JSON object:
+    treating it as empty would erase the user's settings.
+    """
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        raise ValueError(f"Cannot update {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"Cannot update {path}: expected a JSON object")
+    return data
+
+
 def _write_json(path: Path, data: Dict) -> None:
     """Atomically write *data* as pretty-printed JSON to *path*."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -513,8 +530,9 @@ class ConfigManager:
     ) -> None:
         """Persist *value* for *key* in the given *scope*.
 
-        Raises ``ValueError`` if the value fails schema validation or if
-        attempting to write to the DEFAULT scope.
+        Raises ``ValueError`` if the value fails schema validation, if
+        attempting to write to the DEFAULT scope, or if the existing settings
+        file is not valid (it is left as it is).
         """
         if scope == ConfigScope.DEFAULT:
             raise ValueError("Cannot write to DEFAULT scope; register a schema instead.")
@@ -538,7 +556,7 @@ class ConfigManager:
             if path is None:
                 raise ValueError(f"No config path available for scope {scope.name}.")
 
-        data = _read_json(path)
+        data = _read_json_for_update(path)
         data[key] = value
         _write_json(path, data)
         self._invalidate(scope)
@@ -662,7 +680,7 @@ class ConfigManager:
         if target is None:
             raise ValueError(f"No config path for scope {scope.name}.")
 
-        existing = _read_json(target)
+        existing = _read_json_for_update(target)
         merged = _deep_merge(existing, incoming)
         _write_json(target, merged)
         self._invalidate(scope)
