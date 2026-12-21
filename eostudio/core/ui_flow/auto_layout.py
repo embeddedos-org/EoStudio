@@ -122,10 +122,22 @@ class AutoLayout:
         is_horizontal = self.direction in (LayoutDirection.ROW, LayoutDirection.ROW_REVERSE)
         is_reverse = self.direction in (LayoutDirection.ROW_REVERSE, LayoutDirection.COLUMN_REVERSE)
 
-        # Total content size
-        main_sizes = [s[0] if is_horizontal else s[1] for s in child_sizes]
-        cross_sizes = [s[1] if is_horizontal else s[0] for s in child_sizes]
-        total_main = sum(main_sizes) + self.gap * max(0, len(child_sizes) - 1)
+        # Apply the size constraints first: the positions depend on them.
+        sizes: List[Tuple[float, float]] = []
+        for i, (w, h) in enumerate(child_sizes):
+            constraint = self.children_constraints[i] if i < len(self.children_constraints) else LayoutConstraints()
+            if constraint.fill_width and not is_horizontal:
+                w = avail_w
+            if constraint.fill_height and is_horizontal:
+                h = avail_h
+            if constraint.fixed_width is not None:
+                w = constraint.fixed_width
+            if constraint.fixed_height is not None:
+                h = constraint.fixed_height
+            sizes.append((w, h))
+
+        main_sizes = [s[0] if is_horizontal else s[1] for s in sizes]
+        cross_sizes = [s[1] if is_horizontal else s[0] for s in sizes]
         main_avail = avail_w if is_horizontal else avail_h
         cross_avail = avail_h if is_horizontal else avail_w
 
@@ -138,20 +150,8 @@ class AutoLayout:
             # belongs to child_sizes[i]; the first child ends up at the far end.
             positions = [main_avail - p - s for p, s in zip(positions, main_sizes)]
 
-        for i, (pos, m_size, c_size) in enumerate(zip(positions, main_sizes, cross_sizes)):
+        for i, (pos, c_size, (w, h)) in enumerate(zip(positions, cross_sizes, sizes)):
             constraint = self.children_constraints[i] if i < len(self.children_constraints) else LayoutConstraints()
-
-            # Apply constraints
-            w = m_size if is_horizontal else c_size
-            h = c_size if is_horizontal else m_size
-            if constraint.fill_width:
-                w = avail_w if not is_horizontal else m_size
-            if constraint.fill_height:
-                h = avail_h if is_horizontal else m_size
-            if constraint.fixed_width is not None:
-                w = constraint.fixed_width
-            if constraint.fixed_height is not None:
-                h = constraint.fixed_height
 
             # Cross-axis alignment
             align = constraint.align_self or self.alignment
