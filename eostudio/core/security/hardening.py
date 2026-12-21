@@ -279,7 +279,7 @@ class SecurityScanner:
         for path in root.rglob("*"):
             if not path.is_file():
                 continue
-            if any(p in path.parts for p in self.IGNORED_DIRS):
+            if any(p in path.relative_to(root).parts for p in self.IGNORED_DIRS):
                 continue
             if path.suffix not in self.SCANNED_EXTENSIONS:
                 continue
