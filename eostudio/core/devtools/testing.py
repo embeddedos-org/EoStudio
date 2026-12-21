@@ -349,6 +349,21 @@ class TestRunner:
         elapsed = time.monotonic() - start
         fw = self._framework or TestFramework.PYTEST
         suite = self._parse_output(fw, proc.stdout, proc.stderr, suite_name)
+        if proc.returncode != 0 and not (suite.failed or suite.errors):
+            # No failed test explains the exit status: a build or collection
+            # error. Drop the "(summary)" guess, which only looks for keywords.
+            passed = [t for t in suite.tests if t.name != "(summary)"]
+            suite = TestSuite(name=suite_name)
+            for test in passed:
+                suite.add_result(test)
+            suite.add_result(
+                TestResult(
+                    name=f"(exit status {proc.returncode})",
+                    status=TestStatus.ERROR,
+                    stdout=proc.stdout,
+                    stderr=proc.stderr,
+                )
+            )
         suite.duration = elapsed
         self._history.append(suite)
         return suite
