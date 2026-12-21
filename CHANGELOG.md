@@ -3,6 +3,15 @@
 ## [Unreleased]
 
 ### Fixed
+- **Trimming long recordings and loading long keyframe tracks no longer
+  takes quadratic time**: `ScreenRecorder.trim()` renumbered frames with
+  `list.index()` inside its loop (10 minutes at 30 fps took about 15 s; now
+  about 1 ms), and gave two frames that compared equal the same index.
+  `KeyframeTrack.add_keyframe()` re-sorted the whole list on every insert
+  (`from_dict` of 5,000 keyframes: 268 ms, now 3.6 ms), and `evaluate()`
+  scanned every segment (1,000 keyframes: 20 µs per call, now 0.8 µs); both
+  now use binary search, with results unchanged
+  (`eostudio/core/video/recorder.py`, `eostudio/core/animation/keyframe.py`).
 - **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
   `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one
   size cell. The Cortex-A and RISC-V templates set `#address-cells` and
