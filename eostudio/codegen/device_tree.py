@@ -8,6 +8,7 @@ pre-built architecture templates.
 
 from __future__ import annotations
 
+import re
 import textwrap
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
@@ -28,6 +29,7 @@ class DeviceTreeNode:
     status: str = "okay"
     properties: Dict[str, Any] = field(default_factory=dict)
     children: List["DeviceTreeNode"] = field(default_factory=list)
+    label: str = ""  # what "&label" references resolve to
 
     def add_child(self, child: "DeviceTreeNode") -> "DeviceTreeNode":
         self.children.append(child)
@@ -162,8 +164,9 @@ class DeviceTreeGenerator:
         # chosen
         chosen_data = config.get("chosen", {})
         chosen_props: Dict[str, Any] = {}
-        if "stdout-path" not in chosen_data:
-            chosen_props["stdout-path"] = "&uart0"
+        uart = next((p for p in config.get("peripherals", []) if p.get("type", "uart") == "uart"), None)
+        if "stdout-path" not in chosen_data and uart is not None:
+            chosen_props["stdout-path"] = "&" + DeviceTreeGenerator._label(uart.get("name", "uart0"))
         chosen_props.update(chosen_data)
         root.add_child(DeviceTreeNode(name="chosen", properties=chosen_props))
 
@@ -268,12 +271,18 @@ class DeviceTreeGenerator:
                     reg=[(base, size)],
                     status=periph.get("status", "okay"),
                     properties=props,
+                    label=DeviceTreeGenerator._label(pname),
                 )
             )
 
         return root
 
     # ---- serialisation helpers ----
+
+    @staticmethod
+    def _label(name: str) -> str:
+        """Turn a peripheral name into a label; labels allow only letters, digits and ``_``."""
+        return re.sub(r"[^0-9A-Za-z_]", "_", name)
 
     @classmethod
     def _format_value(cls, val: Any) -> str:
@@ -325,7 +334,8 @@ class DeviceTreeGenerator:
         if node.name == "/":
             lines.append(f"{pad}/ {{")
         else:
-            lines.append(f"{pad}{node.name} {{")
+            label = f"{node.label}: " if node.label else ""
+            lines.append(f"{pad}{label}{node.name} {{")
 
         inner = "\t" * (indent + 1)
 
