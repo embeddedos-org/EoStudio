@@ -268,7 +268,7 @@ class CollabSession:
     @property
     def online_users(self) -> List[UserPresence]:
         now = time.monotonic()
-        return [u for u in self._users.values() if (now - u.last_seen) < self.PRESENCE_TIMEOUT]
+        return [u for u in self._users.values() if u.is_online and (now - u.last_seen) < self.PRESENCE_TIMEOUT]
 
     def join(self, user_id: str, name: str, color: str = "#3B82F6") -> UserPresence:
         """Add a user to the session."""
