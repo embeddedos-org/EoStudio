@@ -48,7 +48,7 @@ class AIChatDialog(tk.Frame):
         self._messages: List[Dict[str, str]] = []
 
         try:
-            self._chat = SmartChat(context=editor_context)
+            self._chat = SmartChat(editor_type=editor_context)
         except Exception:
             self._chat = None
 
@@ -176,12 +176,6 @@ class AIChatDialog(tk.Frame):
             btn.pack(fill=tk.X, pady=1)
 
     def _get_sample_prompts(self) -> List[str]:
-        if self._chat:
-            try:
-                return self._chat.get_sample_prompts(self._editor_context)
-            except Exception:
-                pass
-
         prompts_map = {
             "3d_modeler": [
                 "Create a low-poly tree model",
@@ -220,6 +214,8 @@ class AIChatDialog(tk.Frame):
                 "Create a snap-fit enclosure",
             ],
         }
+        if self._chat and self._editor_context not in prompts_map:
+            return self._chat.get_sample_prompts()
         return prompts_map.get(
             self._editor_context,
             [
@@ -305,7 +301,7 @@ class AIChatDialog(tk.Frame):
     def _get_ai_response(self, user_text: str) -> str:
         if self._chat:
             try:
-                return self._chat.chat(user_text, context=self._editor_context)
+                return self._chat.send_message(user_text).content
             except Exception:
                 pass
 
@@ -364,6 +360,8 @@ class AIChatDialog(tk.Frame):
 
     def _clear_conversation(self) -> None:
         self._messages.clear()
+        if self._chat:
+            self._chat.clear_history()
         for w in self._chat_inner.winfo_children():
             w.destroy()
         self._add_system_message("Conversation cleared. How can I help?")
@@ -371,11 +369,10 @@ class AIChatDialog(tk.Frame):
     def set_editor_context(self, context: str) -> None:
         self._editor_context = context
         self._context_label.config(text=f"[{context}]")
-        if self._chat:
-            try:
-                self._chat.set_context(context)
-            except Exception:
-                pass
+        try:
+            self._chat = SmartChat(editor_type=context)
+        except Exception:
+            self._chat = None
 
         for w in self._prompts_row.winfo_children():
             w.destroy()
