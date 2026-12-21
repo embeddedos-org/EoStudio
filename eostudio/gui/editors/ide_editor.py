@@ -1421,7 +1421,7 @@ class IDEEditor(tk.Frame):
                 self._switch_tab(i)
                 return
         try:
-            with open(path, "r", encoding="utf-8", errors="replace") as f:
+            with open(path, "r", encoding="utf-8", errors="replace", newline="") as f:
                 content = f.read()
         except OSError as e:
             messagebox.showerror("Error", str(e), parent=self)
@@ -1429,6 +1429,7 @@ class IDEEditor(tk.Frame):
         ext = os.path.splitext(path)[1].lower()
         lang = LANGUAGE_MAP.get(ext, "Plain Text")
         eol = "CRLF" if "\r\n" in content else "LF"
+        content = content.replace("\r\n", "\n").replace("\r", "\n")
         tab = _FileTab(path=path, title=os.path.basename(path), content=content, language=lang)
         tab.eol = eol
         if self._tabs and self._tabs[0].title == "Welcome" and not self._tabs[0].path:
