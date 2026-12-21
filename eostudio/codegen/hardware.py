@@ -26,13 +26,10 @@ class FirmwareGenerator:
         self.arch = board_config.get("arch", "arm-cortex-m")
         self.cpu = board_config.get("cpu", "cortex-m4")
         self.clock_mhz: int = board_config.get("clock_mhz", 168)
-        self.memory: List[Dict[str, Any]] = board_config.get(
-            "memory",
-            [
-                {"name": "FLASH", "base": 0x08000000, "size": 0x100000},
-                {"name": "SRAM", "base": 0x20000000, "size": 0x20000},
-            ],
-        )
+        self.memory: List[Dict[str, Any]] = board_config.get("memory") or [
+            {"name": "FLASH", "base": 0x08000000, "size": 0x100000},
+            {"name": "SRAM", "base": 0x20000000, "size": 0x20000},
+        ]
         self.peripherals: List[Dict[str, Any]] = board_config.get("peripherals", [])
 
     # ------------------------------------------------------------------
