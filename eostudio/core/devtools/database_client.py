@@ -180,7 +180,9 @@ class DatabaseClient:
         db = self.config.db_type
 
         if db == DatabaseType.SQLITE:
-            self._conn = sqlite3.connect(self.config.database or ":memory:")
+            # Autocommit: a statement is saved when it has run, as on the other
+            # SQL backends. An explicit BEGIN still opens a transaction.
+            self._conn = sqlite3.connect(self.config.database or ":memory:", isolation_level=None)
             self._conn.row_factory = None
             return
 
@@ -564,6 +566,11 @@ class DatabaseClient:
 
         raise ValueError(f"Unsupported format: {fmt}")
 
+    def _begin_import(self) -> None:
+        """Import into SQLite in one transaction, not one per row."""
+        if self.config.db_type == DatabaseType.SQLITE and not self._conn.in_transaction:
+            self._conn.execute("BEGIN")
+
     def import_data(self, table: str, path: str, fmt: str = "csv") -> int:
         """Import data from a file into a table. Returns number of rows imported."""
         content = Path(path).read_text()
@@ -573,6 +580,7 @@ class DatabaseClient:
             headers = next(reader, None)
             if not headers:
                 return 0
+            self._begin_import()
             count = 0
             for row in reader:
                 placeholders = ", ".join(["?" if self.config.db_type == DatabaseType.SQLITE else "%s"] * len(row))
@@ -590,6 +598,7 @@ class DatabaseClient:
             records = json.loads(content)
             if not isinstance(records, list):
                 records = [records]
+            self._begin_import()
             count = 0
             for rec in records:
                 keys = list(rec.keys())
