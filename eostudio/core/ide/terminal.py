@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import select
 import signal
 import subprocess
 import sys
@@ -306,6 +307,7 @@ class TerminalSession:
         self._master_fd: Optional[int] = None
         self._process: Optional[subprocess.Popen] = None
         self._reader_thread: Optional[threading.Thread] = None
+        self._reader_done = threading.Event()
 
         self._history = CommandHistory()
 
@@ -367,8 +369,12 @@ class TerminalSession:
         try:
             while self._alive and self._master_fd is not None:
                 try:
+                    # Never block in read(): on macOS that also blocks the
+                    # close() of the descriptor in kill().
+                    if not select.select([self._master_fd], [], [], 0.1)[0]:
+                        continue
                     data = os.read(self._master_fd, 4096)
-                except OSError:
+                except (OSError, ValueError):
                     break
                 if not data:
                     break
@@ -377,6 +383,7 @@ class TerminalSession:
                     self._output_buf.append(text)
         finally:
             self._alive = False
+            self._reader_done.set()
             self._reap()
 
     def _read_windows(self) -> None:
@@ -579,6 +586,8 @@ class TerminalSession:
                     os.killpg(os.getpgid(self._process.pid), signal.SIGTERM)
             except (ProcessLookupError, OSError):
                 pass
+        if self._master_fd is not None and self._reader_thread is not None:
+            self._reader_done.wait(timeout=1)
         self._cleanup_fds()
         self._reap()
 
