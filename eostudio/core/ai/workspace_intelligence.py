@@ -104,6 +104,12 @@ class SymbolIndex:
         self._by_file[path] = idx
 
         # Update symbol map
+        for old in existing.symbols if existing else []:
+            remaining = [s for s in self._symbols.get(old.name, []) if s.file != path]
+            if remaining:
+                self._symbols[old.name] = remaining
+            else:
+                self._symbols.pop(old.name, None)
         for sym in symbols:
             self._symbols.setdefault(sym.name, []).append(sym)
 
