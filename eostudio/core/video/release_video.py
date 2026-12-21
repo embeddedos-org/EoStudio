@@ -107,6 +107,9 @@ _CONVENTIONAL_RE = re.compile(
     re.IGNORECASE,
 )
 
+# A "type!:" or "type(scope)!:" header marks a breaking change. Any type counts.
+_BREAKING_RE = re.compile(r"^\w+(?:\([^)]*\))?!:")
+
 
 class ChangelogParser:
     """Parse git history between version tags into a structured changelog."""
@@ -181,7 +184,7 @@ class ChangelogParser:
                 entry.subject = match.group("desc")
 
             # Detect breaking changes
-            if "BREAKING CHANGE" in body or "!" in subject.split(":")[0]:
+            if "BREAKING CHANGE" in body or _BREAKING_RE.match(subject):
                 entry.breaking = True
                 changelog.breaking_changes.append(entry)
 
