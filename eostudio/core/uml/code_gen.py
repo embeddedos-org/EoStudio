@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
+import re
 from typing import List
 
 from eostudio.core.uml.diagrams import UMLClass, UMLDiagram
+
+
+def _member_name(member: str) -> str:
+    """Return the bare name from UML member text such as ``+getName(): String``.
+
+    Drops the visibility marker (``+ - # ~``), parameters, type and default.
+    """
+    return re.split(r"[(:=]", member, maxsplit=1)[0].strip().lstrip("+-#~").strip()
 
 
 class UMLCodeGen:
@@ -15,12 +24,12 @@ class UMLCodeGen:
             lines.append(f"class {cls.name}:")
             if not cls.attributes and not cls.methods:
                 lines.append("    pass")
-            for attr in cls.attributes:
+            for attr in map(_member_name, cls.attributes):
                 lines.append(f"    {attr} = None")
             if cls.attributes and cls.methods:
                 lines.append("")
             for method in cls.methods:
-                name = method.split("(")[0].strip()
+                name = _member_name(method)
                 lines.append(f"    def {name}(self):")
                 lines.append(f"        raise NotImplementedError")
             lines.append("")
@@ -31,10 +40,10 @@ class UMLCodeGen:
         lines: List[str] = [f"// Auto-generated from UML diagram: {diagram.name}", ""]
         for cls in diagram.classes:
             lines.append(f"public class {cls.name} {{")
-            for attr in cls.attributes:
+            for attr in map(_member_name, cls.attributes):
                 lines.append(f"    private Object {attr};")
             for method in cls.methods:
-                name = method.split("(")[0].strip()
+                name = _member_name(method)
                 lines.append(f"    public void {name}() {{ }}")
             lines.append("}")
             lines.append("")
@@ -45,10 +54,10 @@ class UMLCodeGen:
         lines: List[str] = [f"// Auto-generated from UML diagram: {diagram.name}", ""]
         for cls in diagram.classes:
             lines.append(f"class {cls.name} {{")
-            for attr in cls.attributes:
+            for attr in map(_member_name, cls.attributes):
                 lines.append(f"    var {attr}: Any? = null")
             for method in cls.methods:
-                name = method.split("(")[0].strip()
+                name = _member_name(method)
                 lines.append(f"    fun {name}() {{ TODO() }}")
             lines.append("}")
             lines.append("")
@@ -59,10 +68,10 @@ class UMLCodeGen:
         lines: List[str] = [f"// Auto-generated from UML diagram: {diagram.name}", ""]
         for cls in diagram.classes:
             lines.append(f"export class {cls.name} {{")
-            for attr in cls.attributes:
+            for attr in map(_member_name, cls.attributes):
                 lines.append(f"  {attr}: any;")
             for method in cls.methods:
-                name = method.split("(")[0].strip()
+                name = _member_name(method)
                 lines.append(f"  {name}(): void {{ }}")
             lines.append("}")
             lines.append("")
@@ -74,10 +83,10 @@ class UMLCodeGen:
         for cls in diagram.classes:
             lines.append(f"class {cls.name} {{")
             lines.append("public:")
-            for attr in cls.attributes:
+            for attr in map(_member_name, cls.attributes):
                 lines.append(f"    int {attr};")
             for method in cls.methods:
-                name = method.split("(")[0].strip()
+                name = _member_name(method)
                 lines.append(f"    void {name}();")
             lines.append("};")
             lines.append("")
@@ -89,10 +98,10 @@ class UMLCodeGen:
         for cls in diagram.classes:
             lines.append(f"public class {cls.name}")
             lines.append("{")
-            for attr in cls.attributes:
+            for attr in map(_member_name, cls.attributes):
                 lines.append(f"    public object {attr} {{ get; set; }}")
             for method in cls.methods:
-                name = method.split("(")[0].strip()
+                name = _member_name(method)
                 lines.append(f"    public void {name}() {{ }}")
             lines.append("}")
             lines.append("")
