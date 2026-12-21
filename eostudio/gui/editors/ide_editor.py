@@ -81,7 +81,7 @@ SHORTCUTS: Dict[str, str] = {
     "<Control-s>": "save",
     "<Control-Shift-S>": "save_as",
     "<Control-n>": "new_file",
-    "<Control-o>": "open_file",
+    "<Control-o>": "open_file_dialog",
     "<Control-w>": "close_tab",
     "<Control-Tab>": "next_tab",
     "<Control-Shift-Tab>": "prev_tab",
@@ -93,7 +93,7 @@ SHORTCUTS: Dict[str, str] = {
     "<Control-j>": "toggle_panel",
     "<Control-d>": "duplicate_line",
     "<Control-slash>": "toggle_comment",
-    "<F5>": "run",
+    "<F5>": "run_current",
     "<F9>": "toggle_breakpoint",
     "<Control-Shift-grave>": "new_terminal",
 }
