@@ -203,7 +203,8 @@ class SecurityScanner:
             ]
             for fname in files:
                 fpath = Path(root) / fname
-                if fpath.suffix in _SCANNABLE_EXTENSIONS:
+                # Path(".env").suffix is "" and Path(".env.local").suffix is ".local".
+                if fpath.suffix in _SCANNABLE_EXTENSIONS or fname == ".env" or fname.startswith(".env."):
                     yield fpath
 
     def _run_command(self, cmd: List[str]) -> subprocess.CompletedProcess:
