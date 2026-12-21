@@ -126,6 +126,14 @@ class DesignSystemDialog(tk.Toplevel):
                 font=("Segoe UI", int(min(token.font_size * 0.6, 18))),
             ).pack(anchor=tk.W)
 
+    def _tk_color(self, value: str, fallback: str) -> str:
+        """Return *value* if Tk can display it; CSS allows more, such as "transparent" and rgba()."""
+        try:
+            self.winfo_rgb(value)
+        except tk.TclError:
+            return fallback
+        return value
+
     def _build_components_tab(self, parent: tk.Frame) -> None:
         for comp_type, vs in self._ds.component_variants.items():
             comp_frame = tk.LabelFrame(
@@ -135,8 +143,8 @@ class DesignSystemDialog(tk.Toplevel):
             for variant in vs.variants:
                 row = tk.Frame(comp_frame, bg=self._bg)
                 row.pack(fill=tk.X, padx=4, pady=2)
-                bg_color = variant.properties.get("bg", "#313244")
-                fg_color = variant.properties.get("color", self._fg)
+                bg_color = self._tk_color(variant.properties.get("bg", "#313244"), self._bg)
+                fg_color = self._tk_color(variant.properties.get("color", self._fg), self._fg)
                 tk.Label(
                     row,
                     text=variant.name,
