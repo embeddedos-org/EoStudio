@@ -798,9 +798,10 @@ class WebAppGenerator:
 
             files[page_path] = (
                 "'use client';\n\n"
-                "import React from 'react';\n\n"
+                "import React, { useState } from 'react';\n\n"
                 f"export default function {self._pascal(screen.get('name', 'Home'))}Page() {{\n"
-                "  return (\n"
+                + self._collect_react_hooks(comps)
+                + "  return (\n"
                 '    <div className="screen">\n'
                 f"      <h1>{screen.get('name', 'Home')}</h1>\n" + body + "    </div>\n"
                 "  );\n"
