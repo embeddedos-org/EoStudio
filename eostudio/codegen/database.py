@@ -63,6 +63,23 @@ class DatabaseSchema:
     def add_relation(self, relation: DatabaseRelation) -> None:
         self.relations.append(relation)
 
+    def foreign_key_of(self, table: DatabaseTable, column: DatabaseColumn) -> Optional[str]:
+        """Return the ``table.column`` that *column* refers to, or ``None``.
+
+        The key may be declared on the column itself or as a relation.  A
+        many-to-many relation needs a join table, so it is not a key here.
+        """
+        if column.foreign_key:
+            return column.foreign_key
+        for rel in self.relations:
+            if (
+                rel.from_table == table.name
+                and rel.from_column == column.name
+                and rel.relation_type in ("one-to-one", "many-to-one")
+            ):
+                return f"{rel.to_table}.{rel.to_column}"
+        return None
+
     def validate(self) -> List[str]:
         """Return a list of validation error strings (empty if valid)."""
         errors: List[str] = []
@@ -306,8 +323,9 @@ def generate_sql(schema: DatabaseSchema, dialect: str = "sqlite") -> str:
 
             col_defs.append(" ".join(parts))
 
-            if col.foreign_key:
-                ref_table, ref_col = col.foreign_key.split(".")
+            foreign_key = schema.foreign_key_of(table, col)
+            if foreign_key:
+                ref_table, ref_col = foreign_key.split(".")
                 fk_defs.append(f"    FOREIGN KEY ({col.name}) REFERENCES {ref_table}({ref_col})")
 
         all_defs = col_defs + fk_defs
@@ -389,8 +407,9 @@ def generate_sqlalchemy(schema: DatabaseSchema) -> str:
             sa_type = _SA_TYPE_MAP.get(col.type_str.upper().strip(), "String(255)")
             args: List[str] = [sa_type]
 
-            if col.foreign_key:
-                args.append(f'ForeignKey("{col.foreign_key}")')
+            foreign_key = schema.foreign_key_of(table, col)
+            if foreign_key:
+                args.append(f'ForeignKey("{foreign_key}")')
             kw: List[str] = []
             if col.primary_key:
                 kw.append("primary_key=True")
