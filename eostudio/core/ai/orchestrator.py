@@ -336,6 +336,17 @@ def _build_default_tools(workspace: str) -> ToolRegistry:
         )
     )
 
+    def _run_command(command: str, timeout: int = 30) -> str:
+        proc = subprocess.run(
+            command,
+            shell=True,  # nosec B602 -- intentional: this IS the agent's shell tool
+            capture_output=True,
+            text=True,
+            cwd=str(ws),
+            timeout=timeout,
+        )
+        return proc.stdout + proc.stderr
+
     registry.register(
         Tool(
             name="run_command",
@@ -348,24 +359,7 @@ def _build_default_tools(workspace: str) -> ToolRegistry:
                 },
                 "required": ["command"],
             },
-            handler=lambda command, timeout=30: (
-                subprocess.run(
-                    command,
-                    shell=True,  # nosec B602 -- intentional: this IS the agent's shell tool
-                    capture_output=True,
-                    text=True,
-                    cwd=str(ws),
-                    timeout=timeout,
-                ).stdout
-                + subprocess.run(
-                    command,
-                    shell=True,  # nosec B602 -- intentional: this IS the agent's shell tool
-                    capture_output=True,
-                    text=True,
-                    cwd=str(ws),
-                    timeout=timeout,
-                ).stderr
-            ),
+            handler=_run_command,
         )
     )
 
