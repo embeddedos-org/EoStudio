@@ -237,75 +237,7 @@ class WebAppGenerator:
             )
 
         # -- src/styles/globals.css --------------------------------------
-        files["frontend/src/styles/globals.css"] = (
-            "/* EoStudio Generated Styles */\n"
-            "*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }\n\n"
-            "body {\n"
-            "  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,\n"
-            "    'Helvetica Neue', Arial, sans-serif;\n"
-            "  line-height: 1.6;\n"
-            "  color: #1a1a2e;\n"
-            "  background: #f0f2f5;\n"
-            "}\n\n"
-            ".app { display: flex; flex-direction: column; min-height: 100vh; }\n\n"
-            ".app-nav {\n"
-            "  display: flex; align-items: center; gap: 16px;\n"
-            "  padding: 12px 24px; background: #fff;\n"
-            "  border-bottom: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.05);\n"
-            "}\n"
-            ".app-title { font-weight: 700; font-size: 18px; margin-right: auto; }\n"
-            ".nav-links { display: flex; gap: 16px; }\n"
-            ".nav-links a { text-decoration: none; color: #2563eb; font-weight: 500; }\n"
-            ".nav-links a:hover { text-decoration: underline; }\n\n"
-            ".app-main { flex: 1; padding: 24px; max-width: 1200px; margin: 0 auto; width: 100%; }\n\n"
-            ".screen { display: flex; flex-direction: column; gap: 16px; }\n\n"
-            "/* Component utilities */\n"
-            "button {\n"
-            "  padding: 10px 20px; border: none; border-radius: 6px;\n"
-            "  background: #2563eb; color: #fff; font-size: 14px;\n"
-            "  cursor: pointer; transition: background 0.2s;\n"
-            "}\n"
-            "button:hover { background: #1d4ed8; }\n\n"
-            "input {\n"
-            "  width: 100%; padding: 10px 12px;\n"
-            "  border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;\n"
-            "}\n"
-            "input:focus {\n"
-            "  outline: none; border-color: #2563eb;\n"
-            "  box-shadow: 0 0 0 3px rgba(37,99,235,0.1);\n"
-            "}\n\n"
-            ".card {\n"
-            "  background: #fff; border-radius: 8px; padding: 16px;\n"
-            "  box-shadow: 0 2px 8px rgba(0,0,0,0.08);\n"
-            "}\n\n"
-            ".grid {\n"
-            "  display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));\n"
-            "  gap: 16px;\n"
-            "}\n\n"
-            ".tabs {\n"
-            "  display: flex; border-bottom: 2px solid #e5e7eb;\n"
-            "}\n"
-            ".tabs > * {\n"
-            "  padding: 8px 16px; cursor: pointer; border-bottom: 2px solid transparent;\n"
-            "  margin-bottom: -2px; font-weight: 500;\n"
-            "}\n"
-            ".tabs > .active { border-bottom-color: #2563eb; color: #2563eb; }\n\n"
-            "header.app-bar {\n"
-            "  display: flex; align-items: center; padding: 12px 24px;\n"
-            "  background: #2563eb; color: #fff;\n"
-            "}\n\n"
-            "nav.bottom-nav {\n"
-            "  display: flex; justify-content: space-around; padding: 8px 0;\n"
-            "  background: #fff; border-top: 1px solid #e5e7eb;\n"
-            "  position: sticky; bottom: 0;\n"
-            "}\n\n"
-            "dialog {\n"
-            "  border: none; border-radius: 12px; padding: 24px;\n"
-            "  box-shadow: 0 8px 30px rgba(0,0,0,0.12);\n"
-            "}\n"
-            "dialog::backdrop { background: rgba(0,0,0,0.4); }\n\n"
-            "img { max-width: 100%; height: auto; border-radius: 8px; }\n"
-        )
+        files["frontend/src/styles/globals.css"] = self._global_css()
 
         # -- package.json ------------------------------------------------
         pkg = {
@@ -418,6 +350,79 @@ class WebAppGenerator:
             for child in comp.get("children", []):
                 hooks.append(self._collect_react_hooks([child]))
         return "".join(hooks)
+
+    @staticmethod
+    def _global_css() -> str:
+        """Return the stylesheet for the class names the JSX renderer uses."""
+        return (
+            "/* EoStudio Generated Styles */\n"
+            "*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }\n\n"
+            "body {\n"
+            "  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,\n"
+            "    'Helvetica Neue', Arial, sans-serif;\n"
+            "  line-height: 1.6;\n"
+            "  color: #1a1a2e;\n"
+            "  background: #f0f2f5;\n"
+            "}\n\n"
+            ".app { display: flex; flex-direction: column; min-height: 100vh; }\n\n"
+            ".app-nav {\n"
+            "  display: flex; align-items: center; gap: 16px;\n"
+            "  padding: 12px 24px; background: #fff;\n"
+            "  border-bottom: 1px solid #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,0.05);\n"
+            "}\n"
+            ".app-title { font-weight: 700; font-size: 18px; margin-right: auto; }\n"
+            ".nav-links { display: flex; gap: 16px; }\n"
+            ".nav-links a { text-decoration: none; color: #2563eb; font-weight: 500; }\n"
+            ".nav-links a:hover { text-decoration: underline; }\n\n"
+            ".app-main { flex: 1; padding: 24px; max-width: 1200px; margin: 0 auto; width: 100%; }\n\n"
+            ".screen { display: flex; flex-direction: column; gap: 16px; }\n\n"
+            "/* Component utilities */\n"
+            "button {\n"
+            "  padding: 10px 20px; border: none; border-radius: 6px;\n"
+            "  background: #2563eb; color: #fff; font-size: 14px;\n"
+            "  cursor: pointer; transition: background 0.2s;\n"
+            "}\n"
+            "button:hover { background: #1d4ed8; }\n\n"
+            "input {\n"
+            "  width: 100%; padding: 10px 12px;\n"
+            "  border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;\n"
+            "}\n"
+            "input:focus {\n"
+            "  outline: none; border-color: #2563eb;\n"
+            "  box-shadow: 0 0 0 3px rgba(37,99,235,0.1);\n"
+            "}\n\n"
+            ".card {\n"
+            "  background: #fff; border-radius: 8px; padding: 16px;\n"
+            "  box-shadow: 0 2px 8px rgba(0,0,0,0.08);\n"
+            "}\n\n"
+            ".grid {\n"
+            "  display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));\n"
+            "  gap: 16px;\n"
+            "}\n\n"
+            ".tabs {\n"
+            "  display: flex; border-bottom: 2px solid #e5e7eb;\n"
+            "}\n"
+            ".tabs > * {\n"
+            "  padding: 8px 16px; cursor: pointer; border-bottom: 2px solid transparent;\n"
+            "  margin-bottom: -2px; font-weight: 500;\n"
+            "}\n"
+            ".tabs > .active { border-bottom-color: #2563eb; color: #2563eb; }\n\n"
+            "header.app-bar {\n"
+            "  display: flex; align-items: center; padding: 12px 24px;\n"
+            "  background: #2563eb; color: #fff;\n"
+            "}\n\n"
+            "nav.bottom-nav {\n"
+            "  display: flex; justify-content: space-around; padding: 8px 0;\n"
+            "  background: #fff; border-top: 1px solid #e5e7eb;\n"
+            "  position: sticky; bottom: 0;\n"
+            "}\n\n"
+            "dialog {\n"
+            "  border: none; border-radius: 12px; padding: 24px;\n"
+            "  box-shadow: 0 8px 30px rgba(0,0,0,0.12);\n"
+            "}\n"
+            "dialog::backdrop { background: rgba(0,0,0,0.4); }\n\n"
+            "img { max-width: 100%; height: auto; border-radius: 8px; }\n"
+        )
 
     # ------------------------------------------------------------------
 
@@ -723,6 +728,7 @@ class WebAppGenerator:
             "  <slot />\n"
             "</main>\n"
         )
+        files["frontend/src/app.css"] = self._global_css()
 
         for i, screen in enumerate(screens):
             route_dir = "" if i == 0 else self._kebab(screen.get("name", "home"))
@@ -786,6 +792,7 @@ class WebAppGenerator:
             "  );\n"
             "}\n"
         )
+        files["frontend/src/app/globals.css"] = self._global_css()
 
         for i, screen in enumerate(screens):
             comps = screen.get("components", [])
