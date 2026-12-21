@@ -915,17 +915,26 @@ class UIDesigner(tk.Frame):
     # ------------------------------------------------------------------
 
     def _play_prototype(self) -> None:
-        if not self._prototype_player.screens:
-            # Auto-populate from screens
-            for screen in self._screens:
-                self._prototype_player.add_screen(
-                    PrototypeScreen(
-                        id=screen["name"].lower(),
-                        name=screen["name"],
-                        components=[c for c in self._placed],
-                        device_frame=self._device_var.get(),
-                    )
+        # PrototypePlayer reads label/position/size, relative to the screen rather than the canvas
+        components = [
+            {
+                "type": c["type"],
+                "label": c["text"],
+                "id": c["id"],
+                "position": {"x": c["x"] - 150, "y": c["y"] - 20},
+                "size": {"width": c["width"], "height": c["height"]},
+            }
+            for c in self._placed
+        ]
+        for screen in self._screens:
+            self._prototype_player.add_screen(
+                PrototypeScreen(
+                    id=screen["name"].lower(),
+                    name=screen["name"],
+                    components=components,
+                    device_frame=self._device_var.get(),
                 )
+            )
         self._prototype_player.start()
         self._draw_prototype()
 
@@ -1005,9 +1014,8 @@ class UIDesigner(tk.Frame):
                 )
 
     def _export_prototype_html(self) -> None:
-        # Ensure player has screens
-        if not self._prototype_player.screens:
-            self._play_prototype()
+        # Bring the player up to date with the design
+        self._play_prototype()
 
         path = filedialog.asksaveasfilename(defaultextension=".html", filetypes=[("HTML", "*.html")])
         if path:
