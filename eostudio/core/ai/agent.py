@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List, Optional
 
-from eostudio.core.ai.llm_client import LLMClient, LLMConfig, sanitize_input, check_pii
+from eostudio.core.ai.llm_client import LLMClient, LLMConfig, sanitize_input, check_pii, parse_json_reply
 
 _DOMAIN_PROMPTS = {
     "general": "You are a helpful design assistant for EoStudio.",
@@ -64,7 +64,7 @@ class DesignAgent:
         messages = self._client._prepend_system(messages)
         raw = self._client.chat(messages)
         try:
-            result = json.loads(raw)
+            result = parse_json_reply(raw)
             if isinstance(result, list):
                 return result
         except (json.JSONDecodeError, TypeError):
@@ -93,6 +93,6 @@ class DesignAgent:
         messages = self._client._prepend_system(messages)
         raw = self._client.chat(messages)
         try:
-            return json.loads(raw)
+            return parse_json_reply(raw)
         except (json.JSONDecodeError, TypeError):
             return {"name": "Untitled", "type": "unknown", "components": [], "layout": "vertical"}

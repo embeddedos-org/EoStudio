@@ -6,7 +6,7 @@ import base64
 import json
 from typing import Any, Dict, List, Optional
 
-from eostudio.core.ai.llm_client import LLMClient, LLMConfig
+from eostudio.core.ai.llm_client import LLMClient, LLMConfig, parse_json_reply
 
 
 class AIDesignGeneratorPro:
@@ -43,7 +43,7 @@ class AIDesignGeneratorPro:
         ]
         raw = self._client.chat(messages)
         try:
-            result = json.loads(raw)
+            result = parse_json_reply(raw)
             if "components" in result:
                 return self._enrich_animated_ui(result)
         except (json.JSONDecodeError, TypeError):
@@ -147,7 +147,7 @@ class AIDesignGeneratorPro:
         ]
         raw = self._client.chat(messages)
         try:
-            result = json.loads(raw)
+            result = parse_json_reply(raw)
             if "colors" in result:
                 return result
         except (json.JSONDecodeError, TypeError):
@@ -210,7 +210,7 @@ class AIDesignGeneratorPro:
         ]
         raw = self._client.chat(messages)
         try:
-            result = json.loads(raw)
+            result = parse_json_reply(raw)
             if "components" in result:
                 return result
         except (json.JSONDecodeError, TypeError):
@@ -245,7 +245,7 @@ class AIDesignGeneratorPro:
         ]
         raw = self._client.chat(messages)
         try:
-            result = json.loads(raw)
+            result = parse_json_reply(raw)
             if "issues" in result or "score" in result:
                 return result
         except (json.JSONDecodeError, TypeError):
@@ -331,7 +331,7 @@ class AIDesignGeneratorPro:
         ]
         raw = self._client.chat(messages)
         try:
-            result = json.loads(raw)
+            result = parse_json_reply(raw)
             if "layout" in result:
                 return result
         except (json.JSONDecodeError, TypeError):
@@ -375,7 +375,7 @@ class AIDesignGeneratorPro:
         ]
         raw = self._client.chat(messages)
         try:
-            result = json.loads(raw)
+            result = parse_json_reply(raw)
             if "primary" in result:
                 return result
         except (json.JSONDecodeError, TypeError):

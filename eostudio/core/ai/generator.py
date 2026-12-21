@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, Optional
 
-from eostudio.core.ai.llm_client import LLMClient, LLMConfig
+from eostudio.core.ai.llm_client import LLMClient, LLMConfig, parse_json_reply
 
 
 class AIDesignGenerator:
@@ -24,7 +24,7 @@ class AIDesignGenerator:
         ]
         raw = self._client.chat(messages)
         try:
-            result = json.loads(raw)
+            result = parse_json_reply(raw)
             if "components" in result:
                 return result
         except (json.JSONDecodeError, TypeError):
@@ -42,7 +42,7 @@ class AIDesignGenerator:
         ]
         raw = self._client.chat(messages)
         try:
-            result = json.loads(raw)
+            result = parse_json_reply(raw)
         except (json.JSONDecodeError, TypeError):
             result = {"name": "Scene", "objects": []}
         result.setdefault("lights", [{"type": "ambient", "intensity": 0.5}])
@@ -58,7 +58,7 @@ class AIDesignGenerator:
         ]
         raw = self._client.chat(messages)
         try:
-            result = json.loads(raw)
+            result = parse_json_reply(raw)
         except (json.JSONDecodeError, TypeError):
             result = {"name": "Part", "features": [], "parameters": {}}
         result.setdefault("units", "mm")
@@ -77,6 +77,6 @@ class AIDesignGenerator:
         ]
         raw = self._client.chat(messages)
         try:
-            return json.loads(raw)
+            return parse_json_reply(raw)
         except (json.JSONDecodeError, TypeError):
             return original

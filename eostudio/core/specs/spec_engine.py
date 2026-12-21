@@ -9,7 +9,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from eostudio.core.ai.llm_client import LLMClient, LLMConfig
+from eostudio.core.ai.llm_client import LLMClient, LLMConfig, parse_json_reply
 from eostudio.core.specs.requirement import Requirement, RequirementType, RequirementPriority
 from eostudio.core.specs.design_spec import DesignSpec
 from eostudio.core.specs.tech_spec import TechSpec
@@ -199,7 +199,7 @@ class SpecEngine:
         ]
         raw = self._client.chat(messages)
         try:
-            data = json.loads(raw)
+            data = parse_json_reply(raw)
             if isinstance(data, list):
                 return [Requirement.from_dict(r) for r in data]
         except (json.JSONDecodeError, TypeError):
@@ -230,7 +230,7 @@ class SpecEngine:
         ]
         raw = self._client.chat(messages)
         try:
-            data = json.loads(raw)
+            data = parse_json_reply(raw)
             if "project_name" in data:
                 return DesignSpec.from_dict(data)
         except (json.JSONDecodeError, TypeError):
@@ -258,7 +258,7 @@ class SpecEngine:
         ]
         raw = self._client.chat(messages)
         try:
-            data = json.loads(raw)
+            data = parse_json_reply(raw)
             if "project_name" in data:
                 return TechSpec.from_dict(data)
         except (json.JSONDecodeError, TypeError):
@@ -365,7 +365,7 @@ class SpecEngine:
 
         raw = self._client.chat(messages)
         try:
-            fixes = json.loads(raw)
+            fixes = parse_json_reply(raw)
         except (json.JSONDecodeError, TypeError):
             return spec_data
 
