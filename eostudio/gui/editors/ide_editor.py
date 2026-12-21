@@ -1042,7 +1042,8 @@ class IDEEditor(tk.Frame):
             return
         count = 0
         for dp, dns, fns in os.walk(self._workspace):
-            dns[:] = [d for d in dns if d not in {".git", "__pycache__", "node_modules"}]
+            # Same folders as _do_search_files(): never edit a file the search did not list.
+            dns[:] = [d for d in dns if d not in {"__pycache__", "node_modules"} and not d.startswith(".")]
             for fn in fns:
                 fp = os.path.join(dp, fn)
                 try:
