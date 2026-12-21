@@ -640,7 +640,9 @@ class ReleaseVideoGenerator:
         list_path = os.path.join(narration_dir, "concat_list.txt")
         with open(list_path, "w") as f:
             for p in part_paths:
-                f.write(f"file '{p}'\n")
+                # ffmpeg resolves these against the list's own directory,
+                # which is where every part is.
+                f.write(f"file '{os.path.basename(p)}'\n")
 
         output_path = os.path.join(self.config.output_dir, "narration.mp3")
         subprocess.run(
