@@ -13,11 +13,10 @@
 git clone https://github.com/embeddedos-org/EoStudio.git
 cd EoStudio
 
-# Install with all features
+# Install with all features (includes Pillow for image support in the GUI)
 pip install -e ".[all]"
 
 # Or install specific feature sets:
-pip install -e ".[gui]"   # GUI only (Pillow)
 pip install -e ".[ai]"    # AI/LLM only (httpx, openai)
 pip install -e ".[dev]"   # Development (pytest, flake8, mypy)
 ```
@@ -27,7 +26,7 @@ pip install -e ".[dev]"   # Development (pytest, flake8, mypy)
 ```bash
 # Check CLI
 EoStudio --version
-# Output: EoStudio, version 0.1.0
+# Output: EoStudio, version 3.1.0
 
 # Check help
 EoStudio --help
@@ -36,20 +35,20 @@ EoStudio --help
 ## Quick Start: Create a 3D Model
 
 ```python
-from EoStudio.core.geometry.primitives import Mesh, Vec3
-from EoStudio.formats.stl import export_stl_ascii
+from eostudio.core.geometry.primitives import create_cube, create_sphere
+from eostudio.formats.stl import export_stl_ascii
 
 # Create a cube
-cube = Mesh.create_cube(size=2.0)
-print(f"Cube: {cube.vertex_count()} vertices, {cube.face_count()} faces")
+cube = create_cube(size=2.0)
+print(f"Cube: {len(cube.vertices)} vertices, {len(cube.faces)} faces")
 
 # Create a sphere
-sphere = Mesh.create_sphere(radius=1.0, segments=16, rings=12)
-sphere.translate(Vec3(3, 0, 0))
+sphere = create_sphere(radius=1.0, segments=16, rings=12)
 
 # Export to STL
 export_stl_ascii(cube, "cube.stl")
-print("Exported cube.stl")
+export_stl_ascii(sphere, "sphere.stl")
+print("Exported cube.stl and sphere.stl")
 ```
 
 ## Quick Start: Launch the GUI
