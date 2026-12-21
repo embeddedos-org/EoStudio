@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from typing import Any, Dict, List
+from xml.sax.saxutils import escape
 
 
 class DotNetAppGenerator:
@@ -108,7 +109,7 @@ class DotNetAppGenerator:
         pad = "    " * indent
         for c in components:
             ct = c.get("type", "Container")
-            lb = c.get("label", c.get("text", ""))
+            lb = self._xml(c.get("label", c.get("text", "")))
             ch = c.get("children", [])
             if ct == "Button":
                 lines.append(f'{pad}<Button Text="{lb}" />\n')
@@ -124,7 +125,7 @@ class DotNetAppGenerator:
                     f"{pad}    </VerticalStackLayout>\n{pad}</Frame>\n"
                 )
             elif ct == "Image":
-                src = c.get("src", "dotnet_bot.png")
+                src = self._xml(c.get("src", "dotnet_bot.png"))
                 lines.append(f'{pad}<Image Source="{src}" HeightRequest="200" />\n')
             elif ct == "Container" and ch:
                 d = c.get("direction", "column")
@@ -149,7 +150,7 @@ class DotNetAppGenerator:
             f'       xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"\n'
             f'       xmlns:local="clr-namespace:{self._ns(app_name)}"\n'
             f'       x:Class="{self._ns(app_name)}.AppShell"\n'
-            f'       Title="{app_name}">\n'
+            f'       Title="{self._xml(app_name)}">\n'
             f"    <TabBar>\n{tabs}    </TabBar>\n</Shell>\n"
         )
 
@@ -208,7 +209,7 @@ class DotNetAppGenerator:
             f'<Window x:Class="{self._ns(app_name)}.MainWindow"\n'
             f'        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"\n'
             f'        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n'
-            f'        Title="{app_name}" Width="1200" Height="800">\n'
+            f'        Title="{self._xml(app_name)}" Width="1200" Height="800">\n'
             f"    <DockPanel>\n"
             f'        <Menu DockPanel.Dock="Top">\n'
             f'            <MenuItem Header="_File"><MenuItem Header="Exit" Click="Exit_Click" /></MenuItem>\n'
@@ -234,7 +235,7 @@ class DotNetAppGenerator:
         pad = "    " * indent
         for c in components:
             ct = c.get("type", "Container")
-            lb = c.get("label", c.get("text", ""))
+            lb = self._xml(c.get("label", c.get("text", "")))
             ch = c.get("children", [])
             if ct == "Button":
                 lines.append(f'{pad}<Button Content="{lb}" Padding="8" Margin="0,4" />\n')
@@ -301,7 +302,7 @@ class DotNetAppGenerator:
             f'<Window x:Class="{self._ns(app_name)}.MainWindow"\n'
             f'        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"\n'
             f'        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n'
-            f'        Title="{app_name}">\n'
+            f'        Title="{self._xml(app_name)}">\n'
             f"    <NavigationView>\n"
             f"        <NavigationView.MenuItems>\n{nav_items}"
             f"        </NavigationView.MenuItems>\n"
@@ -318,8 +319,13 @@ class DotNetAppGenerator:
     # -- Helpers ------------------------------------------------------
 
     @staticmethod
+    def _xml(text: Any) -> str:
+        """Escape *text* for use in a double-quoted XAML attribute."""
+        return escape(str(text), {'"': "&quot;"})
+
+    @staticmethod
     def _pascal(name: str) -> str:
-        return "".join(w.capitalize() for w in re.split(r"[\s_\-]+", name) if w)
+        return "".join(w.capitalize() for w in re.split(r"[\W_]+", name) if w)
 
     @staticmethod
     def _ns(name: str) -> str:
