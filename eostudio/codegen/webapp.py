@@ -727,11 +727,19 @@ class WebAppGenerator:
         for i, screen in enumerate(screens):
             route_dir = "" if i == 0 else self._kebab(screen.get("name", "home"))
             comps = screen.get("components", [])
-            body = self._render_react_jsx(comps, indent=1)
+            # The Vue renderer emits plain HTML; only its two-way binding syntax differs from Svelte's.
+            variables = list(dict.fromkeys(self._collect_svelte_variables(comps)))
+            body = self._render_vue_template(comps, indent=1)
+            for name in variables:
+                body = body.replace(f'<input v-model="{name}"', f"<input bind:value={{{name}}}")
+            script = "".join(f"  let {name} = '';\n" for name in variables)
+            script = f"<script>\n{script}</script>\n\n" if script else ""
             route_path = (
                 f"frontend/src/routes/{route_dir}/+page.svelte" if route_dir else "frontend/src/routes/+page.svelte"
             )
-            files[route_path] = f'<div class="screen">\n  <h1>{screen.get("name", "Home")}</h1>\n' + body + "</div>\n"
+            files[route_path] = (
+                script + f'<div class="screen">\n  <h1>{screen.get("name", "Home")}</h1>\n' + body + "</div>\n"
+            )
 
         pkg = {
             "name": self._kebab(app_name),
@@ -750,6 +758,15 @@ class WebAppGenerator:
         }
         files["frontend/package.json"] = json.dumps(pkg, indent=2) + "\n"
         return files
+
+    def _collect_svelte_variables(self, components: List[Dict[str, Any]]) -> List[str]:
+        """List the ``<script>`` variables that ``bind:value`` inputs bind to."""
+        names: List[str] = []
+        for comp in components:
+            if comp.get("type") == "Input":
+                names.append(self._camel(comp.get("label", comp.get("text", "")) or "field"))
+            names.extend(self._collect_svelte_variables(comp.get("children", [])))
+        return names
 
     def _generate_nextjs_frontend(
         self,
