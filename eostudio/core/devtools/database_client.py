@@ -565,7 +565,11 @@ class DatabaseClient:
         raise ValueError(f"Unsupported format: {fmt}")
 
     def import_data(self, table: str, path: str, fmt: str = "csv") -> int:
-        """Import data from a file into a table. Returns number of rows imported."""
+        """Import data from a file into a table. Returns number of rows imported.
+
+        A row the database rejects is skipped and not counted; its error is in
+        the query history.
+        """
         content = Path(path).read_text()
 
         if fmt == "csv":
@@ -577,11 +581,12 @@ class DatabaseClient:
             for row in reader:
                 placeholders = ", ".join(["?" if self.config.db_type == DatabaseType.SQLITE else "%s"] * len(row))
                 cols = ", ".join(self._quote_ident(h) for h in headers)
-                self.execute(
+                result = self.execute(
                     f"INSERT INTO {self._quote_ident(table)} ({cols}) VALUES ({placeholders})",  # nosec B608
                     tuple(row),
                 )
-                count += 1
+                if not result.is_error:
+                    count += 1
             if self.config.db_type == DatabaseType.SQLITE:
                 self._conn.commit()
             return count
@@ -596,11 +601,12 @@ class DatabaseClient:
                 vals = [rec[k] for k in keys]
                 placeholders = ", ".join(["?" if self.config.db_type == DatabaseType.SQLITE else "%s"] * len(keys))
                 cols = ", ".join(self._quote_ident(k) for k in keys)
-                self.execute(
+                result = self.execute(
                     f"INSERT INTO {self._quote_ident(table)} ({cols}) VALUES ({placeholders})",  # nosec B608
                     tuple(vals),
                 )
-                count += 1
+                if not result.is_error:
+                    count += 1
             if self.config.db_type == DatabaseType.SQLITE:
                 self._conn.commit()
             return count
