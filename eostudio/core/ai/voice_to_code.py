@@ -77,7 +77,12 @@ _EDITOR_PATTERNS = [
     (re.compile(r"\b(toggle sidebar|hide sidebar)\b", re.I), "sidebar"),
 ]
 
+# The words after "called"/"named", up to one that starts a description of the body
+_SPOKEN_NAME = r"(?:called|named) (\w+(?:\s+(?!(?:that|which|with|taking|takes|returning|returns|and)\b)\w+)*)"
+
 _CODE_PATTERNS = [
+    (re.compile(rf"\bdefine (?:a |an )?(?:function|method|def) {_SPOKEN_NAME}", re.I), "define_function"),
+    (re.compile(rf"\bcreate (?:a |an )?class {_SPOKEN_NAME}", re.I), "create_class"),
     (re.compile(r"\bdefine (?:a |an )?(?:function|method|def) (?:called |named )?(\w+)\b", re.I), "define_function"),
     (re.compile(r"\bcreate (?:a |an )?class (?:called |named )?(\w+)\b", re.I), "create_class"),
     (re.compile(r"\bimport (\w+)\b", re.I), "import"),
@@ -230,12 +235,27 @@ class CodeDictationConverter:
         template = templates.get(language, templates.get("python", ""))
 
         if template:
+            parameters = dict(command.parameters)
+            if command.intent in ("define_function", "create_class") and "name" in parameters:
+                parameters["name"] = self._identifier(parameters["name"], command.intent, language)
             try:
-                return template.format(**command.parameters)
+                return template.format(**parameters)
             except KeyError:
                 return template
 
         return f"# {command.raw_text}\n"
+
+    @staticmethod
+    def _identifier(name: str, intent: str, language: str) -> str:
+        """Join a spoken name into one identifier; a single word is kept as it is."""
+        words = name.split()
+        if len(words) < 2:
+            return name
+        if intent == "create_class":
+            return "".join(w[0].upper() + w[1:] for w in words)
+        if language in ("typescript", "javascript"):
+            return words[0].lower() + "".join(w[0].upper() + w[1:] for w in words[1:])
+        return "_".join(w.lower() for w in words)
 
 
 class DesignCommandExecutor:
