@@ -501,9 +501,17 @@ class AgenticCoder:
                 capture_output=True,
                 text=True,
             )
-            # Extract commit hash
-            match = re.search(r"\[[\w/]+ ([a-f0-9]+)\]", result.stdout)
-            return match.group(1) if match else ""
+            if result.returncode != 0:
+                log.warning("Commit failed: %s", (result.stdout + result.stderr).strip())
+                return ""
+            head = subprocess.run(
+                ["git", "rev-parse", "--short", "HEAD"],
+                cwd=str(self.workspace),
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            return head.stdout.strip()
         except Exception as exc:
             log.warning("Commit failed: %s", exc)
             return ""
