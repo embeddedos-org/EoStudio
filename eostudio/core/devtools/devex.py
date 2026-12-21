@@ -444,7 +444,10 @@ class CICDIntegration:
         pipelines: List[CIPipeline] = []
         status_map = {
             "completed": CIStatus.SUCCESS,
+            "success": CIStatus.SUCCESS,
             "failure": CIStatus.FAILURE,
+            "timed_out": CIStatus.FAILURE,
+            "startup_failure": CIStatus.FAILURE,
             "in_progress": CIStatus.RUNNING,
             "queued": CIStatus.PENDING,
             "cancelled": CIStatus.CANCELLED,
