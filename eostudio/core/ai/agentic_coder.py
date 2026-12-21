@@ -460,6 +460,11 @@ class AgenticCoder:
         passed = len(re.findall(r"\d+ passed", output))
         failed_match = re.search(r"(\d+) failed", output)
         failed = int(failed_match.group(1)) if failed_match else 0
+        # Collection and fixture problems are counted apart, as "2 errors", on the last line
+        summary = (result.stdout.strip().splitlines() or [""])[-1]
+        errors_match = re.search(r"(\d+) errors?\b", summary)
+        if errors_match:
+            failed += int(errors_match.group(1))
         passed_match = re.search(r"(\d+) passed", output)
         passed = int(passed_match.group(1)) if passed_match else 0
 
