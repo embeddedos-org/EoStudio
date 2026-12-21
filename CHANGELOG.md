@@ -3,6 +3,14 @@
 ## [Unreleased]
 
 ### Fixed
+- **Compose screen names always generate compiling Kotlin**: a screen
+  named `Ho"me$x` was written as both a broken route string literal and an
+  illegal class identifier in `NavGraph.kt`. Class names are now sanitised to
+  `[A-Za-z0-9_]` (prefixed with `_` before a leading digit, `Screen` when
+  nothing is left) and routes to `[a-z0-9_]`. Names that sanitise to the same
+  class or route get the lowest free numeric suffix (`Home2`) instead of one
+  screen file silently replacing another. Non-ASCII letters, which Kotlin
+  allows, are now dropped as well (`eostudio/codegen/compose.py`) (#158).
 - **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
   `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one
   size cell. The Cortex-A and RISC-V templates set `#address-cells` and
