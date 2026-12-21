@@ -7,9 +7,16 @@ import os
 import sys
 import subprocess
 
-def run_cmd(cmd):
-    print(f"Executing: {cmd}")
-    res = subprocess.run(cmd, shell=True)
+# pytest's exit code when it collects no tests
+NO_TESTS_COLLECTED = 5
+
+def run_pytest(*paths):
+    cmd = [sys.executable, "-m", "pytest", *paths]
+    print(f"Executing: {' '.join(cmd)}", flush=True)
+    res = subprocess.run(cmd)
+    if res.returncode == NO_TESTS_COLLECTED:
+        print(f"NOT RUN: no tests in {', '.join(paths)}")
+        return True
     return res.returncode == 0
 
 def main():
@@ -20,25 +27,24 @@ def main():
     
     # 1. Run standard unit tests
     print("\n[1/4] Running Unit Tests...")
-    # Add actual framework invocation if configured, otherwise python unittest
-    unit_ok = run_cmd("python3 -m unittest discover -s tests -p 'test_*.py'")
+    unit_ok = run_pytest("tests/unit", "tests/integration")
     
     # 2. Run functional tests
     print("\n[2/4] Running Functional Integration Tests...")
-    func_ok = run_cmd("python3 -m unittest discover -s tests/functional -p 'test_*.py'")
+    func_ok = run_pytest("tests/functional")
     
     # 3. Run performance tests
     print("\n[3/4] Running Performance Benchmark Tests...")
-    perf_ok = run_cmd("python3 -m unittest discover -s tests/performance -p 'test_*.py'")
+    perf_ok = run_pytest("tests/performance")
     
     # 4. Run emulation/simulation tests
     print("\n[4/4] Running Emulation/Simulation Tests...")
-    sim_ok = run_cmd("python3 -m unittest discover -s tests/simulation -p 'test_*.py'")
+    sim_ok = run_pytest("tests/simulation")
     
     all_ok = unit_ok and func_ok and perf_ok and sim_ok
     if all_ok:
         print("\n==============================================================")
-        print("ALL TESTS PASSED SUCCESSFULLY! 100% COVERAGE ACHIEVED.")
+        print("ALL COLLECTED TESTS PASSED.")
         print("==============================================================")
         sys.exit(0)
     else:

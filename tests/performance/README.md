@@ -16,9 +16,8 @@ which is the only reason it was noticed; on a faster machine it would have
 passed while still verifying nothing. Its sibling asserted that a list
 comprehension managed more than 100 operations per second, which cannot fail.
 
-`run_all_tests.py` still runs `unittest discover` over this directory, so it now
-discovers zero tests and reports success. Treat that as **NOT RUN**, not as
-passing.
+`run_all_tests.py` still runs pytest over this directory. It collects zero tests
+and reports the group as **NOT RUN**, which does not fail the run.
 
 ## What belongs here
 
