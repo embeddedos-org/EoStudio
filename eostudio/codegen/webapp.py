@@ -662,7 +662,12 @@ class WebAppGenerator:
             cname = self._pascal(screen.get("name", "Home"))
             kebab = self._kebab(screen.get("name", "home"))
             comps = screen.get("components", [])
-            template_body = self._render_react_jsx(comps, indent=2)
+            # The Vue renderer emits plain HTML; only its two-way binding syntax differs from Angular's.
+            template_body = self._render_vue_template(comps, indent=2).replace(
+                '<input v-model="', '<input [(ngModel)]="'
+            )
+            fields = "".join(f"  {name} = '';\n" for name in dict.fromkeys(self._collect_angular_fields(comps)))
+            class_body = f" {{\n{fields}}}" if fields else " {}"
             files[f"frontend/src/app/screens/{kebab}.component.ts"] = (
                 "import { Component } from '@angular/core';\n"
                 "import { CommonModule } from '@angular/common';\n"
@@ -676,7 +681,7 @@ class WebAppGenerator:
                 f"      <h1>{screen.get('name', 'Home')}</h1>\n" + template_body + "    </div>\n"
                 "  `,\n"
                 "})\n"
-                f"export class {cname}Component {{}}\n"
+                f"export class {cname}Component{class_body}\n"
             )
 
         pkg = {
@@ -696,6 +701,15 @@ class WebAppGenerator:
         }
         files["frontend/package.json"] = json.dumps(pkg, indent=2) + "\n"
         return files
+
+    def _collect_angular_fields(self, components: List[Dict[str, Any]]) -> List[str]:
+        """List the component-class fields that ``[(ngModel)]`` inputs bind to."""
+        names: List[str] = []
+        for comp in components:
+            if comp.get("type") == "Input":
+                names.append(self._camel(comp.get("label", comp.get("text", "")) or "field"))
+            names.extend(self._collect_angular_fields(comp.get("children", [])))
+        return names
 
     def _generate_svelte_frontend(
         self,
