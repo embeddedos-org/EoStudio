@@ -721,7 +721,7 @@ def scaffold(template: str, output: str, name: str, list_templates: bool):
     registry = TemplateRegistry()
 
     if list_templates:
-        templates = registry.list_all()
+        templates = registry.list()
         click.echo(f"Available templates ({len(templates)}):\n")
         for t in templates:
             click.echo(f"  {t.name:25s}  {t.description}")
@@ -731,10 +731,14 @@ def scaffold(template: str, output: str, name: str, list_templates: bool):
         click.echo("Error: provide a TEMPLATE name or use --list.", err=True)
         raise SystemExit(1)
 
-    config = ScaffoldConfig(template=template, output=output, name=name)
-    scaffolder = Scaffolder(registry=registry)
-    result = scaffolder.create(config)
-    click.echo(f"Scaffolded '{result.name}' ({result.file_count} files) at {result.path}")
+    found = registry.get(template)
+    if found is None:
+        click.echo(f"Error: unknown template '{template}'. Use --list to see the available ones.", err=True)
+        raise SystemExit(1)
+
+    config = ScaffoldConfig(name=name or template, template=template, output_dir=output)
+    project_path = Scaffolder().create(config)
+    click.echo(f"Scaffolded '{config.name}' ({len(found.files)} files) at {project_path}")
 
 
 @cli.command()
