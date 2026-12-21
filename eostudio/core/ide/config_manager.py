@@ -221,7 +221,9 @@ class SecretsManager:
         """Retrieve a secret by *key*. Returns ``None`` if not found."""
         if self._keyring is not None:
             try:
-                return self._keyring.get_password(self._SERVICE, key)
+                value = self._keyring.get_password(self._SERVICE, key)
+                if value is not None:
+                    return value
             except Exception as exc:
                 logger.warning("Keyring get failed for %r: %s", key, exc)
         return self._fallback_get(key)
@@ -231,9 +233,11 @@ class SecretsManager:
         if self._keyring is not None:
             try:
                 self._keyring.set_password(self._SERVICE, key, value)
-                return
             except Exception as exc:
                 logger.warning("Keyring set failed for %r: %s", key, exc)
+            else:
+                self._fallback_delete(key)  # a copy from before keyring was available
+                return
         self._fallback_set(key, value)
 
     def delete_secret(self, key: str) -> None:
@@ -241,7 +245,6 @@ class SecretsManager:
         if self._keyring is not None:
             try:
                 self._keyring.delete_password(self._SERVICE, key)
-                return
             except Exception as exc:
                 logger.warning("Keyring delete failed for %r: %s", key, exc)
         self._fallback_delete(key)
