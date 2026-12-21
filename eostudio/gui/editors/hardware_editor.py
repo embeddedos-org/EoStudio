@@ -320,6 +320,7 @@ class HardwareEditor(tk.Frame):
             self._comps.append(c)
             self._dc(c, len(self._comps) - 1)
             self._ssel(len(self._comps) - 1)
+            self._tool = None
             return
         h = next(
             (i for i, c in enumerate(self._comps) if abs(x - c.get("x", 0)) < 30 and abs(y - c.get("y", 0)) < 20), None
@@ -347,6 +348,7 @@ class HardwareEditor(tk.Frame):
             self._wires.append(w)
             self._cv.create_line(*w, fill="#cdd6f4", width=2)
             self._drag = None
+            self._tool = None
             return
         self._drag = None
 
