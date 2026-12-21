@@ -502,7 +502,9 @@ class ConfigManager:
         for scope in reversed(ConfigScope):
             data = self._get_scope_data(scope)
             if key in data:
-                return data[key]
+                # A copy: the caller may edit it, and DEFAULT holds the
+                # objects of the shared built-in schemas.
+                return copy.deepcopy(data[key])
         return default
 
     def set(
