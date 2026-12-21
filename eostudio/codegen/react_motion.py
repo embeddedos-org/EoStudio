@@ -615,17 +615,39 @@ class ReactMotionGenerator:
         for clip in timeline.clips:
             name = clip.target_id.replace(".", "-")
             lines.append(f"@keyframes {name} {{")
-            for track in clip.tracks:
-                for kf in track.keyframes:
-                    pct = (kf.time / clip.duration * 100) if clip.duration > 0 else 0
-                    prop = self._to_css_prop(track.property_name)
-                    val = kf.value
-                    if prop == "transform":
-                        val = f"translate({val}px)" if isinstance(val, (int, float)) else str(val)
-                    lines.append(f"  {pct:.0f}% {{ {prop}: {val}; }}")
+            for time in sorted({kf.time for track in clip.tracks for kf in track.keyframes}):
+                pct = (time / clip.duration * 100) if clip.duration > 0 else 0
+                lines.append(f"  {pct:.0f}% {{ {self._css_declarations(clip, time)} }}")
             lines.append("}\n")
 
         return "\n".join(lines)
+
+    def _css_declarations(self, clip: AnimationClip, time: float) -> str:
+        """Return the declarations of *clip*'s keyframe block at *time*.
+
+        x, y, scale and rotation all live in the one ``transform`` property, so
+        a block that sets any of them has to set them all.
+        """
+        functions = {
+            "x": "translateX({}px)",
+            "y": "translateY({}px)",
+            "scale": "scale({})",
+            "rotation": "rotate({}deg)",
+        }
+        tracks = [track for track in clip.tracks if track.keyframes]
+        keyed = [track for track in tracks if any(kf.time == time for kf in track.keyframes)]
+        declarations = [
+            f"{self._to_css_prop(track.property_name)}: {track.evaluate(time)};"
+            for track in keyed
+            if track.property_name not in functions
+        ]
+        if any(track.property_name in functions for track in keyed):
+            by_name = {track.property_name: track for track in tracks}
+            transform = " ".join(
+                function.format(by_name[name].evaluate(time)) for name, function in functions.items() if name in by_name
+            )
+            declarations.append(f"transform: {transform};")
+        return " ".join(declarations)
 
     def _css_animation_classes(self) -> str:
         return (
