@@ -180,7 +180,8 @@ class ContainerManager:
         result = self._run(args)
         if result.returncode != 0:
             return result.stderr
-        return result.stdout
+        # docker logs writes the container's stderr to its own stderr.
+        return result.stdout + result.stderr
 
     def exec_command(self, container_id: str, command: str) -> str:
         """Execute a command inside a running container."""
