@@ -8,7 +8,7 @@ files, Django models, and ASCII-art ERDs.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 
 # ------------------------------------------------------------------
@@ -256,6 +256,23 @@ def _map_sql_type(type_str: str, dialect: str) -> str:
     return mapping.get(upper, type_str)
 
 
+def _split_type(type_str: str) -> Tuple[str, List[str]]:
+    """Split a type such as ``DECIMAL(10, 2)`` into its name and numeric arguments."""
+    name, _, rest = type_str.upper().strip().partition("(")
+    args = [a.strip() for a in rest.rstrip(") ").split(",")]
+    return name.strip(), args if all(a.isdigit() for a in args) else []
+
+
+def _sqlalchemy_type(type_str: str) -> str:
+    """Map a generic type string to a SQLAlchemy column type."""
+    name, args = _split_type(type_str)
+    if args and name in ("VARCHAR", "CHAR"):
+        return f"String({args[0]})"
+    if args and name in ("DECIMAL", "NUMERIC"):
+        return f"Numeric({', '.join(args)})"
+    return _SA_TYPE_MAP.get(name, "String(255)")
+
+
 # ------------------------------------------------------------------
 # SQL DDL generator
 # ------------------------------------------------------------------
@@ -386,7 +403,7 @@ def generate_sqlalchemy(schema: DatabaseSchema) -> str:
         lines.append("")
 
         for col in table.columns:
-            sa_type = _SA_TYPE_MAP.get(col.type_str.upper().strip(), "String(255)")
+            sa_type = _sqlalchemy_type(col.type_str)
             args: List[str] = [sa_type]
 
             if col.foreign_key:
@@ -483,7 +500,7 @@ def generate_prisma(schema: DatabaseSchema) -> str:
         lines.append(f"model {model_name} {{")
 
         for col in table.columns:
-            prisma_type = _PRISMA_TYPE_MAP.get(col.type_str.upper().strip(), "String")
+            prisma_type = _PRISMA_TYPE_MAP.get(_split_type(col.type_str)[0], "String")
             attrs: List[str] = []
 
             if col.primary_key:
@@ -568,6 +585,17 @@ _DJANGO_TYPE_MAP: Dict[str, str] = {
 }
 
 
+def _django_field(type_str: str) -> str:
+    """Map a generic type string to a Django model field."""
+    name, args = _split_type(type_str)
+    if args and name in ("VARCHAR", "CHAR"):
+        return f"models.CharField(max_length={args[0]})"
+    if args and name in ("DECIMAL", "NUMERIC"):
+        places = args[1] if len(args) > 1 else "0"
+        return f"models.DecimalField(max_digits={args[0]}, decimal_places={places})"
+    return _DJANGO_TYPE_MAP.get(name, "models.CharField(max_length=255)")
+
+
 def generate_django_models(schema: DatabaseSchema) -> str:
     """Generate Django model classes.
 
@@ -607,7 +635,7 @@ def generate_django_models(schema: DatabaseSchema) -> str:
                 )
                 continue
 
-            dj_type = _DJANGO_TYPE_MAP.get(upper, "models.CharField(max_length=255)")
+            dj_type = _django_field(col.type_str)
 
             if col.primary_key:
                 base = dj_type.rstrip(")")
