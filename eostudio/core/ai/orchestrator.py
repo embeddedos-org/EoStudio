@@ -725,11 +725,10 @@ class AIOrchestrator:
         messages = [
             {"role": "system", "content": self._system_prompt},
         ]
-        for msg in context[1:]:  # Skip system message from context
+        # The last entry is the message added above; it is sent in its augmented form
+        for msg in [m for m in context if m.role != "system"][:-1]:
             messages.append({"role": msg.role, "content": msg.content})
-
-        # Replace last user message with augmented version
-        messages[-1]["content"] = augmented
+        messages.append({"role": "user", "content": augmented})
 
         from eostudio.core.ai.multi_model_router import TaskType
 
@@ -739,6 +738,7 @@ class AIOrchestrator:
                 task=TaskType.CHAT,
                 system=self._system_prompt,
                 complexity=5,
+                messages=messages,
             )
         except Exception as exc:
             response = f"Error: {exc}"
