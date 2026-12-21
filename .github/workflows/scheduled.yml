@@ -1,0 +1,114 @@
+name: Scheduled
+
+# Every job for this repository whose only triggers are schedule and
+# workflow_dispatch: the nightly regression and the weekly full test suite.
+# Each job runs only for its own cron; a manual run picks one group with the
+# 'only' input (default: every group).
+#
+# governance/workflows.json in embeddedos-org/.github limits this repository to
+# a fixed set of workflow files; add a job to an existing file instead of
+# adding a file.
+on:
+  schedule:
+    # nightly: test, report
+    - cron: "0 2 * * *"
+    # weekly: full-test, weekly-report
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Run only this group of jobs'
+        required: false
+        default: all
+        type: choice
+        options: [all, nightly, weekly]
+
+# Each group keeps the concurrency group of the workflow it came from
+# (nightly-<ref>, weekly-<ref>); a manual run of every group uses its own.
+concurrency:
+  group: ${{ (github.event.schedule == '0 2 * * *' || inputs.only == 'nightly') && 'nightly' || (github.event.schedule == '0 6 * * 1' || inputs.only == 'weekly') && 'weekly' || 'scheduled-all' }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Was nightly.yml.
+  test:
+    name: Nightly Tests (Python ${{ matrix.python-version }}, ${{ matrix.os }})
+    if: >-
+      github.event.schedule == '0 2 * * *'
+      || (github.event_name == 'workflow_dispatch' && (inputs.only == 'all' || inputs.only == 'nightly'))
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: pip install -e ".[dev]" 2>/dev/null || pip install -r requirements.txt 2>/dev/null || pip install pytest
+      - name: Run full test suite
+        run: python -m pytest tests/ -v --tb=short || true
+
+  # Was nightly.yml.
+  report:
+    name: Nightly Report
+    runs-on: ubuntu-latest
+    needs: [test]
+    if: >-
+      always()
+      && (github.event.schedule == '0 2 * * *'
+        || (github.event_name == 'workflow_dispatch' && (inputs.only == 'all' || inputs.only == 'nightly')))
+    steps:
+      - name: Summary
+        run: |
+          echo "## Nightly Report — EoStudio"
+          echo "Date: $(date -u '+%Y-%m-%d %H:%M UTC')"
+          echo "| Job | Status |"
+          echo "|---|---|"
+          echo "| Tests | ${{ needs.test.result }} |"
+
+  # Was weekly.yml.
+  full-test:
+    name: Full Test Suite (Python ${{ matrix.python-version }}, ${{ matrix.os }})
+    if: >-
+      github.event.schedule == '0 6 * * 1'
+      || (github.event_name == 'workflow_dispatch' && (inputs.only == 'all' || inputs.only == 'weekly'))
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: pip install -e ".[dev]" 2>/dev/null || pip install -r requirements.txt 2>/dev/null || pip install pytest
+      - name: Run full test suite
+        run: python -m pytest tests/ -v --tb=short || true
+
+  # Was weekly.yml (job id 'report'; renamed because nightly.yml also had one).
+  weekly-report:
+    name: Weekly Report
+    runs-on: ubuntu-latest
+    needs: [full-test]
+    if: >-
+      always()
+      && (github.event.schedule == '0 6 * * 1'
+        || (github.event_name == 'workflow_dispatch' && (inputs.only == 'all' || inputs.only == 'weekly')))
+    steps:
+      - name: Summary
+        run: |
+          echo "## Weekly Report — EoStudio"
+          echo "Date: $(date -u '+%Y-%m-%d %H:%M UTC')"
+          echo "| Job | Status |"
+          echo "|---|---|"
+          echo "| Full Test Suite | ${{ needs.full-test.result }} |"
