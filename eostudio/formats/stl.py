@@ -139,9 +139,12 @@ def _import_stl_ascii(filepath: str) -> Mesh:
     faces: List[Face] = []
     idx = 0
 
-    with open(filepath, "r", encoding="utf-8") as fh:
+    # The solid's name is free text in whatever encoding the writing program
+    # used, and nothing here reads it, so bytes that are not UTF-8 are replaced.
+    # Keywords may be in either case.
+    with open(filepath, "r", encoding="utf-8", errors="replace") as fh:
         for line in fh:
-            line = line.strip()
+            line = line.strip().lower()
             if line.startswith("vertex"):
                 parts = line.split()
                 vertices.append(Vec3(float(parts[1]), float(parts[2]), float(parts[3])))
