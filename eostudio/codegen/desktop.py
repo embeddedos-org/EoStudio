@@ -571,10 +571,11 @@ class DesktopAppGenerator:
         return {"app.py": self._tkinter_app_py(screens, app_name)}
 
     def _tkinter_app_py(self, screens: List[Dict[str, Any]], app_name: str) -> str:
+        app_name = self._py_text(app_name)
         screen_methods: List[str] = []
         for s in screens:
-            mname = self._snake(s.get("name", "Home"))
-            label = s.get("name", "Home")
+            mname = self._py_name(s.get("name", "Home"))
+            label = self._py_text(s.get("name", "Home"))
             body = self._tkinter_render_components(s.get("components", []), "frame", 2)
             screen_methods.append(
                 f"    def _build_{mname}(self, parent):\n"
@@ -587,8 +588,8 @@ class DesktopAppGenerator:
 
         nav_btns: List[str] = []
         for i, s in enumerate(screens):
-            n = s.get("name", "Home")
-            sn = self._snake(n)
+            n = self._py_text(s.get("name", "Home"))
+            sn = self._py_name(s.get("name", "Home"))
             nav_btns.append(
                 f"        ttk.Button(nav, text='{n}',\n"
                 f"                  command=lambda s='{sn}': self._show_screen(s)).pack(side='left', padx=4)"
@@ -596,7 +597,7 @@ class DesktopAppGenerator:
 
         screen_build: List[str] = []
         for s in screens:
-            sn = self._snake(s.get("name", "Home"))
+            sn = self._py_name(s.get("name", "Home"))
             screen_build.append(f"        self._screens['{sn}'] = self._build_{sn}(self._container)")
 
         return (
@@ -616,7 +617,7 @@ class DesktopAppGenerator:
             "        self._container.pack(fill='both', expand=True, padx=16, pady=8)\n\n"
             "        self._screens = {}\n" + "\n".join(screen_build) + "\n\n"
             "        self._current = None\n"
-            f"        self._show_screen('{self._snake(screens[0].get('name', 'Home'))}')\n\n"
+            f"        self._show_screen('{self._py_name(screens[0].get('name', 'Home'))}')\n\n"
             "    def _build_menubar(self):\n"
             "        menubar = tk.Menu(self)\n"
             "        file_menu = tk.Menu(menubar, tearoff=0)\n"
@@ -662,7 +663,7 @@ class DesktopAppGenerator:
         row = 1
         for c in components:
             ct = c.get("type", "Container")
-            lb = c.get("label", c.get("text", ""))
+            lb = self._py_text(c.get("label", c.get("text", "")))
             ch = c.get("children", [])
             if ct == "Button":
                 lines.append(
@@ -672,7 +673,7 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}ttk.Label({parent}, text='{lb}').grid(row={row}, column=0, pady=2, sticky='w')\n")
             elif ct == "Input":
                 ph = c.get("placeholder", lb)
-                var = self._snake(lb or "entry") + "_var"
+                var = self._py_name(c.get("label", c.get("text", "")) or "entry") + "_var"
                 lines.append(f"{pad}{var} = tk.StringVar()\n")
                 lines.append(
                     f"{pad}ttk.Entry({parent}, textvariable={var}, width=40).grid(row={row}, column=0, pady=4, sticky='ew')\n"
@@ -699,12 +700,12 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}{fname} = ttk.Frame({parent})\n")
                 lines.append(f"{pad}{fname}.grid(row=999, column=0, columnspan=2, sticky='ew', pady=8)\n")
                 for bi, bc in enumerate(ch):
-                    bl = bc.get("label", bc.get("text", f"Nav{bi}"))
+                    bl = self._py_text(bc.get("label", bc.get("text", f"Nav{bi}")))
                     lines.append(
                         f"{pad}ttk.Button({fname}, text='{bl}', command=lambda: None).pack(side='left', padx=4)\n"
                     )
             elif ct == "List":
-                items = c.get("items", [lb] if lb else ["Item 1"])
+                items = [self._py_text(it) for it in c["items"]] if "items" in c else [lb or "Item 1"]
                 lname = f"lst_{row}"
                 lines.append(f"{pad}{lname} = tk.Listbox({parent}, height={min(len(items) + 2, 10)})\n")
                 lines.append(f"{pad}{lname}.grid(row={row}, column=0, sticky='ew', pady=4)\n")
@@ -716,7 +717,7 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}{fname} = ttk.Frame({parent})\n")
                 lines.append(f"{pad}{fname}.grid(row={row}, column=0, columnspan=2, sticky='ew', pady=4)\n")
                 for gi, gc in enumerate(ch):
-                    gl = gc.get("label", gc.get("text", f"Cell{gi}"))
+                    gl = self._py_text(gc.get("label", gc.get("text", f"Cell{gi}")))
                     gr = gi // cols
                     gc_col = gi % cols
                     lines.append(
@@ -748,12 +749,12 @@ class DesktopAppGenerator:
                     tn = t.get("label", t.get("name", f"Tab {ti + 1}"))
                     tfname = f"tab_{row}_{ti}"
                     lines.append(f"{pad}{tfname} = ttk.Frame({nbname}, padding=8)\n")
-                    lines.append(f"{pad}{nbname}.add({tfname}, text='{tn}')\n")
+                    lines.append(f"{pad}{nbname}.add({tfname}, text='{self._py_text(tn)}')\n")
                     tc = t.get("children", t.get("components", []))
                     if tc:
                         lines.append(self._tkinter_render_components(tc, tfname, indent))
                     else:
-                        lines.append(f"{pad}ttk.Label({tfname}, text='{tn} content').pack(anchor='w')\n")
+                        lines.append(f"{pad}ttk.Label({tfname}, text='{self._py_text(tn)} content').pack(anchor='w')\n")
             else:
                 lines.append(f"{pad}ttk.Label({parent}, text='{lb}').grid(row={row}, column=0, pady=2, sticky='w')\n")
             row += 1
@@ -769,10 +770,11 @@ class DesktopAppGenerator:
         return {"main.py": self._qt_main_py(screens, app_name)}
 
     def _qt_main_py(self, screens: List[Dict[str, Any]], app_name: str) -> str:
+        app_name = self._py_text(app_name)
         screen_methods: List[str] = []
         for s in screens:
-            mname = self._snake(s.get("name", "Home"))
-            label = s.get("name", "Home")
+            mname = self._py_name(s.get("name", "Home"))
+            label = self._py_text(s.get("name", "Home"))
             body = self._qt_render_components(s.get("components", []), "layout", 2)
             screen_methods.append(
                 f"    def _build_{mname}(self):\n"
@@ -786,8 +788,8 @@ class DesktopAppGenerator:
 
         nav_btns: List[str] = []
         for s in screens:
-            n = s.get("name", "Home")
-            sn = self._snake(n)
+            n = self._py_text(s.get("name", "Home"))
+            sn = self._py_name(s.get("name", "Home"))
             nav_btns.append(
                 f"        btn = QPushButton('{n}')\n"
                 f"        btn.clicked.connect(lambda checked, s='{sn}': self._show_screen(s))\n"
@@ -796,7 +798,7 @@ class DesktopAppGenerator:
 
         stack_adds: List[str] = []
         for s in screens:
-            sn = self._snake(s.get("name", "Home"))
+            sn = self._py_name(s.get("name", "Home"))
             stack_adds.append(
                 f"        self._screen_map['{sn}'] = self._stack.count()\n"
                 f"        self._stack.addWidget(self._build_{sn}())"
@@ -832,7 +834,7 @@ class DesktopAppGenerator:
             "        self._screen_map = {}\n" + "\n".join(stack_adds) + "\n\n"
             "        main_layout.addWidget(self._stack)\n"
             "        self.setCentralWidget(central)\n"
-            f"        self._show_screen('{self._snake(screens[0].get('name', 'Home'))}')\n\n"
+            f"        self._show_screen('{self._py_name(screens[0].get('name', 'Home'))}')\n\n"
             "    def _build_menubar(self):\n"
             "        mb = self.menuBar()\n"
             "        file_m = mb.addMenu('&File')\n"
@@ -871,7 +873,7 @@ class DesktopAppGenerator:
         idx = 0
         for c in components:
             ct = c.get("type", "Container")
-            lb = c.get("label", c.get("text", ""))
+            lb = self._py_text(c.get("label", c.get("text", "")))
             ch = c.get("children", [])
             if ct == "Button":
                 bname = f"btn_{idx}"
@@ -882,7 +884,7 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}{parent_layout}.addWidget(QLabel('{lb}'))\n")
             elif ct == "Input":
                 ename = f"edit_{idx}"
-                ph = c.get("placeholder", lb)
+                ph = self._py_text(c["placeholder"]) if "placeholder" in c else lb
                 lines.append(f"{pad}{ename} = QLineEdit()\n")
                 lines.append(f"{pad}{ename}.setPlaceholderText('{ph}')\n")
                 lines.append(f"{pad}{parent_layout}.addWidget({ename})\n")
@@ -911,11 +913,11 @@ class DesktopAppGenerator:
                 tbname = f"bnav_{idx}"
                 lines.append(f"{pad}{tbname} = QToolBar()\n")
                 for bi, bc in enumerate(ch):
-                    bl = bc.get("label", bc.get("text", f"Nav{bi}"))
+                    bl = self._py_text(bc.get("label", bc.get("text", f"Nav{bi}")))
                     lines.append(f"{pad}{tbname}.addAction('{bl}')\n")
                 lines.append(f"{pad}{parent_layout}.addWidget({tbname})\n")
             elif ct == "List":
-                items = c.get("items", [lb] if lb else ["Item 1"])
+                items = [self._py_text(it) for it in c["items"]] if "items" in c else [lb or "Item 1"]
                 lw = f"list_{idx}"
                 lines.append(f"{pad}{lw} = QListWidget()\n")
                 for it in items:
@@ -928,7 +930,7 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}{gwname} = QWidget()\n")
                 lines.append(f"{pad}{glname} = QGridLayout({gwname})\n")
                 for gi, gc in enumerate(ch):
-                    gl = gc.get("label", gc.get("text", f"Cell{gi}"))
+                    gl = self._py_text(gc.get("label", gc.get("text", f"Cell{gi}")))
                     gr = gi // cols
                     gc_col = gi % cols
                     lines.append(f"{pad}{glname}.addWidget(QLabel('{gl}'), {gr}, {gc_col})\n")
@@ -965,8 +967,8 @@ class DesktopAppGenerator:
                     if tc:
                         lines.append(self._qt_render_components(tc, tlname, indent))
                     else:
-                        lines.append(f"{pad}{tlname}.addWidget(QLabel('{tn} content'))\n")
-                    lines.append(f"{pad}{twname}.addTab({tpname}, '{tn}')\n")
+                        lines.append(f"{pad}{tlname}.addWidget(QLabel('{self._py_text(tn)} content'))\n")
+                    lines.append(f"{pad}{twname}.addTab({tpname}, '{self._py_text(tn)}')\n")
                 lines.append(f"{pad}{parent_layout}.addWidget({twname})\n")
             else:
                 lines.append(f"{pad}{parent_layout}.addWidget(QLabel('{lb}'))\n")
@@ -1201,6 +1203,17 @@ class DesktopAppGenerator:
     # ------------------------------------------------------------------
     # Naming helpers
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _py_text(value: Any) -> str:
+        """Escape *value* for use between quotes in generated Python source."""
+        text = str(value).replace("\\", "\\\\").replace("'", "\\'").replace('"', '\\"')
+        return text.replace("\r", "\\r").replace("\n", "\\n")
+
+    @staticmethod
+    def _py_name(name: str) -> str:
+        """Convert *name* to snake_case characters that are safe inside a Python identifier."""
+        return re.sub(r"\W+|^(?=\d)", "_", name).lower()
 
     @staticmethod
     def _pascal(name: str) -> str:
