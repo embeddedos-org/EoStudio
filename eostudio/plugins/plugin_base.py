@@ -529,9 +529,12 @@ class PluginManager:
         dest_base = os.path.expanduser(self.plugin_dirs[0])
         os.makedirs(dest_base, exist_ok=True)
         dest = os.path.join(dest_base, manifest.id)
-        if os.path.exists(dest):
-            shutil.rmtree(dest)
-        shutil.copytree(path, dest)
+        # A plugin developed in the plugins directory is already in place;
+        # replacing it with itself would delete the only copy.
+        if not (os.path.exists(dest) and os.path.samefile(path, dest)):
+            if os.path.exists(dest):
+                shutil.rmtree(dest)
+            shutil.copytree(path, dest)
         self._manifests[manifest.id] = manifest
         security_log.info("Installed plugin %s from %s -> %s", manifest.id, path, dest)
         return manifest
