@@ -371,7 +371,9 @@ class TestRunner:
     def _parse_pytest(self, stdout: str, stderr: str, suite_name: str) -> TestSuite:
         suite = TestSuite(name=suite_name)
         pattern = re.compile(
-            r"^(?P<file>[^\s:]+)::(?P<name>\S+)\s+(?P<status>PASSED|FAILED|ERROR|SKIPPED)",
+            # The name can have spaces: "test_x[two words]". After the status comes
+            # a skip reason, the progress or the end of the line.
+            r"^(?P<file>[^\s:]+)::(?P<name>\S.*?)\s+(?P<status>PASSED|FAILED|ERROR|SKIPPED)(?=\s*(?:[(\[]|$))",
             re.MULTILINE,
         )
         for m in pattern.finditer(stdout):
@@ -416,7 +418,8 @@ class TestRunner:
 
     def _parse_cargo(self, stdout: str, stderr: str, suite_name: str) -> TestSuite:
         suite = TestSuite(name=suite_name)
-        pattern = re.compile(r"^test\s+(?P<name>\S+)\s+\.\.\.\s+(?P<status>ok|FAILED|ignored)", re.MULTILINE)
+        # Doc tests are named "src/lib.rs - add (line 3)".
+        pattern = re.compile(r"^test\s+(?P<name>\S.*?)\s+\.\.\.\s+(?P<status>ok|FAILED|ignored)", re.MULTILINE)
         for m in pattern.finditer(stdout):
             status_map = {"ok": TestStatus.PASSED, "FAILED": TestStatus.FAILED, "ignored": TestStatus.SKIPPED}
             suite.add_result(
