@@ -55,6 +55,12 @@ const cNum = (n) => {
   return /[.e]/.test(s) ? s : `${s}.0`;
 };
 
+// How a number is printed. Plain %g keeps 6 significant digits, so a counter
+// would read 1e+06 from 1000000 on; 10 digits print every whole number
+// a block can hold (up to 9 digits) in full and still hide double rounding
+// (0.1 + 0.2).
+const NUM_FMT = "%.10g";
+
 const OLED_C = `/* SSD1306 128x64 over EoS I2C: init sequence as in micropython-lib's driver. */
 static uint8_t oled_fb[1 + 1024];
 static void oled_cmd(uint8_t port, uint8_t c)
@@ -373,7 +379,7 @@ export function generateEosC(blocks, board, { hardware = [], models = [], profil
     let last = 0;
     for (const m of text.matchAll(PLACEHOLDER)) {
       fmt += text.slice(last, m.index).replace(/%/g, "%%");
-      fmt += strVars.has(m[1]) ? "%s" : "%g";
+      fmt += strVars.has(m[1]) ? "%s" : NUM_FMT;
       args.push(`v_${m[1]}`);
       last = m.index + m[0].length;
     }
@@ -427,7 +433,7 @@ export function generateEosC(blocks, board, { hardware = [], models = [], profil
           break;
         case "print_value":
           if (isIdent(p.value) && strVars.has(p.value)) emit(`printf("%s\\n", v_${p.value});`);
-          else emit(`printf("%g\\n", ${num(p.value, "print value")});`);
+          else emit(`printf("${NUM_FMT}\\n", ${num(p.value, "print value")});`);
           break;
         case "read": {
           const part = getPart(p.part, "in");

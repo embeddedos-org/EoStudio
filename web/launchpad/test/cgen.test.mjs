@@ -7,13 +7,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { makeBlock } from "../js/core.js";
 import { BOARD_PROFILES } from "../js/hw.js";
+import { Simulator } from "../js/sim.js";
 import { STARTERS } from "../js/starters.js";
 import { cString, cTargetsFor, generateEosC } from "../js/cgen.js";
 import { crc32, makeZip } from "../js/zip.js";
@@ -121,7 +122,7 @@ test("device parts compile in C: OLED with placeholders, IMU, classify", { skip:
   );
   const r = generateEosC([loop], "esp32_devkitc", { hardware: hw, target: "esp32" });
   assert.deepEqual(r.errors, []);
-  assert.match(r.files["main.c"], /snprintf\(text, sizeof text, "tilt %g 100%%", v_tilt\);/);
+  assert.match(r.files["main.c"], /snprintf\(text, sizeof text, "tilt %\.10g 100%%", v_tilt\);/);
   assert.match(r.files["CMakeLists.txt"], /"EOS_BOARD_I2C0_SDA_GPIO=21U" "EOS_BOARD_I2C0_SCL_GPIO=22U"/);
   compile(r.files);
 });
@@ -137,6 +138,36 @@ test("the thermometer's banding compiles in C (its strip has no EoS driver yet)"
       compile(r.files);
     }
   }
+});
+
+// Runs an exported program on this computer. It only prints, so two stub
+// headers stand in for the EoS HAL and no EoS checkout is needed.
+function runHost(files) {
+  const dir = mkdtempSync(join(tmpdir(), "eosrun-"));
+  mkdirSync(join(dir, "eos"));
+  writeFileSync(join(dir, "eos/hal.h"), "static inline int eos_hal_init(void) { return 0; }\n");
+  writeFileSync(join(dir, "eos/hal_extended.h"), "");
+  writeFileSync(join(dir, "main.c"), files["main.c"]);
+  execFileSync(CC, ["-std=c11", "-Wall", "-Wextra", "-Werror", `-I${dir}`, "-o", join(dir, "app"), join(dir, "main.c")], { stdio: ["ignore", "pipe", "pipe"] });
+  // A program built on Windows ends its lines with \r\n.
+  return execFileSync(join(dir, "app"), { encoding: "utf8" }).replace(/\r\n/g, "\n");
+}
+
+test("the C program prints large numbers in full, as the virtual board does", { skip: !CC && "no C compiler" }, async () => {
+  const count = makeBlock("repeat", { times: 3 });
+  count.body.push(makeBlock("change_var", { var: "n", by: "1" }), makeBlock("print_value", { value: "n" }));
+  const blocks = [makeBlock("set_var", { var: "n", value: "999998" }), count, makeBlock("print_value", { value: "-123456789" }), makeBlock("print_value", { value: "2.5" })];
+  let sim = "";
+  await new Simulator({ sleep: async () => {}, output: () => {}, print: (t) => (sim += t), pressed: () => false, analog: () => 0 }).run(blocks, "pico");
+  assert.equal(sim, "999999\n1000000\n1000001\n-123456789\n2.5\n");
+  const r = generateEosC(blocks, "pico", { target: "host" });
+  assert.deepEqual(r.errors, []);
+  assert.equal(runHost(r.files), sim);
+});
+
+test("double rounding does not show in what the C program prints", { skip: !CC && "no C compiler" }, () => {
+  const blocks = [makeBlock("set_var", { var: "x", value: "0.1" }), makeBlock("change_var", { var: "x", by: "0.2" }), makeBlock("print_value", { value: "x" })];
+  assert.equal(runHost(generateEosC(blocks, "pico", { target: "host" }).files), "0.3\n");
 });
 
 test("makeZip writes a valid archive", () => {
