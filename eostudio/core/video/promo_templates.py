@@ -98,6 +98,9 @@ class PromoTemplate:
                 y=transform_data.get("y", 0),
                 width=transform_data.get("width", 100),
                 height=transform_data.get("height", 100),
+                rotation=transform_data.get("rotation", 0.0),
+                scale_x=transform_data.get("scale_x", 1.0),
+                scale_y=transform_data.get("scale_y", 1.0),
                 opacity=transform_data.get("opacity", 1.0),
             )
 
