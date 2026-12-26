@@ -121,37 +121,38 @@ class RemoteConnection:
 
     def execute(self, command: str) -> str:
         """Run *command* on the remote and return stdout."""
+        return self._run_remote(command).stdout
+
+    def _run_remote(self, command: str) -> subprocess.CompletedProcess[str]:
+        """Run *command* on the remote and return the finished process."""
         if not self._connected:
             raise RuntimeError("Not connected")
 
         if self._config.type == RemoteType.SSH:
-            result = subprocess.run(
+            return subprocess.run(
                 self._ssh_base_cmd() + [command],
                 capture_output=True,
                 text=True,
                 check=False,
             )
-            return result.stdout
 
         if self._config.type == RemoteType.WSL:
-            result = subprocess.run(
+            return subprocess.run(
                 ["wsl", "-d", self._config.wsl_distro, "--", "bash", "-c", command],
                 capture_output=True,
                 text=True,
                 check=False,
             )
-            return result.stdout
 
         if self._config.type in (RemoteType.CONTAINER, RemoteType.DEVCONTAINER):
-            result = subprocess.run(
+            return subprocess.run(
                 ["docker", "exec", self._config.container_id, "bash", "-c", command],
                 capture_output=True,
                 text=True,
                 check=False,
             )
-            return result.stdout
 
-        return ""
+        return subprocess.CompletedProcess([], 1, "", "")
 
     def upload(self, local_path: str, remote_path: str) -> bool:
         """Upload a file from *local_path* to *remote_path*."""
@@ -234,10 +235,9 @@ class RemoteConnection:
         return self.execute(f"cat {remote_path}")
 
     def write_file(self, remote_path: str, content: str) -> bool:
-        """Write *content* to a remote file."""
+        """Write *content* to a remote file.  Returns *True* on success."""
         safe = content.replace("'", "'\\''")
-        result = self.execute(f"printf '%s' '{safe}' > {remote_path}")
-        return True  # best-effort; execute raises on disconnect
+        return self._run_remote(f"printf '%s' '{safe}' > {remote_path}").returncode == 0
 
     def forward_port(self, local_port: int, remote_port: int) -> bool:
         """Set up SSH port forwarding (``-L``)."""
