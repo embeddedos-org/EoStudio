@@ -408,7 +408,11 @@ class APIClient:
             if req.params:
                 lines.append(f"    params={json.dumps(req.params)},")
             if req.body is not None:
-                lines.append(f"    json={json.dumps(req.body)},")
+                # As in request(): dicts and lists are sent as JSON, the rest as is.
+                if isinstance(req.body, (dict, list)):
+                    lines.append(f"    json={req.body!r},")
+                else:
+                    lines.append(f"    content={str(req.body)!r},")
             lines.append(f"    timeout={req.timeout},")
             lines.append(")")
             lines.append("print(resp.status_code, resp.json())")
