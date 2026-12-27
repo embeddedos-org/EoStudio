@@ -54,6 +54,49 @@ jobs:
         shell: bash
         run: python -m pytest tests/ -v --tb=short
 
+  launchpad-esp32:
+    name: Web Launchpad ESP32 export (build + QEMU)
+    # Builds exported programs with the commands their README prints and boots
+    # them. Same toolchain, QEMU and runner as eos's "QEMU ESP32 Boot Test".
+    runs-on: ubuntu-22.04
+    env:
+      XTENSA_URL: https://github.com/espressif/crosstool-NG/releases/download/esp-14.2.0_20241119/xtensa-esp-elf-14.2.0_20241119-x86_64-linux-gnu.tar.xz
+      XTENSA_SHA256: e3e6dcf3d275c3c9ab0e4c8a9d93fd10e7efc035d435460576c9d95b4140c676
+      QEMU_URL: https://github.com/espressif/qemu/releases/download/esp-develop-9.0.0-20240606/qemu-xtensa-softmmu-esp_develop_9.0.0_20240606-x86_64-linux-gnu.tar.xz
+      QEMU_SHA256: 071d117c44a6e9a1bc8664ab63b592d3e17ceb779119dcb46c59571a4a7a88c9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: embeddedos-org/eos
+          ref: f1c210cae7331c9e06ffc52c843c4e169ba600af
+          path: eos-checkout
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-2.0-0 libslirp0 libpixman-1-0 libgcrypt20 libglib2.0-0 ninja-build
+          python3 -m pip install --quiet pyyaml esptool==5.6.0
+          mkdir -p "$RUNNER_TEMP/esp" && cd "$RUNNER_TEMP/esp"
+          curl -fsSL -o xtensa.tar.xz "$XTENSA_URL"
+          curl -fsSL -o qemu.tar.xz "$QEMU_URL"
+          echo "$XTENSA_SHA256  xtensa.tar.xz" | sha256sum -c -
+          echo "$QEMU_SHA256  qemu.tar.xz" | sha256sum -c -
+          tar xf xtensa.tar.xz
+          tar xf qemu.tar.xz
+          echo "$RUNNER_TEMP/esp/xtensa-esp-elf/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/esp/qemu/bin" >> "$GITHUB_PATH"
+      - name: Build and boot exported programs
+        env:
+          EOS_ROOT: ${{ github.workspace }}/eos-checkout
+          LAUNCHPAD_REQUIRE_ESP32: "1"
+        run: node --test web/launchpad/test/cgen.test.mjs
+
   coverage:
     name: Coverage
     runs-on: ubuntu-latest
