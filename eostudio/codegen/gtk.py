@@ -5,6 +5,7 @@ Supported targets: gtk-python (GTK4 + PyGObject), gtk-c (GTK4 + C).
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Dict, List
 
@@ -44,7 +45,7 @@ class GTKAppGenerator:
                 f"        box.set_margin_top(16)\n"
                 f"        box.set_margin_start(16)\n"
                 f"        box.set_margin_end(16)\n"
-                f"        lbl = Gtk.Label(label='{label}')\n"
+                f"        lbl = Gtk.Label(label={self._py_str(label)})\n"
                 f"        lbl.add_css_class('title-1')\n"
                 f"        box.append(lbl)\n"
                 f"{body}"
@@ -52,7 +53,7 @@ class GTKAppGenerator:
                 f"        scroll.set_child(box)\n"
                 f"        return scroll\n"
             )
-            stack_adds.append(f"        self.stack.add_titled(self._build_{name}(), '{name}', '{label}')")
+            stack_adds.append(f"        self.stack.add_titled(self._build_{name}(), '{name}', {self._py_str(label)})")
             sidebar_rows.append(f"'{label}'")
 
         files["main.py"] = (
@@ -69,7 +70,7 @@ class GTKAppGenerator:
             "class MainWindow(Adw.ApplicationWindow):\n"
             "    def __init__(self, **kwargs):\n"
             "        super().__init__(**kwargs)\n"
-            f"        self.set_title('{app_name}')\n"
+            f"        self.set_title({self._py_str(app_name)})\n"
             "        self.set_default_size(1200, 800)\n\n"
             "        self.stack = Adw.ViewStack()\n" + "\n".join(stack_adds) + "\n\n"
             "        switcher = Adw.ViewSwitcherBar()\n"
@@ -98,22 +99,22 @@ class GTKAppGenerator:
             lb = c.get("label", c.get("text", ""))
             ch = c.get("children", [])
             if ct == "Button":
-                lines.append(f"{pad}btn_{idx} = Gtk.Button(label='{lb}')\n")
+                lines.append(f"{pad}btn_{idx} = Gtk.Button(label={self._py_str(lb)})\n")
                 lines.append(f"{pad}{parent}.append(btn_{idx})\n")
             elif ct == "Text":
-                lines.append(f"{pad}{parent}.append(Gtk.Label(label='{lb}'))\n")
+                lines.append(f"{pad}{parent}.append(Gtk.Label(label={self._py_str(lb)}))\n")
             elif ct == "Input":
                 lines.append(f"{pad}entry_{idx} = Gtk.Entry()\n")
-                lines.append(f"{pad}entry_{idx}.set_placeholder_text('{lb}')\n")
+                lines.append(f"{pad}entry_{idx}.set_placeholder_text({self._py_str(lb)})\n")
                 lines.append(f"{pad}{parent}.append(entry_{idx})\n")
             elif ct == "Card":
                 bname = f"card_{idx}"
-                lines.append(f"{pad}{bname} = Gtk.Frame(label='{lb}')\n")
+                lines.append(f"{pad}{bname} = Gtk.Frame(label={self._py_str(lb)})\n")
                 lines.append(f"{pad}{bname}_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)\n")
                 if ch:
                     lines.append(self._py_widgets(ch, f"{bname}_box", indent))
                 else:
-                    lines.append(f"{pad}{bname}_box.append(Gtk.Label(label='{lb}'))\n")
+                    lines.append(f"{pad}{bname}_box.append(Gtk.Label(label={self._py_str(lb)}))\n")
                 lines.append(f"{pad}{bname}.set_child({bname}_box)\n")
                 lines.append(f"{pad}{parent}.append({bname})\n")
             elif ct == "Container" and ch:
@@ -126,7 +127,7 @@ class GTKAppGenerator:
             elif ct == "Image":
                 lines.append(f"{pad}{parent}.append(Gtk.Picture())\n")
             else:
-                lines.append(f"{pad}{parent}.append(Gtk.Label(label='{lb}'))\n")
+                lines.append(f"{pad}{parent}.append(Gtk.Label(label={self._py_str(lb)}))\n")
             idx += 1
         return "".join(lines)
 
@@ -148,7 +149,7 @@ class GTKAppGenerator:
                 f"    gtk_widget_set_margin_start(box, 16);\n"
                 f"    gtk_widget_set_margin_end(box, 16);\n"
                 f"    gtk_widget_set_margin_top(box, 16);\n"
-                f'    GtkWidget *title = gtk_label_new("{label}");\n'
+                f"    GtkWidget *title = gtk_label_new({self._c_str(label)});\n"
                 f'    gtk_widget_add_css_class(title, "title-1");\n'
                 f"    gtk_box_append(GTK_BOX(box), title);\n"
                 f"{body}"
@@ -157,14 +158,14 @@ class GTKAppGenerator:
                 f"    return scroll;\n}}\n"
             )
             stack_adds.append(
-                f'    adw_view_stack_add_titled(ADW_VIEW_STACK(stack), build_{name}_page(), "{name}", "{label}");'
+                f'    adw_view_stack_add_titled(ADW_VIEW_STACK(stack), build_{name}_page(), "{name}", {self._c_str(label)});'
             )
 
         files["main.c"] = (
             "#include <adwaita.h>\n\n" + "\n".join(page_fns) + "\n"
             "static void activate(GtkApplication *app, gpointer data) {\n"
             f"    GtkWidget *win = adw_application_window_new(app);\n"
-            f'    gtk_window_set_title(GTK_WINDOW(win), "{app_name}");\n'
+            f"    gtk_window_set_title(GTK_WINDOW(win), {self._c_str(app_name)});\n"
             "    gtk_window_set_default_size(GTK_WINDOW(win), 1200, 800);\n\n"
             "    GtkWidget *stack = adw_view_stack_new();\n" + "\n".join(stack_adds) + "\n\n"
             "    GtkWidget *header = adw_header_bar_new();\n"
@@ -203,24 +204,34 @@ class GTKAppGenerator:
             ct = c.get("type", "Container")
             lb = c.get("label", c.get("text", ""))
             if ct == "Button":
-                lines.append(f'{pad}gtk_box_append(GTK_BOX({parent}), gtk_button_new_with_label("{lb}"));\n')
+                lines.append(f"{pad}gtk_box_append(GTK_BOX({parent}), gtk_button_new_with_label({self._c_str(lb)}));\n")
             elif ct == "Text":
-                lines.append(f'{pad}gtk_box_append(GTK_BOX({parent}), gtk_label_new("{lb}"));\n')
+                lines.append(f"{pad}gtk_box_append(GTK_BOX({parent}), gtk_label_new({self._c_str(lb)}));\n")
             elif ct == "Input":
                 lines.append(
                     f"{pad}{{\n{pad}    GtkWidget *e = gtk_entry_new();\n"
-                    f'{pad}    gtk_entry_set_placeholder_text(GTK_ENTRY(e), "{lb}");\n'
+                    f"{pad}    gtk_entry_set_placeholder_text(GTK_ENTRY(e), {self._c_str(lb)});\n"
                     f"{pad}    gtk_box_append(GTK_BOX({parent}), e);\n{pad}}}\n"
                 )
             else:
-                lines.append(f'{pad}gtk_box_append(GTK_BOX({parent}), gtk_label_new("{lb}"));\n')
+                lines.append(f"{pad}gtk_box_append(GTK_BOX({parent}), gtk_label_new({self._c_str(lb)}));\n")
             idx += 1
         return "".join(lines)
 
     @staticmethod
+    def _py_str(text: Any) -> str:
+        """Return *text* as a Python string literal."""
+        return repr(str(text))
+
+    @staticmethod
+    def _c_str(text: Any) -> str:
+        """Return *text* as a C string literal."""
+        return json.dumps(str(text), ensure_ascii=False)
+
+    @staticmethod
     def _pascal(name: str) -> str:
-        return "".join(w.capitalize() for w in re.split(r"[\s_\-]+", name) if w)
+        return "".join(w.capitalize() for w in re.split(r"[\W_]+", name) if w)
 
     @staticmethod
     def _snake(name: str) -> str:
-        return re.sub(r"[\s\-]+", "_", name).lower()
+        return re.sub(r"\W+", "_", name).lower()
