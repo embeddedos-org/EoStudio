@@ -169,6 +169,8 @@ test("ESP32 exports build with their README's commands and boot on QEMU", { skip
   const room = STARTERS.find((s) => s.id === "teach-room"); // reads a sensor, so it needs round() from the maths library
   const programs = [
     { name: "finishes", blocks: [makeBlock("print", { text: "Hello from EoStudio" })], text: "Hello from EoStudio" },
+    // newlib-nano prints nothing for a %g unless its float support is linked.
+    { name: "numbers", blocks: [makeBlock("set_var", { var: "a", value: "2.5" }), makeBlock("print_value", { value: "a" }), makeBlock("print", { text: "end" })], text: "2.5" },
     { name: "teach-room", blocks: room.build(), hardware: room.hardware(BOARD_PROFILES.esp32_devkitc), models: trainedModels(room), text: "too dark" },
   ];
   for (const { name, blocks, hardware, models, text } of programs) {
@@ -176,11 +178,12 @@ test("ESP32 exports build with their README's commands and boot on QEMU", { skip
     assert.deepEqual(r.errors, [], name);
     const dir = mkdtempSync(join(tmpdir(), "eos-esp32-"));
     for (const [file, content] of Object.entries(r.files)) writeFileSync(join(dir, file), content);
-    const [build] = r.files["README.md"].match(/(?<=```sh\n)[\s\S]*?(?=```)/);
+    const [build, use] = r.files["README.md"].match(/(?<=```sh\n)[\s\S]*?(?=```\n)/g).filter((b) => b.trim());
+    const run = use.split("\n").find((l) => l.includes("run.sh")).replace("text the program prints", text);
     const built = spawnSync("bash", ["-ec", build.replace("/path/to/eos", EOS)], { cwd: dir, encoding: "utf8" });
     assert.equal(built.status, 0, `${name}: ${built.stdout}${built.stderr}`);
     // run.sh fails on "EOS FATAL", also when it follows the expected text.
-    const ran = spawnSync("bash", [join(EOS, "sim/qemu_esp32/run.sh"), join(dir, "build/esp32_image.flash.bin"), "30", text], { encoding: "utf8" });
+    const ran = spawnSync("bash", ["-ec", run], { cwd: dir, encoding: "utf8", env: { ...process.env, EOS_ROOT: EOS } });
     assert.equal(ran.status, 0, `${name}: ${ran.stdout}${ran.stderr}`);
   }
 });

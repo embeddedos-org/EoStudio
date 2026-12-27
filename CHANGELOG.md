@@ -7,7 +7,8 @@
   EoS's root CMake build, which is not an ESP32 build, did not link the maths
   library, and its README gave an `ebuild` command that cannot build it. It now
   wraps EoS's `sim/qemu_esp32` image build and prints the commands to build,
-  flash and simulate it. A program that finishes now idles instead of ending in
+  flash and simulate it. Printed numbers appear (newlib-nano's float support is
+  linked). A program that finishes now idles instead of ending in
   `EOS FATAL code=6` (`web/launchpad/js/cgen.js`).
 - **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
   `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one

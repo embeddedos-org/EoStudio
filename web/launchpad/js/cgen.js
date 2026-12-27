@@ -622,6 +622,8 @@ export function generateEosC(blocks, board, { hardware = [], models = [], profil
       "# EoS's ESP32 image build, with this program as the application.",
       'set(EOS_ESP32_APP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/main.c" CACHE STRING "" FORCE)',
       "add_subdirectory(${EOS_ROOT}/sim/qemu_esp32 ${CMAKE_BINARY_DIR}/eos)",
+      "# printf's %g prints nothing with newlib-nano unless its float support is linked.",
+      "target_link_options(esp32_image PRIVATE -Wl,-u,_printf_float)",
       "# The maths library (round, sqrt), then the C library it needs itself.",
       "target_link_libraries(esp32_image PRIVATE -lm -lc_nano -lgcc)",
       "",
