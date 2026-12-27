@@ -232,7 +232,6 @@ class MultiModelRouter:
             The model's response text.
         """
         model = model_override or self.select_model(task, complexity)
-        profile = MODEL_REGISTRY.get(model)
 
         if messages is None:
             messages = []
@@ -240,26 +239,24 @@ class MultiModelRouter:
                 messages.append({"role": "system", "content": system})
             messages.append({"role": "user", "content": prompt})
 
-        start = time.monotonic()
-        try:
-            result = self._dispatch(model, messages, profile)
-            elapsed = (time.monotonic() - start) * 1000
-            self._record_latency(model, elapsed)
-            return result
-        except Exception as exc:
-            log.error("Model %s failed: %s", model, exc)
-            self._error_counts[model] = self._error_counts.get(model, 0) + 1
-            if self.config.enable_fallback and model != self.config.fallback_model:
-                log.info("Falling back to %s", self.config.fallback_model)
-                return self.complete(
-                    prompt,
-                    task,
-                    complexity,
-                    system,
-                    messages,
-                    model_override=self.config.fallback_model,
-                )
-            raise
+        chain = [model]
+        if self.config.enable_fallback:
+            chain = list(dict.fromkeys([model, self.config.fallback_model, self.config.local_model]))
+
+        errors: List[Exception] = []
+        for name in chain:
+            if errors:
+                log.info("Falling back to %s", name)
+            start = time.monotonic()
+            try:
+                result = self._dispatch(name, messages, MODEL_REGISTRY.get(name))
+                self._record_latency(name, (time.monotonic() - start) * 1000)
+                return result
+            except Exception as exc:
+                log.error("Model %s failed: %s", name, exc)
+                self._error_counts[name] = self._error_counts.get(name, 0) + 1
+                errors.append(exc)
+        raise errors[0]
 
     def stream(
         self,
