@@ -61,7 +61,7 @@ class WasmGenerator:
         first = self._snake(screens[0].get("name", "Home"))
         files["src/lib.rs"] = (
             "use wasm_bindgen::prelude::*;\n"
-            "use web_sys::Document;\n\n"
+            "use web_sys::{Document, Element};\n\n"
             "#[wasm_bindgen(start)]\n"
             "pub fn main() {\n"
             "    let window = web_sys::window().unwrap();\n"

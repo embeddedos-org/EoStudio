@@ -111,6 +111,11 @@
   `cde` on the other left `adef` and `abf`). Each transformed delete now
   removes its own range minus the shared part, and both sites end with `af`
   (`eostudio/core/collaboration/realtime_collab.py`).
+- **The Rust WebAssembly export imports the types it uses**:
+  every `render_...` function in the `src/lib.rs` that `wasm-rust` writes takes
+  a `container: &Element`, but the file imported only `web_sys::Document`, so
+  no exported project could compile. It now imports `Element` too
+  (`eostudio/codegen/wasm.py`).
 - **Binary STL export accepts non-ASCII mesh names**: `export_stl_binary()`
   and `STLExporter.export_binary()` encoded the 80-byte header text
   (`EoStudio STL - <mesh name>`) as strict ASCII, so a mesh called `Würfel`
