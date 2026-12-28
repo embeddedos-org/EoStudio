@@ -14,6 +14,12 @@
   parent sets none, as the Devicetree Specification says); Cortex-M and
   Xtensa memory and peripheral nodes are unchanged
   (`eostudio/codegen/device_tree.py`).
+- **Dragging a timeline keyframe onto another one keeps hold of it**: while a
+  keyframe was dragged, `TimelineWidget` found it again by its time. When
+  another keyframe of the track was at that time, the widget could take that
+  one instead, and the rest of the drag moved it. Every track that starts at
+  0 s had this when its next keyframe was dragged to the start. The widget now
+  follows the keyframe itself (`eostudio/gui/widgets/timeline.py`).
 - **Memory profiling runs the script**:
   `Profiler.profile_memory_python()` passed its tracemalloc wrapper to
   `python -c` as one line joined with `;`. A `for` loop cannot follow a `;`,

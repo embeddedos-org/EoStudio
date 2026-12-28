@@ -366,14 +366,12 @@ class TimelineWidget(tk.Frame):
         dx = event.x - self._drag_start_x
         dt = dx / self._pixels_per_second
         new_time = max(0.0, self._drag_kf_original_time + dt)
-        clip = self._timeline.clips[ci]
-        clip.tracks[ti].keyframes[ki].time = new_time
-        clip.tracks[ti].keyframes.sort(key=lambda k: k.time)
-        # Re-find index after sort
-        for new_ki, kf in enumerate(clip.tracks[ti].keyframes):
-            if abs(kf.time - new_time) < 1e-6:
-                self._selected_kf = (ci, ti, new_ki)
-                break
+        keyframes = self._timeline.clips[ci].tracks[ti].keyframes
+        dragged = keyframes[ki]
+        dragged.time = new_time
+        keyframes.sort(key=lambda k: k.time)
+        # Follow the keyframe itself: another one can be at the same time.
+        self._selected_kf = (ci, ti, next(i for i, kf in enumerate(keyframes) if kf is dragged))
         self._redraw()
 
     def _on_release(self, event: tk.Event) -> None:
