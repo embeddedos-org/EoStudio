@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import bisect
 import math
 from dataclasses import dataclass, field
 from enum import Enum
@@ -133,6 +134,10 @@ class Keyframe:
         return EASING_FUNCTIONS.get(self.easing, EASING_FUNCTIONS[EasingFunction.LINEAR])
 
 
+def _keyframe_time(kf: Keyframe) -> float:
+    return kf.time
+
+
 @dataclass
 class KeyframeTrack:
     """A track of keyframes for a single property (e.g., 'opacity', 'x', 'scale')."""
@@ -148,8 +153,10 @@ class KeyframeTrack:
         bezier_points: Optional[Tuple[float, float, float, float]] = None,
     ) -> Keyframe:
         kf = Keyframe(time=time, value=value, easing=easing, bezier_points=bezier_points)
-        self.keyframes.append(kf)
-        self.keyframes.sort(key=lambda k: k.time)
+        # insort_right keeps the list sorted in O(log n) comparisons and places
+        # a keyframe after any with an equal time, as the stable sort it
+        # replaces did.
+        bisect.insort_right(self.keyframes, kf, key=_keyframe_time)
         return kf
 
     def remove_keyframe(self, index: int) -> None:
@@ -164,16 +171,21 @@ class KeyframeTrack:
         if time >= self.keyframes[-1].time:
             return self.keyframes[-1].value
 
-        for i in range(len(self.keyframes) - 1):
-            k0, k1 = self.keyframes[i], self.keyframes[i + 1]
-            if k0.time <= time <= k1.time:
-                duration = k1.time - k0.time
-                if duration == 0:
-                    return k1.value
-                t = (time - k0.time) / duration
-                eased_t = k1.get_easing_fn()(t)
-                return interpolate(k0.value, k1.value, eased_t)
-        return self.keyframes[-1].value
+        # First segment (k0, k1) with k0.time <= time <= k1.time: k1 is the
+        # first keyframe whose time is >= ``time``. The checks above put i in
+        # 1..len-1 for any ordered time; only NaN, which compares false with
+        # everything, gives 0 -- and the linear scan this replaced returned
+        # the last value for NaN, so keep that.
+        i = bisect.bisect_left(self.keyframes, time, key=_keyframe_time)
+        if i == 0:
+            return self.keyframes[-1].value
+        k0, k1 = self.keyframes[i - 1], self.keyframes[i]
+        duration = k1.time - k0.time
+        if duration == 0:
+            return k1.value
+        t = (time - k0.time) / duration
+        eased_t = k1.get_easing_fn()(t)
+        return interpolate(k0.value, k1.value, eased_t)
 
     @property
     def duration(self) -> float:

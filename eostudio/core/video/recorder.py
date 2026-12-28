@@ -155,9 +155,9 @@ class ScreenRecorder:
         self._frames = [f for f in self._frames if start <= f.timestamp <= end]
         if self._frames:
             offset = self._frames[0].timestamp
-            for f in self._frames:
+            for i, f in enumerate(self._frames):
                 f.timestamp -= offset
-                f.index = self._frames.index(f)
+                f.index = i
 
     def generate_thumbnail(self, frame_index: int = 0) -> Dict[str, Any]:
         """Generate thumbnail data from a specific frame."""
