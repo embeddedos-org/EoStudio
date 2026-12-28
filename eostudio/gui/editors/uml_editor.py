@@ -471,7 +471,14 @@ class UMLEditor(tk.Frame):
 
     def _del(self, tab: str) -> None:
         if self._sel is not None:
-            self._elements[tab].pop(self._sel)
+            idx = self._sel
+            self._elements[tab].pop(idx)
+            # Relations refer to elements by index: drop those of the deleted element, shift the later ones.
+            self._relations[tab] = [
+                {**r, "from": r["from"] - (r["from"] > idx), "to": r["to"] - (r["to"] > idx)}
+                for r in self._relations[tab]
+                if idx not in (r["from"], r["to"])
+            ]
             self._sel = None
             self._redraw(tab)
             self._clr_props()
