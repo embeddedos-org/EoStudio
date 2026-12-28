@@ -7,7 +7,7 @@ unreal (C++ Actor classes).
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Set
 
 
 class GameEngineExporter:
@@ -43,7 +43,7 @@ class GameEngineExporter:
         for s in screens:
             name = self._pascal(s.get("name", "Main"))
             comps = s.get("components", [])
-            nodes = self._godot_nodes(comps, name)
+            nodes = self._godot_nodes(comps, ".")
             files[f"scenes/{name}.tscn"] = f'[gd_scene format=3]\n\n[node name="{name}" type="Node2D"]\n{nodes}'
             files[f"scripts/{name}.gd"] = (
                 f"extends Node2D\n\n"
@@ -54,7 +54,8 @@ class GameEngineExporter:
             )
         return files
 
-    def _godot_nodes(self, components: List[Dict[str, Any]], parent: str) -> str:
+    def _godot_nodes(self, components: List[Dict[str, Any]], path: str) -> str:
+        """Nodes for *components*; *path* is their parent's path from the scene root, "." for the root itself."""
         lines: List[str] = []
         type_map = {
             "Button": "Button",
@@ -64,20 +65,31 @@ class GameEngineExporter:
             "Container": "VBoxContainer",
             "Card": "PanelContainer",
         }
+        used: Set[str] = set()
         for i, c in enumerate(components):
             ct = c.get("type", "Container")
             lb = c.get("label", c.get("text", f"Node{i}"))
             gt = type_map.get(ct, "Control")
-            node_name = self._pascal(lb) or f"{gt}{i}"
-            lines.append(f'\n[node name="{node_name}" type="{gt}" parent="."]\n')
-            if ct == "Button":
-                lines.append(f'text = "{lb}"\n')
-            elif ct in ("Text", "Input"):
-                lines.append(f'text = "{lb}"\n')
-            if ct == "Container":
-                for j, ch in enumerate(c.get("children", [])):
-                    child_lines = self._godot_nodes([ch], node_name)
-                    lines.append(child_lines)
+            # Godot does not allow . : @ / " % in a node name. It allows a backslash, but in a
+            # .tscn string that starts an escape sequence, so a name has none either.
+            base = re.sub(r'[.:@/"%\\]', "", self._pascal(lb)) or f"{gt}{i}"
+            node_name, n = base, 2
+            while node_name in used:
+                node_name, n = f"{base}_{n}", n + 1
+            used.add(node_name)
+            lines.append(f'\n[node name="{node_name}" type="{gt}" parent="{path}"]\n')
+            if ct in ("Button", "Text", "Input"):
+                text = lb.replace("\\", "\\\\").replace('"', '\\"')
+                lines.append(f'text = "{text}"\n')
+            children = c.get("children") or []
+            if not children:
+                continue
+            child_path = node_name if path == "." else f"{path}/{node_name}"
+            if ct == "Card":
+                # A PanelContainer gives every child the same area, so stack them in a box.
+                lines.append(f'\n[node name="Content" type="VBoxContainer" parent="{child_path}"]\n')
+                child_path += "/Content"
+            lines.append(self._godot_nodes(children, child_path))
         return "".join(lines)
 
     # -- Unity --------------------------------------------------------

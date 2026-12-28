@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Fixed
+- **Godot scenes keep the nesting of the design**: `GameEngineExporter` wrote
+  every node with `parent="."`, so what was inside a Container became a child
+  of the scene root and the exported VBoxContainer was empty; what was inside
+  a Card was not exported at all. Each node now names the node that holds it.
+  Two components with the same label get different node names, because Godot
+  finds a parent by name (`eostudio/codegen/game_engine.py`).
 - **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
   `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one
   size cell. The Cortex-A and RISC-V templates set `#address-cells` and
