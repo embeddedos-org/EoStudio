@@ -257,11 +257,11 @@ class TimelineWidget(tk.Frame):
         self._draw_ruler(canvas_w)
 
         # Draw tracks
-        y_offset = self.RULER_HEIGHT
+        track_y = self.RULER_HEIGHT
         for ci, clip in enumerate(self._timeline.clips):
             for ti, track in enumerate(clip.tracks):
-                track_y = y_offset + (ci * len(clip.tracks) + ti) * self.TRACK_HEIGHT
                 self._draw_track(clip, ci, track, ti, track_y, canvas_w)
+                track_y += self.TRACK_HEIGHT
 
         # Draw playhead
         playhead_x = self._time_to_x(self._current_time)
@@ -387,10 +387,11 @@ class TimelineWidget(tk.Frame):
     def _hit_test_keyframe(self, x: float, y: float) -> Optional[Tuple[int, int, int]]:
         if not self._timeline:
             return None
-        y_offset = self.RULER_HEIGHT
+        next_y = self.RULER_HEIGHT
         for ci, clip in enumerate(self._timeline.clips):
             for ti, track in enumerate(clip.tracks):
-                track_y = y_offset + (ci * len(clip.tracks) + ti) * self.TRACK_HEIGHT
+                track_y = next_y
+                next_y += self.TRACK_HEIGHT
                 ky = track_y + self.TRACK_HEIGHT / 2
                 if abs(y - ky) > self.TRACK_HEIGHT / 2:
                     continue
