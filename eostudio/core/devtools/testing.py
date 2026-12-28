@@ -400,14 +400,36 @@ class TestRunner:
         suite = TestSuite(name=suite_name)
         combined = stdout + "\n" + stderr
         pattern = re.compile(
-            r"^\s*(?P<icon>[✓✕✗●])\s+(?P<name>.+?)(?:\s+\((?P<dur>\d+)\s*m?s\))?\s*$",
+            r"^\s*(?P<icon>[✓✕✗●○✎])\s+(?P<name>.+?)(?:\s+\((?P<dur>\d+)\s*m?s\))?\s*$",
             re.MULTILINE,
         )
+        failed_names: set[str] = set()
+        headers: list[str] = []
         for m in pattern.finditer(combined):
             icon = m.group("icon")
-            status = TestStatus.PASSED if icon == "\u2713" else TestStatus.FAILED
+            name = m.group("name").strip()
+            if icon == "●":
+                # "● <describe> › <title>" heads the details of a failure
+                # that already has its ✕ line; see below.
+                headers.append(name)
+                continue
+            if icon == "✓":
+                status = TestStatus.PASSED
+            elif icon in "○✎":
+                # "○ skipped <title>" (.skip) and "✎ todo <title>" (.todo).
+                status = TestStatus.SKIPPED
+                name = re.sub(r"^(?:skipped|todo)\s+", "", name)
+            else:
+                status = TestStatus.FAILED
+                failed_names.add(name)
             dur = float(m.group("dur") or 0) / 1000.0
-            suite.add_result(TestResult(name=m.group("name").strip(), status=status, duration=dur))
+            suite.add_result(TestResult(name=name, status=status, duration=dur))
+        # A header counts only when no ✕ line names its test, as for
+        # "● Test suite failed to run" (a file that does not load).
+        for header in headers:
+            title = header.rsplit(" › ", 1)[-1]
+            if title not in failed_names:
+                suite.add_result(TestResult(name=header, status=TestStatus.FAILED))
         if not suite.tests:
             self._fallback_summary(suite, stdout, stderr)
         return suite
