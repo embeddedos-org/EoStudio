@@ -30,11 +30,13 @@ class GameEngineExporter:
 
     def _gen_godot(self, screens: List[Dict[str, Any]], app_name: str) -> Dict[str, str]:
         files: Dict[str, str] = {}
+        scenes = [self._pascal(s.get("name", "Main")) for s in screens]
+        main_scene = "Main" if "Main" in scenes else scenes[0]
         files["project.godot"] = (
             '[gd_resource type="Environment" format=3]\n\n'
             "[application]\n\n"
             f'config/name="{app_name}"\n'
-            'run/main_scene="res://scenes/Main.tscn"\n'
+            f'run/main_scene="res://scenes/{main_scene}.tscn"\n'
             'config/features=PackedStringArray("4.2")\n'
         )
 

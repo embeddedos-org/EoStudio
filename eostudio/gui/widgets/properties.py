@@ -93,7 +93,7 @@ class PropertiesPanel(tk.Frame):
                 if isinstance(val, bool):
                     self._add_check_field(key, key.replace("_", " ").title(), val)
                 elif isinstance(val, (int, float)):
-                    self._add_entry_field(key, key.replace("_", " ").title(), str(val))
+                    self._add_entry_field(key, key.replace("_", " ").title(), str(val), self._on_number_change)
                 elif isinstance(val, str):
                     self._add_entry_field(key, key.replace("_", " ").title(), val)
                 elif isinstance(val, list) and len(val) <= 5:
@@ -150,7 +150,9 @@ class PropertiesPanel(tk.Frame):
             ent.bind("<Return>", lambda e, k=key, idx=i, v=var: self._on_vec_change(k, idx, v))
             self._widgets[f"{key}_{axis}"] = ent
 
-    def _add_entry_field(self, key: str, label: str, value: str) -> None:
+    def _add_entry_field(
+        self, key: str, label: str, value: str, on_commit: Optional[Callable[[str, tk.StringVar], None]] = None
+    ) -> None:
         row = tk.Frame(self._scroll_frame, bg=self._bg)
         row.pack(fill=tk.X, padx=8, pady=1)
         self._sections.append(row)
@@ -169,7 +171,10 @@ class PropertiesPanel(tk.Frame):
             relief=tk.FLAT,
         )
         ent.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        ent.bind("<Return>", lambda e, k=key, v=var: self._fire_change(k, v.get()))
+        if on_commit is not None:
+            ent.bind("<Return>", lambda e, k=key, v=var: on_commit(k, v))
+        else:
+            ent.bind("<Return>", lambda e, k=key, v=var: self._fire_change(k, v.get()))
         self._widgets[key] = ent
 
     def _add_slider_field(self, key: str, label: str, value: float, from_: float, to: float) -> None:
@@ -265,6 +270,17 @@ class PropertiesPanel(tk.Frame):
             self._fire_change(key, (idx, val))
         except ValueError:
             pass
+
+    def _on_number_change(self, key: str, var: tk.StringVar) -> None:
+        text = var.get()
+        try:
+            value: float = int(text)
+        except ValueError:
+            try:
+                value = float(text)
+            except ValueError:
+                return
+        self._fire_change(key, value)
 
     def _on_color_change(self, key: str, var: tk.StringVar, swatch: tk.Frame) -> None:
         color = var.get()

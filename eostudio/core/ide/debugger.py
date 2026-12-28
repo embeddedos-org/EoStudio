@@ -231,11 +231,20 @@ class _DAPTransport:
     def send_request(
         self, command: str, arguments: Optional[Dict[str, Any]] = None, timeout: float = 30.0
     ) -> DAPMessage:
+        seq, event = self.post_request(command, arguments)
+        return self.wait_response(seq, event, command, timeout)
+
+    def post_request(self, command: str, arguments: Optional[Dict[str, Any]] = None) -> Tuple[int, threading.Event]:
+        """Send a request without waiting; the event is set once its response is in."""
         seq = self._next_seq()
         msg = DAPMessage(seq=seq, type="request", command=command, arguments=arguments)
         event = threading.Event()
         self._pending[seq] = event
         self._write(msg.encode())
+        return seq, event
+
+    def wait_response(self, seq: int, event: threading.Event, command: str, timeout: float = 30.0) -> DAPMessage:
+        """Wait for the response to a request sent with :meth:`post_request`."""
         if not event.wait(timeout=timeout):
             self._pending.pop(seq, None)
             return DAPMessage(
@@ -405,6 +414,7 @@ class Debugger:
         self._config: Optional[DebugConfig] = None
         self._stopped_thread_id: Optional[int] = None
         self._capabilities: Dict[str, Any] = {}
+        self._configurable = threading.Event()  # set by the adapter's "initialized" event
         self._lock = threading.Lock()
 
         # Public callbacks -- users can assign their own handlers
@@ -419,6 +429,8 @@ class Debugger:
 
     def _setup_event_handlers(self) -> None:
         assert self._transport is not None
+        configurable = self._configurable = threading.Event()
+        self._transport.on_event("initialized", lambda msg: configurable.set())
         self._transport.on_event("stopped", self._handle_stopped)
         self._transport.on_event("terminated", self._handle_terminated)
         self._transport.on_event("exited", self._handle_exited)
@@ -525,6 +537,30 @@ class Debugger:
         for file in list(self._breakpoints.keys()):
             self._send_breakpoints_for_file(file)
 
+    def _start_and_configure(self, command: str, arguments: Dict[str, Any], timeout: float = 30.0) -> bool:
+        """Send *command* (launch or attach) and configure the session.
+
+        An adapter may hold back the response until configurationDone, as
+        debugpy does. So wait for its "initialized" event, configure, and only
+        then wait for the response.
+        """
+        assert self._transport is not None
+        seq, responded = self._transport.post_request(command, arguments)
+        resp: Optional[DAPMessage] = None
+        deadline = time.monotonic() + timeout
+        while not self._configurable.wait(0.05):
+            if resp is None and responded.is_set():
+                resp = self._transport.wait_response(seq, responded, command)
+            if (resp is not None and not resp.success) or time.monotonic() >= deadline:
+                return False
+
+        self._running = True
+        self._send_all_breakpoints()
+        self._request("configurationDone")
+        if resp is None:
+            resp = self._transport.wait_response(seq, responded, command, timeout)
+        return bool(resp.success)
+
     def _do_launch(self, config: DebugConfig) -> bool:
         self._config = config
         cmd, env = _build_adapter_command(config)
@@ -566,14 +602,9 @@ class Debugger:
             launch_args["request"] = "launch"
             launch_args["MIMode"] = "gdb"
 
-        resp = self._request("launch", launch_args, timeout=30)
-        if not resp.success:
+        if not self._start_and_configure("launch", launch_args):
             self.stop()
             return False
-
-        self._running = True
-        self._send_all_breakpoints()
-        self._request("configurationDone")
         return True
 
     # -- public API (backward-compatible) ------------------------------------
@@ -623,20 +654,9 @@ class Debugger:
             self.stop()
             return False
 
-        resp = self._request(
-            "attach",
-            {
-                "type": "debugpy",
-                "request": "attach",
-            },
-        )
-        if not resp.success:
+        if not self._start_and_configure("attach", {"type": "debugpy", "request": "attach"}):
             self.stop()
             return False
-
-        self._running = True
-        self._send_all_breakpoints()
-        self._request("configurationDone")
         return True
 
     def stop(self) -> None:

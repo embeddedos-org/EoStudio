@@ -316,8 +316,14 @@ def _builtin_templates() -> List[ProjectTemplate]:
 _PROJECT_MARKERS: List[Dict[str, Any]] = [
     {"file": "Cargo.toml", "language": "rust", "framework": "cargo"},
     {"file": "go.mod", "language": "go", "framework": "go-modules"},
-    {"file": "package.json", "language": "javascript", "framework": "node"},
+    # These projects also have a package.json, so it has to come last.
+    {"file": "next.config.js", "language": "typescript", "framework": "nextjs"},
+    {"file": "next.config.mjs", "language": "typescript", "framework": "nextjs"},
+    {"file": "nuxt.config.ts", "language": "typescript", "framework": "nuxt"},
+    {"file": "svelte.config.js", "language": "typescript", "framework": "svelte"},
+    {"file": "angular.json", "language": "typescript", "framework": "angular"},
     {"file": "tsconfig.json", "language": "typescript", "framework": "node"},
+    {"file": "package.json", "language": "javascript", "framework": "node"},
     {"file": "pyproject.toml", "language": "python", "framework": "pyproject"},
     {"file": "setup.py", "language": "python", "framework": "setuptools"},
     {"file": "requirements.txt", "language": "python", "framework": "pip"},
@@ -331,11 +337,6 @@ _PROJECT_MARKERS: List[Dict[str, Any]] = [
     {"file": "mix.exs", "language": "elixir", "framework": "mix"},
     {"file": "pubspec.yaml", "language": "dart", "framework": "flutter"},
     {"file": "composer.json", "language": "php", "framework": "composer"},
-    {"file": "next.config.js", "language": "typescript", "framework": "nextjs"},
-    {"file": "next.config.mjs", "language": "typescript", "framework": "nextjs"},
-    {"file": "nuxt.config.ts", "language": "typescript", "framework": "nuxt"},
-    {"file": "svelte.config.js", "language": "typescript", "framework": "svelte"},
-    {"file": "angular.json", "language": "typescript", "framework": "angular"},
 ]
 
 

@@ -516,7 +516,8 @@ class BuildSystemManager:
                     )
                 )
 
-        return tasks
+        # A script or target of the project replaces the standard task of that name.
+        return list({t.name: t for t in tasks}.values())
 
     def run_task(self, task_name: str) -> BuildResult:
         """Run a specific named task."""

@@ -19,6 +19,14 @@ class ReactGenerator:
     - ``Link``      -> ``<Link>`` (React Router)
     """
 
+    # Names a state variable cannot take: JavaScript reserved words, plus the
+    # ``styles`` import every screen uses for its class names.
+    _RESERVED_NAMES = frozenset(
+        "await break case catch class const continue debugger default delete do else enum export extends false "
+        "finally for function if implements import in instanceof interface let new null package private protected "
+        "public return static super switch this throw true try typeof var void while with yield styles".split()
+    )
+
     def generate(
         self,
         components: List[Dict[str, Any]],
@@ -110,8 +118,9 @@ class ReactGenerator:
         )
 
     def _generate_screen(self, class_name: str, components: List[Dict[str, Any]]) -> str:
-        body = self._render_jsx(components, indent=3)
-        state_hooks = self._collect_state_hooks(components)
+        state_names = self._state_names(components)
+        body = self._render_jsx(components, 3, state_names)
+        state_hooks = self._state_hooks(state_names)
 
         return (
             "import React, { useState } from 'react';\n"
@@ -128,7 +137,7 @@ class ReactGenerator:
             f"export default {class_name};\n"
         )
 
-    def _render_jsx(self, components: List[Dict[str, Any]], indent: int) -> str:
+    def _render_jsx(self, components: List[Dict[str, Any]], indent: int, state_names: Dict[int, str]) -> str:
         lines: List[str] = []
         pad = "  " * indent
 
@@ -145,7 +154,7 @@ class ReactGenerator:
             elif ctype == "Text":
                 lines.append(f"{pad}<p>{label}</p>\n")
             elif ctype == "Input":
-                var_name = self._var_name(label)
+                var_name = state_names[id(comp)]
                 placeholder = comp.get("placeholder", label)
                 lines.append(
                     f"{pad}<input\n"
@@ -156,7 +165,7 @@ class ReactGenerator:
                     f"{pad}/>\n"
                 )
             elif ctype == "TextArea":
-                var_name = self._var_name(label)
+                var_name = state_names[id(comp)]
                 lines.append(
                     f"{pad}<textarea\n"
                     f"{pad}  className={{styles.textarea}}\n"
@@ -169,30 +178,46 @@ class ReactGenerator:
                 src = comp.get("src", "")
                 lines.append(f'{pad}<img src="{src}" alt="{label}" className={{styles.image}} />\n')
             elif ctype == "Card":
-                child_body = self._render_jsx(children, indent + 1) if children else f"{pad}  <p>{label}</p>\n"
+                child_body = (
+                    self._render_jsx(children, indent + 1, state_names) if children else f"{pad}  <p>{label}</p>\n"
+                )
                 lines.append(f"{pad}<div className={{styles.card}}>\n{child_body}{pad}</div>\n")
             elif ctype == "Container" and children:
                 direction = comp.get("direction", "column")
                 cls = "containerRow" if direction == "row" else "container"
-                child_body = self._render_jsx(children, indent + 1)
+                child_body = self._render_jsx(children, indent + 1, state_names)
                 lines.append(f"{pad}<div className={{styles.{cls}}}>\n{child_body}{pad}</div>\n")
             else:
                 lines.append(f"{pad}<p>{label}</p>\n")
 
         return "".join(lines)
 
-    def _collect_state_hooks(self, components: List[Dict[str, Any]]) -> str:
-        hooks: List[str] = []
-        for comp in components:
-            ctype = comp.get("type", "")
-            if ctype in ("Input", "TextArea"):
-                label = comp.get("label", comp.get("text", ""))
-                var_name = self._var_name(label)
-                setter = f"set{var_name[0].upper()}{var_name[1:]}"
-                hooks.append(f"  const [{var_name}, {setter}] = useState('');\n")
-            for child in comp.get("children", []):
-                hooks.append(self._collect_state_hooks([child]))
-        return "".join(hooks)
+    def _state_names(self, components: List[Dict[str, Any]]) -> Dict[int, str]:
+        """Give every input in the tree its own state variable, keyed by ``id(component)``."""
+        names: Dict[int, str] = {}
+
+        def visit(comps: List[Dict[str, Any]]) -> None:
+            for comp in comps:
+                if comp.get("type", "") in ("Input", "TextArea"):
+                    base = self._var_name(comp.get("label", comp.get("text", "")))
+                    if base in self._RESERVED_NAMES:
+                        base += "Value"
+                    elif base[0].isdigit():
+                        base = f"field{base}"
+                    name, n = base, 2
+                    while name in names.values():
+                        name, n = f"{base}{n}", n + 1
+                    names[id(comp)] = name
+                visit(comp.get("children", []))
+
+        visit(components)
+        return names
+
+    @staticmethod
+    def _state_hooks(state_names: Dict[int, str]) -> str:
+        return "".join(
+            f"  const [{name}, set{name[0].upper()}{name[1:]}] = useState('');\n" for name in state_names.values()
+        )
 
     def _generate_css(self) -> str:
         return (
