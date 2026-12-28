@@ -196,6 +196,12 @@
   wrote, and in a `.ts` file (which holds no JSX) it gave plain helpers the
   wrong return type. The annotation is now added in `.tsx` files only
   (`eostudio/core/ai/code_quality.py`).
+- **Web Launchpad C export prints large numbers in full**:
+  the exported `main.c` printed variables with `%g`, which keeps 6 significant
+  digits, so a counter showed `1e+06` from 1000000 on (on the serial port and
+  on the OLED), where the virtual board and the MicroPython program show
+  `1000000`, `1000001` and so on. It now uses `%.10g`
+  (`web/launchpad/js/cgen.js`).
 
 ## [3.1.0] - 2026-05-27
 
