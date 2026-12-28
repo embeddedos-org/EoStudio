@@ -299,4 +299,6 @@ project_path = create_project_from_template("todo-app", "./output")
 | `EoStudio simulate model.json --dt 0.01 --duration 10` | Run simulation |
 | `EoStudio dbgen schema.json --dialect postgresql -o schema.sql` | DB codegen |
 | `EoStudio ide` | Launch IDE |
+| `EoStudio dashboard` | Print the project dashboard in the terminal |
+| `EoStudio dashboard --web` | Serve the web dashboard on http://localhost:7777 |
 | `EoStudio new --template todo-app -o ./my-project` | New from template |

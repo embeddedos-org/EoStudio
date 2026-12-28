@@ -23,8 +23,8 @@ services:
     volumes:
       - ./workspace:/workspace
       - eostudio-config:/root/.eostudio
-    # WebDashboard serves from a daemon thread, so the main thread has to stay alive.
-    command: ["python3", "-c", "import threading; from eostudio.core.ui.dashboard import WebDashboard; WebDashboard('/workspace', port=7777).start(open_browser=False); threading.Event().wait()"]
+    # 0.0.0.0 is inside the container; the port is published on this machine only.
+    command: ["python3", "-m", "eostudio.cli.main", "dashboard", "/workspace", "--web", "--host", "0.0.0.0", "--port", "7777", "--no-browser"]
     depends_on:
       ollama:
         condition: service_healthy

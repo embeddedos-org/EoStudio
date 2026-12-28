@@ -170,6 +170,32 @@ def ide(path: str, port: int, theme: str):
 
 
 @cli.command()
+@click.argument("path", type=click.Path(exists=True, file_okay=False), default=".")
+@click.option("--web", is_flag=True, help="Serve the web dashboard until Ctrl+C, instead of printing it here.")
+@click.option("--host", default="127.0.0.1", show_default=True, help="Address the web dashboard listens on.")
+@click.option("--port", type=int, default=7777, show_default=True, help="Port of the web dashboard.")
+@click.option("--no-browser", is_flag=True, help="Do not open the web dashboard in a browser.")
+def dashboard(path: str, web: bool, host: str, port: int, no_browser: bool):
+    """Show the project dashboard."""
+    from eostudio.core.ui.dashboard import TerminalDashboard, WebDashboard
+
+    if not web:
+        click.echo(TerminalDashboard(workspace=path).render())
+        return
+    import threading
+
+    try:
+        WebDashboard(path, port=port, host=host).start(open_browser=not no_browser)
+    except OSError as exc:
+        raise click.ClickException(f"cannot listen on {host}:{port}: {exc}") from exc
+    try:
+        # The server runs in a daemon thread, which ends with this one.
+        threading.Event().wait()
+    except KeyboardInterrupt:
+        click.echo("Dashboard stopped.")
+
+
+@cli.command()
 @click.argument("name")
 @click.option(
     "--template",
