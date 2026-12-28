@@ -282,12 +282,16 @@ def generate_sql(schema: DatabaseSchema, dialect: str = "sqlite") -> str:
     for table in schema.tables:
         col_defs: List[str] = []
         fk_defs: List[str] = []
+        # A table may name only one PRIMARY KEY, so a key made of several
+        # columns is written once as a table constraint.
+        pk_cols = [c.name for c in table.columns if c.primary_key]
+        composite_pk = len(pk_cols) > 1
 
         for col in table.columns:
             sql_type = _map_sql_type(col.type_str, dialect)
             parts = [f"    {col.name} {sql_type}"]
 
-            if col.primary_key:
+            if col.primary_key and not composite_pk:
                 if dialect == "sqlite" and sql_type == "INTEGER":
                     parts.append("PRIMARY KEY AUTOINCREMENT")
                 elif dialect == "postgresql" and col.type_str.upper() == "SERIAL":
@@ -310,7 +314,8 @@ def generate_sql(schema: DatabaseSchema, dialect: str = "sqlite") -> str:
                 ref_table, ref_col = col.foreign_key.split(".")
                 fk_defs.append(f"    FOREIGN KEY ({col.name}) REFERENCES {ref_table}({ref_col})")
 
-        all_defs = col_defs + fk_defs
+        pk_defs = [f"    PRIMARY KEY ({', '.join(pk_cols)})"] if composite_pk else []
+        all_defs = col_defs + pk_defs + fk_defs
         lines.append(f"CREATE TABLE {table.name} (")
         lines.append(",\n".join(all_defs))
         lines.append(");\n")
