@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Tuple
 
 from eostudio.core.animation.keyframe import EasingFunction
-from eostudio.core.animation.timeline import AnimationClip, AnimationTimeline
+from eostudio.core.animation.timeline import AnimationClip, AnimationTimeline, Direction
 from eostudio.core.animation.presets import AnimationPreset, PRESETS
 
 
@@ -138,11 +138,13 @@ class ReactMotionGenerator:
             " * @param {string} preset - Animation preset name (fadeIn, slideUp, etc.)\n"
             " * @param {number} delay - Animation delay in seconds\n"
             " * @param {number} duration - Animation duration in seconds\n"
+            " * @param {number} repeat - Extra plays after the first (Infinity loops forever)\n"
+            " * @param {string} repeatType - 'loop' restarts each play, 'reverse' ping-pongs\n"
             " * @param {string} trigger - 'mount' | 'scroll' | 'hover'\n"
             " * @param {object} custom - Custom Framer Motion variants\n"
             " */\n"
             "export default function AnimatedComponent({\n"
-            "  children, preset = 'fadeIn', delay = 0, duration = 0.5,\n"
+            "  children, preset = 'fadeIn', delay = 0, duration = 0.5, repeat = 0, repeatType = 'loop',\n"
             "  trigger = 'mount', custom, className, style, ...props\n"
             "}) {\n"
             "  const animation = custom || presets[preset] || presets.fadeIn;\n"
@@ -150,7 +152,7 @@ class ReactMotionGenerator:
             "    hidden: animation.initial,\n"
             "    visible: {\n"
             "      ...animation.animate,\n"
-            "      transition: { duration, delay, ease: animation.ease || [0.25, 0.1, 0.25, 1] },\n"
+            "      transition: { duration, delay, repeat, repeatType, ease: animation.ease || [0.25, 0.1, 0.25, 1] },\n"
             "    },\n"
             "  };\n\n"
             "  const motionProps = trigger === 'scroll'\n"
@@ -330,7 +332,11 @@ class ReactMotionGenerator:
                     animate[prop] = track.keyframes[-1].value
             lines.append(f"    initial: {self._js_value(initial)},")
             lines.append(f"    animate: {self._js_value(animate)},")
-            lines.append(f"    transition: {{ duration: {clip.duration}, delay: {clip.delay} }},")
+            repeat = self._repeat(clip, infinite="Infinity")
+            repeat_str = f", repeat: {repeat}" if repeat else ""
+            if repeat and self._alternates(clip):
+                repeat_str += ", repeatType: 'reverse'"
+            lines.append(f"    transition: {{ duration: {clip.duration}, delay: {clip.delay}{repeat_str} }},")
             lines.append("  },")
 
         lines.append("};")
@@ -369,6 +375,8 @@ class ReactMotionGenerator:
             label = comp.get("label", comp.get("text", ""))
             preset = "fadeInUp"  # default
             delay = i * 0.1
+            repeat: Optional[str] = None
+            alternates = False
 
             # Find matching clip for this component
             comp_id = comp.get("id", f"comp_{i}")
@@ -376,31 +384,39 @@ class ReactMotionGenerator:
                 if clip.target_id == comp_id:
                     preset = clip.label or "fadeInUp"
                     delay = clip.delay
+                    repeat = self._repeat(clip, infinite="Infinity")
+                    alternates = self._alternates(clip)
                     break
 
+            anim_attrs = f'preset="{preset}" delay={{{delay}}}'
+            if repeat:
+                anim_attrs += f" repeat={{{repeat}}}"
+                if alternates:
+                    anim_attrs += ' repeatType="reverse"'
+
             if comp_type == "Button":
-                lines.append(f'      <AnimatedComponent preset="{preset}" delay={{{delay}}}>')
+                lines.append(f"      <AnimatedComponent {anim_attrs}>")
                 lines.append(
                     f"        <motion.button className={{styles.button}} whileHover={{{{ scale: 1.05 }}}} whileTap={{{{ scale: 0.95 }}}}>{label}</motion.button>"
                 )
                 lines.append("      </AnimatedComponent>")
             elif comp_type == "Input":
-                lines.append(f'      <AnimatedComponent preset="{preset}" delay={{{delay}}}>')
+                lines.append(f"      <AnimatedComponent {anim_attrs}>")
                 lines.append(f'        <input className={{styles.input}} placeholder="{label}" />')
                 lines.append("      </AnimatedComponent>")
             elif comp_type == "Card":
-                lines.append(f'      <AnimatedComponent preset="{preset}" delay={{{delay}}}>')
+                lines.append(f"      <AnimatedComponent {anim_attrs}>")
                 lines.append(
                     f"        <motion.div className={{styles.card}} whileHover={{{{ y: -4, boxShadow: '0 10px 30px rgba(0,0,0,0.1)' }}}}>{label}</motion.div>"
                 )
                 lines.append("      </AnimatedComponent>")
             elif comp_type == "Image":
                 src = comp.get("src", "")
-                lines.append(f'      <AnimatedComponent preset="{preset}" delay={{{delay}}}>')
+                lines.append(f"      <AnimatedComponent {anim_attrs}>")
                 lines.append(f'        <img className={{styles.image}} src="{src}" alt="{label}" />')
                 lines.append("      </AnimatedComponent>")
             else:
-                lines.append(f'      <AnimatedComponent preset="{preset}" delay={{{delay}}}>')
+                lines.append(f"      <AnimatedComponent {anim_attrs}>")
                 lines.append(f"        <p>{label}</p>")
                 lines.append("      </AnimatedComponent>")
 
@@ -483,11 +499,16 @@ class ReactMotionGenerator:
                     prop = self._to_gsap_prop(track.property_name)
                     props[prop] = track.keyframes[-1].value
 
-            props_str = ", ".join(f"{k}: {self._js_value(v)}" for k, v in props.items())
-            position = f'"-={max(0, clip.duration - 0.1)}"' if clip.delay > 0 else ""
-            lines.append(
-                f"  tl.to('{target}', {{ {props_str}, duration: {clip.duration} }}{', ' + position if position else ''});"
-            )
+            vars_ = [f"{k}: {self._js_value(v)}" for k, v in props.items()]
+            vars_.append(f"duration: {clip.duration}")
+            repeat = self._repeat(clip, infinite="-1")
+            if repeat:
+                vars_.append(f"repeat: {repeat}")
+                if self._alternates(clip):
+                    vars_.append("yoyo: true")
+            # ``clip.delay`` is the clip's start time on the timeline (see
+            # ``AnimationTimeline.sequence``), so it is the absolute position.
+            lines.append(f"  tl.to('{target}', {{ {', '.join(vars_)} }}, {clip.delay});")
 
         lines.append("")
         lines.append("  return tl;")
@@ -725,6 +746,29 @@ class ReactMotionGenerator:
         if isinstance(val, (int, float)):
             return str(val)
         return str(val)
+
+    @staticmethod
+    def _repeat(clip: AnimationClip, infinite: str) -> Optional[str]:
+        """Return the clip's repeat count as a JS literal, or None for a single play.
+
+        Both GSAP and Framer Motion count *extra* plays, so ``iterations=3`` is
+        ``repeat: 2``. ``iterations <= 0`` loops forever, matching
+        ``AnimationClip.evaluate``; the caller supplies that backend's literal.
+        """
+        if clip.iterations == 1:
+            return None
+        if clip.iterations <= 0:
+            return infinite
+        return str(clip.iterations - 1)
+
+    @staticmethod
+    def _alternates(clip: AnimationClip) -> bool:
+        """True when each repeat plays the opposite way, as ``evaluate`` does for ALTERNATE.
+
+        Only ALTERNATE is exported. REVERSE and ALTERNATE_REVERSE also need the
+        first play reversed, which this generator has never emitted.
+        """
+        return clip.direction == Direction.ALTERNATE
 
     @staticmethod
     def _component_name(name: str) -> str:

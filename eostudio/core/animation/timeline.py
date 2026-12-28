@@ -150,11 +150,22 @@ class AnimationClip:
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "AnimationClip":
+        # ``evaluate`` counts whole iterations while ``total_duration`` would
+        # multiply by a fraction, so a value like 2.5 has no single meaning.
+        # Integral values (JSON may give ``3.0``) are accepted as ints.
+        raw = data.get("iterations", 1)
+        message = f"AnimationClip iterations must be a whole number, got {raw!r}"
+        try:
+            iterations = int(raw)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(message) from None
+        if isinstance(raw, bool) or iterations != raw:
+            raise ValueError(message)
         clip = cls(
             target_id=data["target_id"],
             delay=data.get("delay", 0),
             duration=data.get("duration", 1.0),
-            iterations=data.get("iterations", 1),
+            iterations=iterations,
             direction=Direction(data.get("direction", "normal")),
             fill_mode=FillMode(data.get("fill_mode", "forwards")),
             speed=data.get("speed", 1.0),
