@@ -1,22 +1,58 @@
 name: CI
 
+# Every push and pull-request check for this repository: lint, tests,
+# coverage, security scan, and the workflow guard.
+#
+# governance/workflows.json in embeddedos-org/.github limits this repository to
+# a fixed set of workflow files; add a job to an existing file instead of
+# adding a file.
+#
+# Pull requests get CI/CD only after review. On a pull request only the
+# workflow guard runs until the pull request has an approving review from a
+# maintainer or a trusted review bot (see reusable-approval-gate.yml in
+# embeddedos-org/.github); the approval itself (pull_request_review) then
+# starts the CI/CD jobs, and later pushes to an approved pull request run them
+# again. Push and manual runs are not gated.
+#
+# The CI/CD jobs run only for pull requests into master or main (as before).
+# The pull_request trigger itself has no branch filter so that the workflow
+# guard checks every pull request.
 on:
   push:
     branches: [master, main]
   pull_request:
-    branches: [master, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A review that is not an approval starts a run whose jobs all skip; give it
+  # its own group so it never cancels a CI run that is in progress.
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'pull_request_review' && github.event.review.state != 'approved' && format('-review-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
+  # CI/CD gate: 'true' for every non-pull-request event, and for a pull
+  # request with an approving review.
+  approval:
+    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
+    # The gate reads the pull request's reviews; a called workflow cannot
+    # have more permissions than its caller grants.
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: embeddedos-org/.github/.github/workflows/reusable-approval-gate.yml@master
+
   lint:
     name: Lint & Format
+    needs: approval
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && (github.event.pull_request == null || contains(fromJSON('["master","main"]'), github.event.pull_request.base.ref))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +73,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     # NB: intentionally no `needs: lint` — test results must be reported even
     # when formatting is red (eostudio#34). Lint remains its own job.
+    needs: approval
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && (github.event.pull_request == null || contains(fromJSON('["master","main"]'), github.event.pull_request.base.ref))
     strategy:
       fail-fast: false
       matrix:
@@ -58,6 +98,10 @@ jobs:
     name: Coverage
     runs-on: ubuntu-latest
     # NB: intentionally no `needs: lint` — see Test job above (eostudio#34).
+    needs: approval
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && (github.event.pull_request == null || contains(fromJSON('["master","main"]'), github.event.pull_request.base.ref))
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -82,6 +126,10 @@ jobs:
 
   security:
     name: Security Scan
+    needs: approval
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && (github.event.pull_request == null || contains(fromJSON('["master","main"]'), github.event.pull_request.base.ref))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -100,3 +148,9 @@ jobs:
         run: pip-audit --strict .
       - name: Bandit
         run: bandit -r eostudio/ -ll --skip B101
+
+  # Fails on any workflow file that governance/workflows.json in
+  # embeddedos-org/.github does not allow. Runs on every pull request,
+  # approved or not; not again for a review.
+  workflow-guard:
+    uses: embeddedos-org/.github/.github/workflows/reusable-workflow-guard.yml@master
