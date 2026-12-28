@@ -25,6 +25,7 @@ class WebBackend(DisplayBackend):
         self._draw_queue: List[Dict[str, Any]] = []
         self._pending_events: List[InputEvent] = []
         self._window_configs: Dict[int, WindowConfig] = {}
+        self._next_window_id: int = 1
         self._timers: Dict[int, Any] = {}
         self._next_timer_id: int = 1
 
@@ -75,7 +76,8 @@ class WebBackend(DisplayBackend):
         return True
 
     def create_window(self, config: WindowConfig) -> int:
-        wid = len(self._window_configs) + 1
+        wid = self._next_window_id
+        self._next_window_id += 1
         self._window_configs[wid] = config
         self._windows[wid] = config
         self._send(
