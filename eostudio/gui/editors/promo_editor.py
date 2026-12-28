@@ -22,6 +22,7 @@ GUI_AVAILABLE = True
 
 
 import json
+import re
 import tkinter as tk
 import tkinter.ttk as ttk
 import tkinter.filedialog as filedialog
@@ -39,6 +40,14 @@ from eostudio.core.video.promo_templates import (
 from eostudio.core.video.export import VideoExporter, ExportConfig, ExportFormat, ExportPreset, PRESET_SIZES
 from eostudio.core.video.recorder import ScreenRecorder, RecordingConfig
 from eostudio.gui.widgets.timeline import TimelineWidget
+
+
+def _tk_color(color: str) -> str:
+    """Convert a CSS rgb()/rgba() colour to the #rrggbb form Tk needs; Tk has no alpha, so it is dropped."""
+    match = re.fullmatch(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,[^)]*)?\)", color.strip())
+    if not match:
+        return color
+    return "#" + "".join(f"{min(255, int(channel)):02x}" for channel in match.groups())
 
 
 class PromoEditor(tk.Frame):
@@ -306,7 +315,7 @@ class PromoEditor(tk.Frame):
 
             if layer_data["type"] == "text":
                 font_size = max(8, int(content.get("font_size", 24) * scale * 0.4))
-                color = content.get("color", "#ffffff")
+                color = _tk_color(content.get("color", "#ffffff"))
                 self._preview.create_text(
                     lx,
                     ly,
