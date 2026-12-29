@@ -140,6 +140,7 @@ class PrototypePlayer:
         screens_json = json.dumps({sid: s.to_dict() for sid, s in self.screens.items()})
         transitions_json = json.dumps([t.to_dict() for t in self.transitions])
         interactions_json = json.dumps(self.interactions.to_dict())
+        frames_json = json.dumps(self.DEVICE_FRAMES)
 
         return f"""<!DOCTYPE html>
 <html lang="en">
@@ -150,9 +151,9 @@ class PrototypePlayer:
 <style>
   * {{ margin: 0; padding: 0; box-sizing: border-box; }}
   body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-         display: flex; justify-content: center; align-items: center;
+         display: flex; justify-content: center; justify-content: safe center; align-items: center;
          min-height: 100vh; background: #1a1a2e; }}
-  .device-frame {{ width: 390px; height: 844px; background: #fff;
+  .device-frame {{ width: 390px; height: 844px; flex-shrink: 0; background: #fff;
                    border-radius: 44px; overflow: hidden; position: relative;
                    box-shadow: 0 25px 50px rgba(0,0,0,0.4); }}
   .screen {{ position: absolute; top: 0; left: 0; width: 100%; height: 100%;
@@ -178,6 +179,7 @@ class PrototypePlayer:
 const screens = {screens_json};
 const transitions = {transitions_json};
 const interactions = {interactions_json};
+const deviceFrames = {frames_json};
 let currentScreen = Object.keys(screens)[0];
 let history = [];
 
@@ -185,6 +187,10 @@ function renderScreen(screenId) {{
   const container = document.getElementById('screen-container');
   const screen = screens[screenId];
   if (!screen) return;
+  const frame = deviceFrames[screen.device_frame] || deviceFrames.iphone_14;
+  const device = document.getElementById('device');
+  device.style.width = `${{frame.width}}px`;
+  device.style.height = `${{frame.height}}px`;
   container.innerHTML = '';
   const div = document.createElement('div');
   div.className = 'screen entering';

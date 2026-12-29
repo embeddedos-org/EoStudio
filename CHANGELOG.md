@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Fixed
+- **Exported prototypes have the size of the chosen device**:
+  `PrototypePlayer.export_html()` drew every screen in a 390 x 844 frame, so a
+  prototype made for an iPad, a desktop or another phone was cut off or had the
+  wrong shape in the browser. The page now gives the frame the size of each
+  screen's `device_frame`, and no longer shrinks it in a narrow window
+  (`eostudio/core/prototyping/player.py`).
 - **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
   `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one
   size cell. The Cortex-A and RISC-V templates set `#address-cells` and
