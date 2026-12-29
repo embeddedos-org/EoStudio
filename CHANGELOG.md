@@ -12,6 +12,15 @@
   unparseable (#157). Every interpolated value is now escaped, and forbidden
   code points in text or attributes are replaced with U+FFFD so the loss is
   visible (`eostudio/formats/svg.py`).
+- **Spring sampling includes the last frame**:
+  `SpringSimulator.sample()`, `evaluate()` and `estimated_duration()` added
+  `1 / fps` to a float clock and compared it with the requested time. The sum
+  drifts, so the number of steps depended on rounding: `sample(1.0, fps=60)`
+  returned 60 frames ending at 0.983 s instead of 61 ending at 1.0 s,
+  `evaluate(1.0)` took 121 steps at 120 steps per second, and
+  `estimated_duration()` could step past `max_time`. The loops now count whole
+  steps and compute each frame time from its index
+  (`eostudio/core/animation/spring.py`).
 - **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
   `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one
   size cell. The Cortex-A and RISC-V templates set `#address-cells` and
@@ -23,6 +32,12 @@
   parent sets none, as the Devicetree Specification says); Cortex-M and
   Xtensa memory and peripheral nodes are unchanged
   (`eostudio/codegen/device_tree.py`).
+- **Dragging a timeline keyframe onto another one keeps hold of it**: while a
+  keyframe was dragged, `TimelineWidget` found it again by its time. When
+  another keyframe of the track was at that time, the widget could take that
+  one instead, and the rest of the drag moved it. Every track that starts at
+  0 s had this when its next keyframe was dragged to the start. The widget now
+  follows the keyframe itself (`eostudio/gui/widgets/timeline.py`).
 - **Memory profiling runs the script**:
   `Profiler.profile_memory_python()` passed its tracemalloc wrapper to
   `python -c` as one line joined with `;`. A `for` loop cannot follow a `;`,
@@ -120,6 +135,11 @@
   `cde` on the other left `adef` and `abf`). Each transformed delete now
   removes its own range minus the shared part, and both sites end with `af`
   (`eostudio/core/collaboration/realtime_collab.py`).
+- **The Rust WebAssembly export imports the types it uses**:
+  every `render_...` function in the `src/lib.rs` that `wasm-rust` writes takes
+  a `container: &Element`, but the file imported only `web_sys::Document`, so
+  no exported project could compile. It now imports `Element` too
+  (`eostudio/codegen/wasm.py`).
 - **Binary STL export accepts non-ASCII mesh names**: `export_stl_binary()`
   and `STLExporter.export_binary()` encoded the 80-byte header text
   (`EoStudio STL - <mesh name>`) as strict ASCII, so a mesh called `Würfel`
@@ -205,6 +225,13 @@
   wrote, and in a `.ts` file (which holds no JSX) it gave plain helpers the
   wrong return type. The annotation is now added in `.tsx` files only
   (`eostudio/core/ai/code_quality.py`).
+- **GitLab CI export lists job names under `needs`**:
+  `PipelineBuilder` names each GitLab job `<stage>:<step>`, but wrote the
+  names of the stages a stage depends on under `needs`. GitLab expects job
+  names there, so any exported pipeline with a stage dependency was rejected
+  as an undefined need. `needs` now lists every job of each stage the stage
+  depends on, and `needs: []` when those stages have no jobs
+  (`eostudio/core/devtools/cicd.py`).
 
 ## [3.1.0] - 2026-05-27
 

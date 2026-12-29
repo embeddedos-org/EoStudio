@@ -257,11 +257,11 @@ class TimelineWidget(tk.Frame):
         self._draw_ruler(canvas_w)
 
         # Draw tracks
-        y_offset = self.RULER_HEIGHT
+        track_y = self.RULER_HEIGHT
         for ci, clip in enumerate(self._timeline.clips):
             for ti, track in enumerate(clip.tracks):
-                track_y = y_offset + (ci * len(clip.tracks) + ti) * self.TRACK_HEIGHT
                 self._draw_track(clip, ci, track, ti, track_y, canvas_w)
+                track_y += self.TRACK_HEIGHT
 
         # Draw playhead
         playhead_x = self._time_to_x(self._current_time)
@@ -366,14 +366,12 @@ class TimelineWidget(tk.Frame):
         dx = event.x - self._drag_start_x
         dt = dx / self._pixels_per_second
         new_time = max(0.0, self._drag_kf_original_time + dt)
-        clip = self._timeline.clips[ci]
-        clip.tracks[ti].keyframes[ki].time = new_time
-        clip.tracks[ti].keyframes.sort(key=lambda k: k.time)
-        # Re-find index after sort
-        for new_ki, kf in enumerate(clip.tracks[ti].keyframes):
-            if abs(kf.time - new_time) < 1e-6:
-                self._selected_kf = (ci, ti, new_ki)
-                break
+        keyframes = self._timeline.clips[ci].tracks[ti].keyframes
+        dragged = keyframes[ki]
+        dragged.time = new_time
+        keyframes.sort(key=lambda k: k.time)
+        # Follow the keyframe itself: another one can be at the same time.
+        self._selected_kf = (ci, ti, next(i for i, kf in enumerate(keyframes) if kf is dragged))
         self._redraw()
 
     def _on_release(self, event: tk.Event) -> None:
@@ -387,10 +385,11 @@ class TimelineWidget(tk.Frame):
     def _hit_test_keyframe(self, x: float, y: float) -> Optional[Tuple[int, int, int]]:
         if not self._timeline:
             return None
-        y_offset = self.RULER_HEIGHT
+        next_y = self.RULER_HEIGHT
         for ci, clip in enumerate(self._timeline.clips):
             for ti, track in enumerate(clip.tracks):
-                track_y = y_offset + (ci * len(clip.tracks) + ti) * self.TRACK_HEIGHT
+                track_y = next_y
+                next_y += self.TRACK_HEIGHT
                 ky = track_y + self.TRACK_HEIGHT / 2
                 if abs(y - ky) > self.TRACK_HEIGHT / 2:
                     continue

@@ -126,10 +126,11 @@ class SpringSimulator:
         """Evaluate spring position at a specific time from start."""
         sim = SpringSimulator(self.from_value, self.to_value, self.config)
         dt = 1.0 / steps_per_second
-        t = 0.0
-        while t < time:
+        # Count whole steps instead of adding dt to a float clock: the summed
+        # clock drifts, which adds or drops a step (1.0 s at 120/s ran 121).
+        steps = math.ceil(time * steps_per_second - 1e-9)
+        for _ in range(max(0, steps)):
             sim.step(dt)
-            t += dt
             if sim.at_rest:
                 break
         return sim.position
@@ -139,13 +140,14 @@ class SpringSimulator:
         samples = []
         sim = SpringSimulator(self.from_value, self.to_value, self.config)
         dt = 1.0 / fps
-        t = 0.0
-        while t <= duration:
-            samples.append((t, sim.position))
+        # Frame times come from the frame index so the frame at ``duration``
+        # is not lost to float drift (1.0 s at 60 fps ended at 0.983 s).
+        frames = math.floor(duration * fps + 1e-9)
+        for i in range(frames + 1):
+            samples.append((i / fps, sim.position))
             sim.step(dt)
-            t += dt
             if sim.at_rest:
-                samples.append((t, sim.position))
+                samples.append(((i + 1) / fps, sim.position))
                 break
         return samples
 
@@ -153,12 +155,11 @@ class SpringSimulator:
         """Estimate how long the spring takes to settle."""
         sim = SpringSimulator(self.from_value, self.to_value, self.config)
         dt = 1.0 / steps_per_second
-        t = 0.0
-        while t < max_time:
+        steps = math.ceil(max_time * steps_per_second - 1e-9)
+        for i in range(steps):
             sim.step(dt)
-            t += dt
             if sim.at_rest:
-                return t
+                return (i + 1) / steps_per_second
         return max_time
 
 

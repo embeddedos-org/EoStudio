@@ -300,8 +300,8 @@ class PluginMarketplace:
             try:
                 data = json.loads(manifest_path.read_text())
                 for item in data:
-                    p = MarketplacePlugin(**{k: v for k, v in item.items() if k != "category"})
-                    p.category = PluginCategory(item.get("category", "productivity"))
+                    category = PluginCategory(item.get("category", "productivity"))
+                    p = MarketplacePlugin(**{**item, "category": category})
                     self._installed[p.id] = p
             except Exception as exc:
                 log.warning("Failed to load installed plugins: %s", exc)

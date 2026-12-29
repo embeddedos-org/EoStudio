@@ -1,0 +1,37 @@
+{
+  "id": "my_board",
+  "name": "My MicroPython board",
+  "chip": "MCU",
+  "runtime": "micropython",
+  "usb": [{ "usbVendorId": 11914 }],
+  "led": "LED",
+  "firmware": {
+    "url": "https://micropython.org/download/",
+    "steps": [
+      "Install MicroPython on the board as its maker documents.",
+      "Plug the board in, click Connect and choose its port."
+    ]
+  },
+  "layout": {
+    "style": "pico",
+    "width": 24,
+    "length": 52,
+    "left": ["P0", "P1", "P2", "P3", "GND", "P4", "P5"],
+    "right": ["3V3", "GND", "A0", "A1", "P6", "P7", "LED"]
+  },
+  "pins": {
+    "P0": { "id": 0, "caps": ["in", "out", "pwm"] },
+    "P1": { "id": 1, "caps": ["in", "out", "pwm"] },
+    "P2": { "id": 2, "caps": ["in", "out", "pwm"] },
+    "P3": { "id": 3, "caps": ["in", "out", "pwm"] },
+    "P4": { "id": 4, "caps": ["in", "out"] },
+    "P5": { "id": 5, "caps": ["in", "out"] },
+    "P6": { "id": 6, "caps": ["in"] },
+    "P7": { "id": 7, "caps": ["in"] },
+    "A0": { "id": 26, "caps": ["in", "adc"] },
+    "A1": { "id": 27, "caps": ["in", "adc"] },
+    "LED": { "id": "LED", "caps": ["out"] },
+    "3V3": { "caps": [] },
+    "GND": { "caps": [] }
+  }
+}

@@ -11,3 +11,7 @@ target/
 
 # Python build artifacts
 *.egg-info/
+
+# RP2040 boot ROM for the launchpad chip emulator: kept out of the repository
+# until its licence for use outside an RP2040 is decided (see vendor/README.txt).
+web/launchpad/vendor/rp2040-bootrom.js
