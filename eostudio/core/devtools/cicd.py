@@ -231,10 +231,18 @@ class PipelineBuilder:
                 lines.append(f"  {key}: {value}")
             lines.append("")
 
-        # Jobs
+        # Jobs. GitLab's ``needs`` lists job names, not stage names, so a
+        # stage that depends on another one needs every job of that stage.
+        def _job_name(stage: PipelineStage, step: PipelineStep) -> str:
+            return f"{stage.name}:{step.name}".replace(" ", "_").replace("/", "_").lower()
+
+        stage_jobs: Dict[str, List[str]] = {
+            stage.name: [_job_name(stage, step) for step in stage.steps] for stage in pipeline.stages
+        }
+
         for stage in pipeline.stages:
             for step in stage.steps:
-                job_name = f"{stage.name}:{step.name}".replace(" ", "_").replace("/", "_").lower()
+                job_name = _job_name(stage, step)
                 lines.append(f"{job_name}:")
                 lines.append(f"  stage: {stage.name}")
 
@@ -251,9 +259,10 @@ class PipelineBuilder:
                         lines.append(f"    {ek}: {ev}")
 
                 if stage.depends_on:
-                    lines.append("  needs:")
-                    for dep in stage.depends_on:
-                        lines.append(f"    - {dep}")
+                    needed = [job for dep in stage.depends_on for job in stage_jobs.get(dep, [dep])]
+                    lines.append("  needs:" if needed else "  needs: []")
+                    for needed_job in needed:
+                        lines.append(f"    - {needed_job}")
 
                 if step.condition:
                     lines.append("  rules:")
