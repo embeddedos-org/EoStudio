@@ -381,7 +381,9 @@ class SimulationEditor(tk.Frame):
     def _del_block(self) -> None:
         if self._sel is not None:
             idx = self._sel
-            self._conns = [(f, t) for f, t in self._conns if f != idx and t != idx]
+            # Wires and signals refer to blocks by index, so everything after the deleted block moves down one.
+            self._conns = [(f - (f > idx), t - (t > idx)) for f, t in self._conns if f != idx and t != idx]
+            self._sim_data = {i - (i > idx): data for i, data in self._sim_data.items() if i != idx}
             self._blocks.pop(idx)
             self._sel = None
             self._redraw()

@@ -2,8 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
+
+
+def _literal(text: str) -> str:
+    """Return *text* as a Python string literal in double quotes; JSON escapes are valid Python."""
+    return json.dumps(text, ensure_ascii=False)
 
 
 @dataclass
@@ -85,7 +92,7 @@ class DemoTemplate:
             "",
             "",
             f"class {self._class_name}(Scene):",
-            f'    """Product demo for {self.product_name}."""',
+            f"    {_literal(f'Product demo for {self.product_name}.')}",
             "",
             "    def construct(self):",
             f'        self.camera.background_color = "{self.background_color}"',
@@ -93,13 +100,13 @@ class DemoTemplate:
         ]
 
         for i, scene in enumerate(self.scenes):
-            lines.append(f"        # --- Scene {i + 1}: {scene.title} ---")
+            lines.append(f"        # --- Scene {i + 1}: {' '.join(scene.title.split())} ---")
 
             if i == 0:
                 # Intro: Product name reveal
                 lines.extend(
                     [
-                        f'        title = Text("{self.product_name}", font_size=72, color=WHITE)',
+                        f"        title = Text({_literal(self.product_name)}, font_size=72, color=WHITE)",
                         f"        title.set_weight(BOLD)",
                         f"        self.play(Write(title), run_time=1.5)",
                     ]
@@ -107,7 +114,7 @@ class DemoTemplate:
                 if scene.description:
                     lines.extend(
                         [
-                            f'        subtitle = Text("{scene.description}", font_size=28, color=GRAY)',
+                            f"        subtitle = Text({_literal(scene.description)}, font_size=28, color=GRAY)",
                             f"        subtitle.next_to(title, DOWN, buff=0.5)",
                             f"        self.play(FadeIn(subtitle), run_time=0.8)",
                         ]
@@ -120,7 +127,7 @@ class DemoTemplate:
                 # Feature scene with title
                 lines.extend(
                     [
-                        f'        scene_title = Text("{scene.title}", font_size=48, color=WHITE)',
+                        f"        scene_title = Text({_literal(scene.title)}, font_size=48, color=WHITE)",
                         f"        scene_title.set_weight(BOLD)",
                         f"        scene_title.to_edge(UP, buff=0.5)",
                         f"        self.play(FadeIn(scene_title), run_time=0.5)",
@@ -132,7 +139,7 @@ class DemoTemplate:
                     lines.extend(
                         [
                             f"        code_{j} = Code(",
-                            f'            code="""{ts.text}""",',
+                            f"            code={_literal(ts.text)},",
                             f'            language="typescript",',
                             f"            font_size=16,",
                             f'            background="rectangle",',
@@ -152,7 +159,7 @@ class DemoTemplate:
                     }.get(t.effect, "FadeIn")
                     lines.extend(
                         [
-                            f'        transition_text = Text("{t.to_state}", font_size=24, color=GRAY)',
+                            f"        transition_text = Text({_literal(t.to_state)}, font_size=24, color=GRAY)",
                             f"        self.play({effect_fn}(transition_text), run_time={t.duration})",
                         ]
                     )
@@ -189,7 +196,8 @@ class DemoTemplate:
 
     @property
     def _class_name(self) -> str:
-        return "".join(w.capitalize() for w in self.product_name.split()) + "Demo"
+        name = "".join(w.capitalize() for w in re.split(r"\W+", self.product_name)) + "Demo"
+        return name if name[0].isalpha() else f"Demo{name}"
 
 
 def create_quick_demo(product_name: str, features: List[str], url: str = "") -> DemoTemplate:

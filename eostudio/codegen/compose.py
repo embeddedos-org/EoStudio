@@ -140,11 +140,15 @@ class ComposeGenerator:
             children = comp.get("children", [])
 
             if ctype == "Button":
-                lines.append(f'{pad}Button(onClick = {{ /* TODO */ }}) {{\n{pad}    Text("{label}")\n{pad}}}\n')
+                lines.append(
+                    f'{pad}Button(onClick = {{ /* TODO */ }}) {{\n{pad}    Text("{self._kotlin_escape(label)}")\n{pad}}}\n'
+                )
             elif ctype == "Heading":
-                lines.append(f'{pad}Text("{label}", style = MaterialTheme.typography.headlineMedium)\n')
+                lines.append(
+                    f'{pad}Text("{self._kotlin_escape(label)}", style = MaterialTheme.typography.headlineMedium)\n'
+                )
             elif ctype == "Text":
-                lines.append(f'{pad}Text("{label}")\n')
+                lines.append(f'{pad}Text("{self._kotlin_escape(label)}")\n')
             elif ctype == "Input":
                 var_name = self._var_name(label)
                 placeholder = comp.get("placeholder", label)
@@ -152,7 +156,7 @@ class ComposeGenerator:
                     f"{pad}OutlinedTextField(\n"
                     f"{pad}    value = {var_name},\n"
                     f"{pad}    onValueChange = {{ {var_name} = it }},\n"
-                    f'{pad}    label = {{ Text("{placeholder}") }},\n'
+                    f'{pad}    label = {{ Text("{self._kotlin_escape(placeholder)}") }},\n'
                     f"{pad}    modifier = Modifier.fillMaxWidth()\n"
                     f"{pad})\n"
                 )
@@ -162,7 +166,7 @@ class ComposeGenerator:
                     f"{pad}OutlinedTextField(\n"
                     f"{pad}    value = {var_name},\n"
                     f"{pad}    onValueChange = {{ {var_name} = it }},\n"
-                    f'{pad}    label = {{ Text("{label}") }},\n'
+                    f'{pad}    label = {{ Text("{self._kotlin_escape(label)}") }},\n'
                     f"{pad}    maxLines = 5,\n"
                     f"{pad}    modifier = Modifier.fillMaxWidth()\n"
                     f"{pad})\n"
@@ -172,7 +176,9 @@ class ComposeGenerator:
                 lines.append(f"{pad}// Image: {src}\n")
             elif ctype == "Card":
                 child_body = (
-                    self._render_composables(children, indent + 4) if children else f'{pad}    Text("{label}")\n'
+                    self._render_composables(children, indent + 4)
+                    if children
+                    else f'{pad}    Text("{self._kotlin_escape(label)}")\n'
                 )
                 lines.append(
                     f"{pad}Card(modifier = Modifier.fillMaxWidth()) {{\n"
@@ -190,7 +196,7 @@ class ComposeGenerator:
                     f"{pad}{wrapper}(\n{pad}    {arr} = Arrangement.spacedBy(8.dp)\n{pad}) {{\n{child_body}{pad}}}\n"
                 )
             else:
-                lines.append(f'{pad}Text("{label}")\n')
+                lines.append(f'{pad}Text("{self._kotlin_escape(label)}")\n')
 
         return "".join(lines)
 
@@ -205,6 +211,24 @@ class ComposeGenerator:
             for child in comp.get("children", []):
                 lines.append(self._collect_state_vars([child]))
         return "".join(lines)
+
+    @staticmethod
+    def _kotlin_escape(text: Any) -> str:
+        """Escape a value for use inside a Kotlin double-quoted literal.
+
+        Accepts any value. Non-string inputs are rendered with ``str()`` first,
+        matching the behaviour of the f-string interpolation this replaced, so
+        a numeric or ``None`` label still generates rather than raising.
+        """
+        return (
+            str(text)
+            .replace("\\", "\\\\")
+            .replace('"', '\\"')
+            .replace("$", "\\$")
+            .replace("\r\n", "\\n")
+            .replace("\n", "\\n")
+            .replace("\r", "\\n")
+        )
 
     @staticmethod
     def _class_name(name: str) -> str:

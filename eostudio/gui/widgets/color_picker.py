@@ -217,10 +217,11 @@ class ColorPicker(tk.Frame):
             return
         self._updating = True
         r, g, b = colorsys.hsv_to_rgb(self._hue, self._sat, self._val)
-        self._r_var.set(int(r * 255))
-        self._g_var.set(int(g * 255))
-        self._b_var.set(int(b * 255))
-        self._current_color = "#{:02x}{:02x}{:02x}".format(int(r * 255), int(g * 255), int(b * 255))
+        red, green, blue = round(r * 255), round(g * 255), round(b * 255)
+        self._r_var.set(red)
+        self._g_var.set(green)
+        self._b_var.set(blue)
+        self._current_color = "#{:02x}{:02x}{:02x}".format(red, green, blue)
         self._hex_var.set(self._current_color)
         self._current_swatch.config(bg=self._current_color)
         self._draw_wheel()
