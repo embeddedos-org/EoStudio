@@ -3,6 +3,15 @@
 ## [Unreleased]
 
 ### Fixed
+- **Exported SVG is well-formed for any shape values**: `SVGExporter`
+  wrote attribute values (`fill`, `stroke`, coordinates, `width`/`height`)
+  into the markup unescaped, so a value such as `"/><script>…` closed the
+  attribute and injected elements (#115). Text content was escaped, but XML
+  1.0-forbidden code points (C0 controls other than tab/LF/CR, lone
+  surrogates, U+FFFE/U+FFFF) have no escaped form and still made the file
+  unparseable (#157). Every interpolated value is now escaped, and forbidden
+  code points in text or attributes are replaced with U+FFFD so the loss is
+  visible (`eostudio/formats/svg.py`).
 - **Spring sampling includes the last frame**:
   `SpringSimulator.sample()`, `evaluate()` and `estimated_duration()` added
   `1 / fps` to a float clock and compared it with the requested time. The sum
