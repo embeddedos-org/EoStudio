@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import builtins
 import json
-from typing import Any, Dict, List, Optional
+import re
+from typing import Any, Dict, List, Optional, Set
 
 
 class WebAppGenerator:
@@ -902,6 +904,7 @@ class WebAppGenerator:
 
         # -- app/models.py ----------------------------------------------
         model_classes: List[str] = []
+        datetime_names: Set[str] = set()
         for model in models:
             mname = self._pascal(model.get("name", "Item"))
             fields = model.get("fields", [])
@@ -909,12 +912,20 @@ class WebAppGenerator:
             for field in fields:
                 fname = field.get("name", "value")
                 ftype = field.get("type", "str")
+                type_names = set(re.findall(r"[A-Za-z_]\w*", ftype))
+                used_datetime_names = type_names & {"date", "datetime"}
+                if not all(hasattr(builtins, name) for name in type_names - used_datetime_names):
+                    # Not a type models.py can name, e.g. "text": store it as a string, like the other backends.
+                    ftype = "str"
+                else:
+                    datetime_names |= used_datetime_names
                 field_lines.append(f"    {fname}: {ftype}")
             body = "\n".join(field_lines) if field_lines else "    pass"
             model_classes.append(f"\n\nclass {mname}(BaseModel):\n{body}\n")
 
         files["backend/app/models.py"] = (
-            "from pydantic import BaseModel\n"
+            (f"from datetime import {', '.join(sorted(datetime_names))}\n\n" if datetime_names else "")
+            + "from pydantic import BaseModel\n"
             + "".join(model_classes)
             + ("\n\nclass Item(BaseModel):\n    id: int\n    name: str\n" if not models else "")
         )
