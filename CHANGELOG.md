@@ -3,6 +3,15 @@
 ## [Unreleased]
 
 ### Fixed
+- **Spring sampling includes the last frame**:
+  `SpringSimulator.sample()`, `evaluate()` and `estimated_duration()` added
+  `1 / fps` to a float clock and compared it with the requested time. The sum
+  drifts, so the number of steps depended on rounding: `sample(1.0, fps=60)`
+  returned 60 frames ending at 0.983 s instead of 61 ending at 1.0 s,
+  `evaluate(1.0)` took 121 steps at 120 steps per second, and
+  `estimated_duration()` could step past `max_time`. The loops now count whole
+  steps and compute each frame time from its index
+  (`eostudio/core/animation/spring.py`).
 - **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
   `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one
   size cell. The Cortex-A and RISC-V templates set `#address-cells` and
