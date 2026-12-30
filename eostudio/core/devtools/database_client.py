@@ -10,6 +10,7 @@ import sqlite3
 import time
 import uuid
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -167,6 +168,18 @@ class DatabaseClient:
             return "`" + name.replace("`", "``") + "`"
         # SQLite and PostgreSQL: double-quoted identifier, "" is an escaped quote
         return '"' + name.replace('"', '""') + '"'
+
+    def _sql_literal(self, value: Any) -> str:
+        """Write a query result value as a literal of the configured dialect."""
+        if value is None:
+            return "NULL"
+        if isinstance(value, (int, float, Decimal)):
+            return str(value)
+        if isinstance(value, (bytes, bytearray, memoryview)):
+            digits = bytes(value).hex()
+            return f"'\\x{digits}'" if self.config.db_type == DatabaseType.POSTGRESQL else f"X'{digits}'"
+        # Strings, and what drivers return for dates, times, UUIDs and the like.
+        return "'" + str(value).replace("'", "''") + "'"
 
     # ------------------------------------------------------------------
     # Connection management
@@ -553,10 +566,7 @@ class DatabaseClient:
             qt = self._quote_ident(table)
             qcols = ", ".join(self._quote_ident(c) for c in result.columns)
             for row in result.rows:
-                vals = ", ".join(
-                    "'" + v.replace("'", "''") + "'" if isinstance(v, str) else "NULL" if v is None else str(v)
-                    for v in row
-                )
+                vals = ", ".join(self._sql_literal(v) for v in row)
                 lines.append(
                     f"INSERT INTO {qt} ({qcols}) VALUES ({vals});"  # nosec B608 -- idents quoted, literals escaped
                 )
