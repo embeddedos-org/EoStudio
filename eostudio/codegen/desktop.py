@@ -1175,9 +1175,9 @@ class DesktopAppGenerator:
         return (
             "import org.jetbrains.compose.desktop.application.dsl.TargetFormat\n\n"
             "plugins {\n"
-            '    kotlin("jvm")\n'
-            '    id("org.jetbrains.compose")\n'
-            '    id("org.jetbrains.kotlin.plugin.compose")\n'
+            '    kotlin("jvm") version "2.0.0"\n'
+            '    id("org.jetbrains.compose") version "1.6.11"\n'
+            '    id("org.jetbrains.kotlin.plugin.compose") version "2.0.0"\n'
             "}\n\n"
             'group = "com.EoStudio"\nversion = "1.0.0"\n\n'
             "repositories {\n    mavenCentral()\n"
