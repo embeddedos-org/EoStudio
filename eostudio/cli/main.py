@@ -621,6 +621,8 @@ def docker(action: str, path: str, tag: str, container: str):
 @click.argument("command")
 def remote(host: str, user: str, port: int, key: str, command: str):
     """Execute a command on a remote host via SSH."""
+    import getpass
+
     from eostudio.core.devtools.remote import (
         RemoteConfig,
         RemoteConnection,
@@ -628,21 +630,21 @@ def remote(host: str, user: str, port: int, key: str, command: str):
     )
 
     config = RemoteConfig(
-        remote_type=RemoteType.SSH,
+        type=RemoteType.SSH,
         host=host,
-        user=user,
+        username=user or getpass.getuser(),
         port=port,
-        key_path=key,
+        key_path=key or "",
     )
 
     conn = RemoteConnection(config)
-    result = conn.execute(command)
-
-    if result.stdout:
-        click.echo(result.stdout)
-    if result.stderr:
-        click.echo(result.stderr, err=True)
-    raise SystemExit(result.exit_code)
+    if not conn.connect():
+        raise click.ClickException(f"cannot connect to {config.username}@{host}:{port} over SSH")
+    # execute() returns only the output; the command's error text and exit code matter here too.
+    result = conn._run_remote(command)
+    click.echo(result.stdout, nl=False)
+    click.echo(result.stderr, nl=False, err=True)
+    raise SystemExit(result.returncode)
 
 
 @cli.command()
