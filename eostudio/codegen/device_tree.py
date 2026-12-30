@@ -184,7 +184,7 @@ class DeviceTreeGenerator:
         )
         cpu_info = tmpl.get("cpu", {})
         cpu_compat = config.get("cpu", cpu_info.get("compatible", "arm,cortex-m4"))
-        clock_hz = config.get("clock_mhz", 168) * 1_000_000
+        clock_hz = round(config.get("clock_mhz", 168) * 1_000_000)  # 62.5 is a valid clock_mhz
         cpu_props: Dict[str, Any] = {"device_type": "cpu", "clock-frequency": clock_hz}
         if "riscv,isa" in cpu_info:
             cpu_props["riscv,isa"] = cpu_info["riscv,isa"]
