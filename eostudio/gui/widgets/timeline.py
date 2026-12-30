@@ -402,10 +402,12 @@ class TimelineWidget(tk.Frame):
     def _add_keyframe_at_cursor(self) -> None:
         if not self._timeline or not self._timeline.clips:
             return
-        clip = self._timeline.clips[0]
+        ci, ti = self._selected_kf[:2] if self._selected_kf else (0, 0)
+        clip = self._timeline.clips[ci]
         if clip.tracks:
-            track = clip.tracks[0]
+            track = clip.tracks[ti]
             easing = EasingFunction(self._easing_var.get())
-            current_value = track.evaluate(self._current_time)
-            track.add_keyframe(self._current_time, current_value, easing)
+            time = max(0.0, self._current_time - clip.delay)  # keyframe times start at the clip, not at the timeline
+            added = track.add_keyframe(time, track.evaluate(time), easing)
+            self._selected_kf = (ci, ti, next(i for i, kf in enumerate(track.keyframes) if kf is added))
             self._redraw()
