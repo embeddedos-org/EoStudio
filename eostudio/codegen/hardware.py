@@ -584,7 +584,7 @@ class FirmwareGenerator:
             f"    {N}_MCR |= (1<<0);\n"
             f"    while (!({N}_MSR & (1<<0))) {{}}\n"
             f"    {N}_BTR = (SYSTEM_CLOCK_HZ / bitrate / 12 - 1)\n"
-            f"            | (3<<20) | (4<<16);\n"
+            f"            | (3<<20) | (6<<16);  /* 1 + 7 + 4 = 12 time quanta per bit */\n"
             f"    {N}_MCR &= ~(1<<0);\n}}\n\n"
             f"int {n}_send({n}_msg_t *msg) {{\n"
             f"    (void)msg; /* write to TX mailbox */ return 0;\n}}\n\n"
