@@ -985,7 +985,14 @@ class DesktopAppGenerator:
             "build.gradle.kts": self._compose_build_gradle(app_name),
         }
 
+    @staticmethod
+    def _kt_text(value: Any) -> str:
+        """Escape *value* for use between double quotes in Kotlin source."""
+        text = str(value).replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
+        return text.replace("\r", "\\r").replace("\n", "\\n")
+
     def _compose_main_kt(self, screens: List[Dict[str, Any]], app_name: str) -> str:
+        app_name = self._kt_text(app_name)
         screen_fns: List[str] = []
         for s in screens:
             fname = self._pascal(s.get("name", "Home"))
@@ -1003,7 +1010,7 @@ class DesktopAppGenerator:
 
         nav_items: List[str] = []
         for i, s in enumerate(screens):
-            n = s.get("name", "Home")
+            n = self._kt_text(s.get("name", "Home"))
             idx = str(i)
             nav_items.append(
                 f"                NavigationBarItem(\n"
@@ -1063,17 +1070,18 @@ class DesktopAppGenerator:
         for c in components:
             ct = c.get("type", "Container")
             lb = c.get("label", c.get("text", ""))
+            tx = self._kt_text(lb)
             ch = c.get("children", [])
             if ct == "Button":
-                lines.append(f'{pad}Button(onClick = {{ }}) {{ Text("{lb}") }}\n')
+                lines.append(f'{pad}Button(onClick = {{ }}) {{ Text("{tx}") }}\n')
             elif ct == "Text":
-                lines.append(f'{pad}Text("{lb}")\n')
+                lines.append(f'{pad}Text("{tx}")\n')
             elif ct == "Input":
                 var = self._camel(lb or "field")
                 lines.append(f'{pad}var {var} by remember {{ mutableStateOf("") }}\n')
                 lines.append(
                     f"{pad}OutlinedTextField(value = {var}, onValueChange = {{ {var} = it }},\n"
-                    f'{pad}    label = {{ Text("{lb}") }}, modifier = Modifier.fillMaxWidth())\n'
+                    f'{pad}    label = {{ Text("{tx}") }}, modifier = Modifier.fillMaxWidth())\n'
                 )
             elif ct == "Container":
                 d = c.get("direction", "column")
@@ -1082,7 +1090,7 @@ class DesktopAppGenerator:
                 inner = self._compose_render_components(ch, indent + 1)
                 lines.append(f"{pad}{wrapper}({arr} = Arrangement.spacedBy(8.dp)) {{\n{inner}{pad}}}\n")
             elif ct == "Card":
-                inner = self._compose_render_components(ch, indent + 2) if ch else f'{pad}        Text("{lb}")\n'
+                inner = self._compose_render_components(ch, indent + 2) if ch else f'{pad}        Text("{tx}")\n'
                 lines.append(
                     f"{pad}Card(modifier = Modifier.fillMaxWidth()) {{\n"
                     f"{pad}    Column(modifier = Modifier.padding(16.dp)) {{\n"
@@ -1090,11 +1098,11 @@ class DesktopAppGenerator:
                     f"{pad}    }}\n{pad}}}\n"
                 )
             elif ct == "AppBar":
-                lines.append(f'{pad}Text("{lb}", style = MaterialTheme.typography.headlineMedium)\n')
+                lines.append(f'{pad}Text("{tx}", style = MaterialTheme.typography.headlineMedium)\n')
             elif ct == "BottomNav":
                 lines.append(f"{pad}NavigationBar {{\n")
                 for bi, bc in enumerate(ch):
-                    bl = bc.get("label", bc.get("text", f"Nav{bi}"))
+                    bl = self._kt_text(bc.get("label", bc.get("text", f"Nav{bi}")))
                     lines.append(
                         f"{pad}    NavigationBarItem(selected = false, onClick = {{ }},\n"
                         f'{pad}        icon = {{ Icon(Icons.Default.Home, "{bl}") }},\n'
@@ -1106,7 +1114,7 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}Column {{\n")
                 for it in items:
                     lines.append(
-                        f'{pad}    Text("{it}", modifier = Modifier.fillMaxWidth()\n'
+                        f'{pad}    Text("{self._kt_text(it)}", modifier = Modifier.fillMaxWidth()\n'
                         f"{pad}        .padding(vertical = 8.dp))\n"
                         f"{pad}    Divider()\n"
                     )
@@ -1118,7 +1126,7 @@ class DesktopAppGenerator:
                 for gi in range(0, len(ch), cols):
                     lines.append(f"{pad}    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {{\n")
                     for gc in ch[gi : gi + cols]:
-                        gl = gc.get("label", gc.get("text", "Cell"))
+                        gl = self._kt_text(gc.get("label", gc.get("text", "Cell")))
                         lines.append(
                             f"{pad}        Card(modifier = Modifier.weight(1f)) {{\n"
                             f'{pad}            Text("{gl}", modifier = Modifier.padding(8.dp))\n'
@@ -1131,18 +1139,18 @@ class DesktopAppGenerator:
                     f"{pad}Box(modifier = Modifier.fillMaxWidth().height(200.dp)\n"
                     f"{pad}    .background(MaterialTheme.colorScheme.surfaceVariant),\n"
                     f"{pad}    contentAlignment = Alignment.Center) {{\n"
-                    f'{pad}    Text("[Image: {lb}]")\n{pad}}}\n'
+                    f'{pad}    Text("[Image: {tx}]")\n{pad}}}\n'
                 )
             elif ct == "Dialog":
                 var = f"show{self._pascal(lb or 'Dialog')}"
                 lines.append(
                     f"{pad}var {var} by remember {{ mutableStateOf(false) }}\n"
-                    f'{pad}Button(onClick = {{ {var} = true }}) {{ Text("Open {lb}") }}\n'
+                    f'{pad}Button(onClick = {{ {var} = true }}) {{ Text("Open {tx}") }}\n'
                     f"{pad}if ({var}) {{\n"
                     f"{pad}    AlertDialog(\n"
                     f"{pad}        onDismissRequest = {{ {var} = false }},\n"
-                    f'{pad}        title = {{ Text("{lb}") }},\n'
-                    f'{pad}        text = {{ Text("{lb} content") }},\n'
+                    f'{pad}        title = {{ Text("{tx}") }},\n'
+                    f'{pad}        text = {{ Text("{tx} content") }},\n'
                     f'{pad}        confirmButton = {{ TextButton(onClick = {{ {var} = false }}) {{ Text("OK") }} }},\n'
                     f'{pad}        dismissButton = {{ TextButton(onClick = {{ {var} = false }}) {{ Text("Cancel") }} }}\n'
                     f"{pad}    )\n{pad}}}\n"
@@ -1152,7 +1160,7 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}var selectedTab by remember {{ mutableStateOf(0) }}\n")
                 lines.append(f"{pad}TabRow(selectedTabIndex = selectedTab) {{\n")
                 for ti, t in enumerate(tabs):
-                    tn = t.get("label", t.get("name", f"Tab {ti + 1}"))
+                    tn = self._kt_text(t.get("label", t.get("name", f"Tab {ti + 1}")))
                     lines.append(
                         f"{pad}    Tab(selected = selectedTab == {ti},\n"
                         f"{pad}        onClick = {{ selectedTab = {ti} }},\n"
@@ -1160,14 +1168,14 @@ class DesktopAppGenerator:
                     )
                 lines.append(f"{pad}}}\n")
                 for ti, t in enumerate(tabs):
-                    tn = t.get("label", t.get("name", f"Tab {ti + 1}"))
+                    tn = self._kt_text(t.get("label", t.get("name", f"Tab {ti + 1}")))
                     tc = t.get("children", t.get("components", []))
                     inner = (
                         self._compose_render_components(tc, indent + 1) if tc else f'{pad}    Text("{tn} content")\n'
                     )
                     lines.append(f"{pad}if (selectedTab == {ti}) {{\n{inner}{pad}}}\n")
             else:
-                lines.append(f'{pad}Text("{lb}")\n')
+                lines.append(f'{pad}Text("{tx}")\n')
         return "".join(lines)
 
     def _compose_build_gradle(self, app_name: str) -> str:
