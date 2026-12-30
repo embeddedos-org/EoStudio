@@ -318,9 +318,14 @@ class DiagnosticEngine:
                         imported[name] = node.lineno
 
         # Check usage
-        # Remove import lines from content for usage check
-        non_import_lines = [l for l in content.splitlines() if not l.strip().startswith(("import ", "from "))]
-        body = "\n".join(non_import_lines)
+        # Names used in the code, plus the strings: those can hold __all__ entries and quoted annotations
+        used: List[str] = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name):
+                used.append(node.id)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                used.append(node.value)
+        body = "\n".join(used)
 
         for name, line in imported.items():
             if name == "__future__":
