@@ -208,7 +208,7 @@ _SECRET_PATTERNS: List[Dict[str, Any]] = [
     {
         "id": "SEC-004",
         "title": "Private Key",
-        "pattern": re.compile(r"-----BEGIN (RSA |EC |DSA )?PRIVATE KEY-----"),
+        "pattern": re.compile(r"-----BEGIN (RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----"),
         "severity": VulnSeverity.CRITICAL,
     },
     {
