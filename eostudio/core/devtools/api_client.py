@@ -9,6 +9,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 
 class HTTPMethod(enum.Enum):
@@ -427,13 +428,25 @@ class APIClient:
             return " \\\n".join(parts)
 
         if language in ("javascript", "js", "typescript", "ts"):
-            opts: dict[str, Any] = {"method": req.method.value}
-            if req.headers:
-                opts["headers"] = req.headers
-            if req.body is not None:
-                opts["body"] = "JSON.stringify(body)"
+            if req.params:
+                url += ("&" if "?" in url else "?") + urlencode(req.params)
+            headers = dict(req.headers)
+            body = ""
+            # As in request(): dicts and lists are sent as JSON, the rest as is.
+            if isinstance(req.body, (dict, list)):
+                headers.setdefault("Content-Type", "application/json")
+                body = f"JSON.stringify({json.dumps(req.body)})"
+            elif req.body is not None:
+                body = json.dumps(str(req.body))
+            opts = [f'  "method": "{req.method.value}"']
+            if headers:
+                opts.append('  "headers": ' + json.dumps(headers, indent=2).replace("\n", "\n  "))
+            if body:
+                opts.append(f'  "body": {body}')
             lines = [
-                f'const resp = await fetch("{url}", {json.dumps(opts, indent=2)});',
+                f'const resp = await fetch("{url}", {{',
+                ",\n".join(opts),
+                "});",
                 "const data = await resp.json();",
                 "console.log(data);",
             ]
