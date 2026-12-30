@@ -472,6 +472,9 @@ class BuildSystemManager:
             BuildSystem.SWIFT: "swift package resolve",
         }
         cmd = install_commands.get(system, "echo 'No install command for this build system'")
+        if system is BuildSystem.PIP and not (self.workspace_path / "requirements.txt").exists():
+            # The dependencies are in pyproject.toml or setup.py.
+            cmd = "pip install -e ."
         return self._run(cmd)
 
     def get_tasks(self) -> List[BuildTask]:
