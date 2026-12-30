@@ -156,7 +156,8 @@ class SmartDiff:
 
         hunks = self._compute_hunks(old_lines, new_lines)
         stats = self._compute_stats(old_lines, new_lines)
-        review_comments = self._analyze_new_code(new_text, language)
+        changed = {hunk.new_start + i for hunk in hunks for i in range(len(hunk.new_lines))}
+        review_comments = [c for c in self._analyze_new_code(new_text, language) if c.line in changed]
         security_issues = [c for c in review_comments if c.category == "security"]
 
         summary = self._generate_summary(hunks, stats, language)
