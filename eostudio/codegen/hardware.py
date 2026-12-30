@@ -236,6 +236,9 @@ class FirmwareGenerator:
     def _gen_freertos(self, app_name: str) -> Dict[str, str]:
         mm = {m["name"]: (m["base"], m["size"]) for m in self.memory}
         heap = sum(m.get("size", 0) for m in self.memory if "sram" in m.get("name", "").lower())
+        if not heap:
+            # Same choice as the linker script: the first region called some kind of RAM.
+            heap = next((m.get("size", 0) for m in self.memory if "ram" in m.get("name", "").lower()), 0)
         return {
             "linker.ld": self.generate_linker_script(mm),
             "FreeRTOSConfig.h": textwrap.dedent(f"""\
