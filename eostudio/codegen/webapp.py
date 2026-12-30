@@ -880,7 +880,7 @@ class WebAppGenerator:
                 f"    return []\n\n\n"
                 f'@router.get("/{snake}s/{{item_id}}", response_model={pascal})\n'
                 f"async def get_{snake}(item_id: int):\n"
-                '    return {"id": "item_id"}\n\n\n'
+                f'    raise HTTPException(status_code=404, detail="{pascal} not found")\n\n\n'
                 f'@router.post("/{snake}s", response_model={pascal}, status_code=201)\n'
                 f"async def create_{snake}(item: {pascal}):\n"
                 f"    return item\n\n\n"
@@ -894,7 +894,7 @@ class WebAppGenerator:
 
         model_imports = ", ".join(self._pascal(m.get("name", "Item")) for m in models)
         files["backend/app/routes.py"] = (
-            "from fastapi import APIRouter\n"
+            f"from fastapi import APIRouter{', HTTPException' if models else ''}\n"
             + (f"from app.models import {model_imports}\n" if models else "")
             + "\nrouter = APIRouter()\n"
             + "".join(route_blocks)
