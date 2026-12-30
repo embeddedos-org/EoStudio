@@ -259,8 +259,10 @@ _DEFAULT_CONFIGS: Dict[BuildSystem, BuildConfig] = {
 
 # Patterns for parsing build errors from common compilers/tools
 _ERROR_PATTERNS = [
-    # GCC / Clang: file.c:10:5: error: message
-    re.compile(r"^(?P<file>[^:\s]+):(?P<line>\d+):(?P<col>\d+):\s*(?P<sev>error|warning|note):\s*(?P<msg>.+)$"),
+    # GCC / Clang: file.c:10:5: error: message, or "fatal error:" for a missing header
+    re.compile(
+        r"^(?P<file>[^:\s]+):(?P<line>\d+):(?P<col>\d+):\s*(?:fatal )?(?P<sev>error|warning|note):\s*(?P<msg>.+)$"
+    ),
     # Python: File "file.py", line 10
     re.compile(r'^  File "(?P<file>[^"]+)", line (?P<line>\d+)'),
     # Rust: error[E0308]: file.rs:10:5
