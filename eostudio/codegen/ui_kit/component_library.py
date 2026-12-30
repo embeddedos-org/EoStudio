@@ -366,13 +366,14 @@ class UIKitGenerator:
 
         lines.append("  return (")
 
-        aria_attrs = ""
+        # Attributes without a value, such as aria-label, depend on the use: callers pass them as props.
+        aria_attrs = []
         for attr in comp.aria_attributes:
             if "=" in attr:
                 k, v = attr.split("=", 1)
-                aria_attrs += f' {k}="{v}"'
-            else:
-                aria_attrs += f" {attr}"
+                aria_attrs.append(f'      {k}="{v}"')
+            elif attr == "aria-disabled":
+                aria_attrs.append("      aria-disabled={disabled}")
 
         base_class = {
             "Button": "inline-flex items-center justify-center rounded-md font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none",
@@ -393,6 +394,7 @@ class UIKitGenerator:
                 f"      ref={{ref as any}}",
                 f'      className={{cn("{base_class}", {variant_ref}, {size_ref}, {responsive_ref}, className)}}',
                 f"      disabled={{disabled}}",
+                *aria_attrs,
             ]
         )
         if animated:
