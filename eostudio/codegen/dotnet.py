@@ -162,8 +162,12 @@ class DotNetAppGenerator:
             "    <OutputType>Exe</OutputType>\n"
             "    <UseMaui>true</UseMaui>\n"
             "    <SingleProject>true</SingleProject>\n"
+            "    <ImplicitUsings>enable</ImplicitUsings>\n"
             f"    <RootNamespace>{self._ns(app_name)}</RootNamespace>\n"
-            "  </PropertyGroup>\n</Project>\n"
+            "  </PropertyGroup>\n"
+            "  <ItemGroup>\n"
+            '    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />\n'
+            "  </ItemGroup>\n</Project>\n"
         )
 
     def _maui_program(self, app_name: str) -> str:
@@ -269,7 +273,10 @@ class DotNetAppGenerator:
             "    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>\n"
             "    <UseWinUI>true</UseWinUI>\n"
             f"    <RootNamespace>{self._ns(app_name)}</RootNamespace>\n"
-            "  </PropertyGroup>\n</Project>\n"
+            "  </PropertyGroup>\n"
+            "  <ItemGroup>\n"
+            '    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.5.240311000" />\n'
+            "  </ItemGroup>\n</Project>\n"
         )
 
         nav_items = ""
