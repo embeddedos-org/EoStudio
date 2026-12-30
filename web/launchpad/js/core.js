@@ -991,8 +991,12 @@ export function rawExec(code) {
 // sent to the board is very long.
 export function saveMainScript(code, chunk = 512) {
   const lines = ['f = open("main.py", "w")'];
-  for (let i = 0; i < code.length; i += chunk) {
-    lines.push(`f.write(${pyString(code.slice(i, i + chunk))})`);
+  for (let i = 0; i < code.length; ) {
+    let end = i + chunk;
+    // An emoji is two units of a JavaScript string: keep them in one piece.
+    if (/[\uD800-\uDBFF]/.test(code[end - 1] ?? "") && /[\uDC00-\uDFFF]/.test(code[end] ?? "")) end += 1;
+    lines.push(`f.write(${pyString(code.slice(i, end))})`);
+    i = end;
   }
   lines.push("f.close()");
   lines.push(`print("Saved main.py (${code.length} characters)")`);
