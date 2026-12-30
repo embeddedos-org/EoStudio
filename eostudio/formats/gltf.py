@@ -62,6 +62,10 @@ class GLTFExporter:
         for v in mesh.vertices:
             positions += struct.pack("<3f", float(v.x), float(v.y), float(v.z))
 
+        # The bounds below have to equal the stored 32-bit values, not the
+        # 64-bit ones they were rounded from.
+        stored = list(struct.iter_unpack("<3f", positions))
+
         indices = bytearray()
         for f in mesh.faces:
             indices += struct.pack("<3I", int(f.v0), int(f.v1), int(f.v2))
@@ -80,16 +84,8 @@ class GLTFExporter:
                 "type": "VEC3",
                 # min/max on POSITION is required by the spec — viewers use it
                 # to frame the model without walking every vertex.
-                "min": [
-                    min(float(v.x) for v in mesh.vertices),
-                    min(float(v.y) for v in mesh.vertices),
-                    min(float(v.z) for v in mesh.vertices),
-                ],
-                "max": [
-                    max(float(v.x) for v in mesh.vertices),
-                    max(float(v.y) for v in mesh.vertices),
-                    max(float(v.z) for v in mesh.vertices),
-                ],
+                "min": [min(column) for column in zip(*stored)],
+                "max": [max(column) for column in zip(*stored)],
             },
             {
                 "bufferView": 1,
