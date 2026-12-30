@@ -20,12 +20,15 @@ def _search(*args: str):
     return CliRunner().invoke(cli, ["plugin", "search", *args])
 
 
-def _ids(category: PluginCategory) -> set:
-    return {p.id for p in BUILTIN_CATALOG if p.category is category}
+def _ids(category: PluginCategory) -> list:
+    return sorted(p.id for p in BUILTIN_CATALOG if p.category is category)
 
 
-def _shown(output: str) -> set:
-    return {p.id for p in BUILTIN_CATALOG if f"  {p.id}" in output.replace(" ✓", "").replace(" ⭐", "").splitlines()}
+def _shown(output: str) -> list:
+    """The ids the command printed, each as often as it was printed."""
+    lines = output.replace(" ✓", "").replace(" ⭐", "").splitlines()
+    ids = {f"  {p.id}": p.id for p in BUILTIN_CATALOG}
+    return sorted(ids[line] for line in lines if line in ids)
 
 
 @pytest.mark.parametrize("category", list(PluginCategory), ids=lambda c: c.value)
@@ -59,8 +62,9 @@ def test_option_lists_exactly_the_marketplace_categories():
     assert list(getattr(option.type, "choices", [])) == [c.value for c in PluginCategory]
 
 
-def test_without_a_category_every_plugin_is_shown():
-    result = _search()
+@pytest.mark.parametrize("args", [(), ("--category", ""), ("--category=",)], ids=["not given", "empty", "empty with ="])
+def test_without_a_category_every_plugin_is_shown(args):
+    result = _search(*args)
 
     assert result.exit_code == 0, result.output
-    assert _shown(result.output) == {p.id for p in BUILTIN_CATALOG}
+    assert _shown(result.output) == sorted(p.id for p in BUILTIN_CATALOG)
