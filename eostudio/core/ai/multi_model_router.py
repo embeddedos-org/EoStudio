@@ -251,6 +251,7 @@ class MultiModelRouter:
             try:
                 result = self._dispatch(name, messages, MODEL_REGISTRY.get(name))
                 self._record_latency(name, (time.monotonic() - start) * 1000)
+                self._error_counts.pop(name, None)
                 return result
             except Exception as exc:
                 log.error("Model %s failed: %s", name, exc)
