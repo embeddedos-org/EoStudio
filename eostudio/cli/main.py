@@ -68,18 +68,19 @@ def export(path: str, fmt: str, output: str):
 
 
 @cli.command()
-@click.argument("spec", type=click.Path(exists=True))
-@click.option(
-    "--lang", type=click.Choice(["python", "cpp", "rust", "js", "ts"]), default="python", help="Target language."
-)
-@click.option("--output", "-o", type=click.Path(), default=None, help="Output directory.")
-def codegen(spec: str, lang: str, output: str):
-    """Generate code from a specification file."""
-    from eostudio.core.codegen import CodeGenerator
+@click.argument("project", type=click.Path(exists=True, dir_okay=False))
+@click.option("--framework", default="react", show_default=True, help="Target framework, e.g. react, flutter, html.")
+@click.option("--output", "-o", type=click.Path(file_okay=False), default="output", show_default=True)
+def codegen(project: str, framework: str, output: str):
+    """Generate code from an EoStudio project file."""
+    from eostudio.codegen import generate_code
 
-    gen = CodeGenerator(language=lang)
-    result = gen.generate(spec, output=output)
-    click.echo(f"Generated {result.file_count} files in {result.output_dir}")
+    try:
+        files = generate_code(project, framework, output)
+    except ValueError as exc:
+        # An unknown framework (the message lists the known ones) or a file that is not JSON.
+        raise click.ClickException(str(exc)) from exc
+    click.echo(f"Generated {len(files)} files in {output}")
 
 
 @cli.command()
