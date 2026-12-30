@@ -345,7 +345,7 @@ class UIKitGenerator:
 
         # Element based on category
         tag = {
-            "input": "input" if name in ("Input", "Textarea") else "button",
+            "input": {"Input": "input", "Textarea": "textarea"}.get(name, "button"),
             "display": "div",
             "feedback": "div",
             "overlay": "div",
