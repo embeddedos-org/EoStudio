@@ -223,6 +223,13 @@
   as an undefined need. `needs` now lists every job of each stage the stage
   depends on, and `needs: []` when those stages have no jobs
   (`eostudio/core/devtools/cicd.py`).
+- **Launchpad: Night light and Radar tick off only when the part really
+  switches at the new edge**: both programs write the edge in two "if" blocks,
+  one that switches the part on and one that switches it off. The objective
+  was met as soon as one of them was changed, although the lamp or the buzzer
+  still did not switch on between the old edge and the new one. Both blocks
+  must now use the new edge, and the objective says so
+  (`web/launchpad/js/starters.js`).
 
 ## [3.1.0] - 2026-05-27
 

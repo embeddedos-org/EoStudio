@@ -10,8 +10,11 @@ import { STARTERS } from "../js/starters.js";
 const mission = (id) => STARTERS.find((s) => s.id === id);
 
 // Runs a mission for `ms` of simulated time; `input(part, now)` gives readings.
-async function play(id, input, ms = 2000) {
+// `edit` changes the program first, the way a player would.
+async function play(id, input, ms = 2000, edit = () => {}) {
   const m = mission(id);
+  const blocks = m.build();
+  edit(blocks);
   const log = { parts: [], prints: [], display: [], pixels: [] };
   let now = 0;
   const sim = new Simulator({
@@ -29,7 +32,7 @@ async function play(id, input, ms = 2000) {
     pixels: (part, index, rgb) => log.pixels.push([now, index, rgb]),
   });
   const hardware = m.hardware(BOARD_PROFILES.pico);
-  assert.equal(await sim.run(m.build(), "pico", { hardware }), "stopped");
+  assert.equal(await sim.run(blocks, "pico", { hardware }), "stopped");
   return log;
 }
 const last = (rows, pred) => rows.filter(pred).at(-1);
@@ -96,6 +99,82 @@ test("pixel counter: holding the button down lights one pixel, not one per pass"
   const log = await play("pixel-counter", (p, now) => (p.id === "button1" && now >= 100 && now < 2000 ? 1 : 0), 2500);
   assert.deepEqual(log.pixels.filter(([, index]) => index !== null).map(([, index]) => index), [0]);
 });
+
+// Night light and Radar switch a part on in one "if" block and off in another,
+// so the edge is written twice. `reading` lies between the old edge and the
+// new one: once the edge has moved, the part must be on there.
+const EDGES = [
+  { id: "night-light", objective: "threshold", name: "level", on: 1, off: 2, from: "30", edge: "50", sensor: "light1", reading: 40, part: "lamp1", value: 100 },
+  { id: "radar", objective: "range", name: "cm", on: 4, off: 5, from: "20", edge: "30", sensor: "sonar1", reading: 25, part: "beeper1", value: 880 },
+];
+for (const e of EDGES) {
+  const move = (...at) => (blocks) => at.forEach((i) => { blocks[0].body[i].params.b = e.edge; });
+  const ticked = (edit) => {
+    const blocks = mission(e.id).build();
+    edit(blocks);
+    const flat = [];
+    const walk = (list) => list.forEach((b) => { flat.push(b); walk(b.body || []); });
+    walk(blocks);
+    return mission(e.id).objectives.find((o) => o.id === e.objective).check({ project: { blocks }, events: new Set(), blocks: flat });
+  };
+  // What the part is left at when the reading drops from 90 to `reading`.
+  const settles = async (edit) => {
+    const log = await play(e.id, (p, now) => (p.id !== e.sensor ? 0 : now < 500 ? 90 : e.reading), 2000, edit);
+    return last(log.parts, ([, id]) => id === e.part)[2];
+  };
+
+  test(`${e.id}: with both "if" blocks changed the part is on, and the objective is met`, async () => {
+    assert.equal(await settles(move(e.on, e.off)), e.value);
+    assert.ok(ticked(move(e.on, e.off)));
+  });
+
+  test(`${e.id}: with only the first "if" changed the part stays off, and the objective is not met`, async () => {
+    assert.equal(await settles(move(e.on)), 0);
+    assert.ok(!ticked(move(e.on)), "ticked although the part stays off");
+  });
+
+  test(`${e.id}: with only the second "if" changed the part stays off, and the objective is not met`, async () => {
+    assert.equal(await settles(move(e.off)), 0);
+    assert.ok(!ticked(move(e.off)), "ticked although the part stays off");
+  });
+
+  // Both "if" blocks changed, then a further edit of the loop.
+  const also = (edit) => (blocks) => { move(e.on, e.off)(blocks); edit(blocks[0].body); };
+  const offAbove = (op, b, part = e.part) => (body) =>
+    body.splice(e.off + 1, 0, { type: "if_compare", params: { a: e.name, op, b }, body: [{ type: "set_part", params: { part, value: "0" } }] });
+
+  test(`${e.id}: other programs that switch at the new edge meet the objective`, () => {
+    assert.ok(ticked(also((b) => { for (const i of [e.on, e.off]) b[i].params.b = `${e.edge}.0`; })), "written as a decimal");
+    assert.ok(ticked(also((b) => { b[e.on].params.op = "<="; b[e.off].params.op = ">"; })), "<= and >");
+    assert.ok(ticked(also((b) => { b.push(b.splice(e.on, 1)[0]); })), "the two blocks in the other order");
+    const extra = { type: "if_compare", params: { a: e.name, op: "<", b: "10" }, body: [{ type: "print", params: { text: "very" } }] };
+    assert.ok(ticked(also((b) => { b.push(extra); })), "one more test that only prints");
+  });
+
+  test(`${e.id}: an extra "off" block above the new edge does no harm, and the objective is met`, async () => {
+    const edit = also(offAbove(">=", "80"));
+    assert.equal(await settles(edit), e.value);
+    assert.ok(ticked(edit));
+  });
+
+  test(`${e.id}: an extra "off" block at the old edge keeps the part off, and the objective is not met`, async () => {
+    for (const op of [">", ">="]) {
+      const edit = also(offAbove(op, e.from));
+      assert.equal(await settles(edit), 0, op);
+      assert.ok(!ticked(edit), `${op}: ticked although the part stays off`);
+    }
+  });
+
+  if (e.id === "radar") {
+    test("radar: an \"off\" block for another part does not count, at any edge", async () => {
+      for (const b of ["80", e.from]) {
+        const edit = also(offAbove(">", b, "servo1"));
+        assert.equal(await settles(edit), e.value, b);
+        assert.ok(ticked(edit), b);
+      }
+    });
+  }
+}
 
 test("objectives cannot be ticked by an edit that breaks the program", () => {
   const all = new Set(["ran", "saved", "exported", "pressed", "analog"]);

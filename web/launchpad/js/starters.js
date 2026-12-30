@@ -38,6 +38,22 @@ const exported = {
   check: ({ events }) => events.has("exported"),
 };
 
+// True if the program switches a part at `edge`: an "if <name> below edge"
+// block sets it on, an "if <name> above edge" block sets it off, and no other
+// "above" block sets it off below the edge. With only one of the two changed,
+// the part does not switch on between the old edge and the new one. Blocks for
+// other parts, and extra "off" blocks further up, do no harm.
+function switchesAt(blocks, name, edge) {
+  const tests = blocks.filter((b) => b.type === "if_compare" && b.params.a === name);
+  const sets = (b, on) =>
+    (b.body || []).filter((c) => c.type === "set_part" && (Number(c.params.value) !== 0) === on).map((c) => c.params.part);
+  const lit = tests.filter((b) => ["<", "<="].includes(b.params.op) && Number(b.params.b) === edge).flatMap((b) => sets(b, true));
+  return lit.some((part) => {
+    const offAt = tests.filter((b) => [">", ">="].includes(b.params.op) && sets(b, false).includes(part)).map((b) => Number(b.params.b));
+    return offAt.includes(edge) && offAt.every((v) => v >= edge);
+  });
+}
+
 export const STARTERS = [
   {
     id: "blink",
@@ -195,8 +211,8 @@ export const STARTERS = [
       },
       {
         id: "threshold",
-        text: "Make it switch on sooner: change 30 to 50",
-        check: ({ blocks }) => blocks.some((b) => b.type === "if_compare" && b.params.b === "50"),
+        text: "Make it switch on sooner: change 30 to 50 in both “if level” blocks",
+        check: ({ blocks }) => switchesAt(blocks, "level", 50),
       },
       kept,
     ],
@@ -227,8 +243,8 @@ export const STARTERS = [
       },
       {
         id: "range",
-        text: "Widen the alarm zone to 30 cm",
-        check: ({ blocks }) => blocks.some((b) => b.type === "if_compare" && b.params.a === "cm" && b.params.b === "30"),
+        text: "Widen the alarm zone to 30 cm: change 20 to 30 in both “if cm” blocks",
+        check: ({ blocks }) => switchesAt(blocks, "cm", 30),
       },
       kept,
     ],
