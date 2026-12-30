@@ -152,6 +152,11 @@ class SimulationModel:
         return order
 
     def run(self) -> Dict[str, Signal]:
+        """Run the model and return the signal of each scope by the scope's name.
+
+        If several scopes share a name, the first added keeps it and the others
+        are returned under their block id.
+        """
         order = self._topo_sort()
         in_map: Dict[str, List[str]] = {bid: [] for bid in self._blocks}
         for src, tgt in self._connections:
@@ -169,7 +174,8 @@ class SimulationModel:
         results: Dict[str, Signal] = {}
         for bid, block in self._blocks.items():
             if isinstance(block, ScopeBlock):
-                results[block.name] = block.signal
+                # A second scope with the same name is returned under its block id.
+                results[bid if block.name in results else block.name] = block.signal
         return results
 
     @classmethod
