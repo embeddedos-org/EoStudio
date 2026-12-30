@@ -364,12 +364,11 @@ class AITestAgent:
         report.total_files = len(src_files)
         # Match source files to test files
         tested_files = set()
+        subjects = [re.sub(r"\.(test|spec)$", "", os.path.splitext(tf)[0]).removeprefix("test_") for tf in test_files]
         for src in src_files:
-            base = src.replace(".tsx", "").replace(".ts", "").replace(".py", "")
-            for tf in test_files:
-                if base in tf:
-                    tested_files.add(src)
-                    break
+            base = os.path.splitext(src)[0]
+            if any(subject == base or subject.startswith(f"{base}.") for subject in subjects):
+                tested_files.add(src)
 
         report.files_with_tests = len(tested_files)
         report.missing_tests = [f for f in src_files if f not in tested_files]
