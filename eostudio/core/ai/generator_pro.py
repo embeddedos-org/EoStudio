@@ -257,7 +257,10 @@ class AIDesignGeneratorPro:
     def _rule_based_audit(self, components: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Basic rule-based accessibility audit."""
         issues: List[Dict[str, Any]] = []
-        for comp in components:
+        pending = list(components)
+        while pending:
+            comp = pending.pop(0)
+            pending[:0] = comp.get("children") or []
             comp_id = comp.get("id", comp.get("label", "unknown"))
             comp_type = comp.get("type", "")
 
