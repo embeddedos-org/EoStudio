@@ -296,6 +296,12 @@ class MobileAppGenerator:
     # React Native
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _jsx_text(value: Any) -> str:
+        """Write *value* with character references, which JSX decodes in text and in attributes."""
+        text = str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        return text.replace('"', "&quot;").replace("{", "&#123;").replace("}", "&#125;")
+
     def _gen_react_native(
         self,
         screens: List[Dict[str, Any]],
@@ -438,7 +444,7 @@ class MobileAppGenerator:
         pad = " " * indent
         for comp in components:
             ctype = comp.get("type", "Container")
-            label = comp.get("label", comp.get("text", ""))
+            label = self._jsx_text(comp.get("label", comp.get("text", "")))
             children = comp.get("children", [])
 
             if ctype == "Button":
@@ -453,11 +459,11 @@ class MobileAppGenerator:
             elif ctype == "Text":
                 lines.append(f"{pad}<Text style={{styles.text}}>{label}</Text>\n")
             elif ctype in ("Input", "TextArea"):
-                ph = comp.get("placeholder", label)
+                ph = self._jsx_text(comp["placeholder"]) if "placeholder" in comp else label
                 multi = " multiline numberOfLines={5}" if ctype == "TextArea" else ""
                 lines.append(f'{pad}<TextInput style={{styles.input}} placeholder="{ph}"{multi} />\n')
             elif ctype == "Image":
-                src = comp.get("src", "https://via.placeholder.com/150")
+                src = str(comp.get("src", "https://via.placeholder.com/150")).replace("\\", "\\\\").replace("'", "\\'")
                 lines.append(f"{pad}<Image style={{styles.image}} source={{{{ uri: '{src}' }}}} />\n")
             elif ctype == "Card":
                 child_body = self._rn_components(children, indent + 2) if children else f"{pad}  <Text>{label}</Text>\n"
