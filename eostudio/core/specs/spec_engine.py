@@ -6,11 +6,12 @@ Multi-pass refinement: generate → validate → refine → finalize.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from eostudio.core.ai.llm_client import LLMClient, LLMConfig
-from eostudio.core.specs.requirement import Requirement, RequirementType, RequirementPriority
+from eostudio.core.specs.requirement import AcceptanceCriteria, Requirement, RequirementType, RequirementPriority
 from eostudio.core.specs.design_spec import DesignSpec
 from eostudio.core.specs.tech_spec import TechSpec
 from eostudio.core.specs.task_breakdown import TaskBreakdown, Task
@@ -201,7 +202,13 @@ class SpecEngine:
         try:
             data = json.loads(raw)
             if isinstance(data, list):
-                return [Requirement.from_dict(r) for r in data]
+                requirements = [
+                    Requirement.from_dict({"id": f"REQ-{i:03d}", "description": "", **self._normalise_requirement(r)})
+                    for i, r in enumerate(data, 1)
+                    if isinstance(r, dict) and r.get("title")
+                ]
+                if requirements:
+                    return requirements
         except (json.JSONDecodeError, TypeError):
             pass
         return self._fallback_requirements(prompt)
@@ -373,14 +380,15 @@ class SpecEngine:
         if isinstance(fixes.get("requirements"), list):
             existing_ids = {r.get("id") for r in spec_data.get("requirements", [])}
             for new_req in fixes["requirements"]:
+                new_req = self._normalise_requirement(new_req)
                 if new_req.get("id") in existing_ids:
                     # Update existing
                     for i, old_req in enumerate(spec_data["requirements"]):
                         if old_req.get("id") == new_req.get("id"):
                             spec_data["requirements"][i] = {**old_req, **new_req}
                             break
-                else:
-                    spec_data.setdefault("requirements", []).append(new_req)
+                elif new_req.get("id") and new_req.get("title"):
+                    spec_data.setdefault("requirements", []).append({"description": "", **new_req})
 
         # Merge extra design sections
         if isinstance(fixes.get("extra_sections"), list):
@@ -390,6 +398,34 @@ class SpecEngine:
                     spec_data.setdefault("design_spec", {}).setdefault("sections", []).append(section)
 
         return spec_data
+
+    @staticmethod
+    def _normalise_requirement(data: Dict[str, Any]) -> Dict[str, Any]:
+        """Bring a requirement written by a model into the form Requirement.from_dict() accepts.
+
+        Types and priorities are matched without regard to case and separators;
+        one that is still unknown is left out, so that the default applies.
+        """
+        result = dict(data)
+        aliases = {"high": "must", "medium": "should", "low": "could"}
+        aliases.update(p0="must", p1="should", p2="could", p3="wont")
+        for key, allowed in (("type", RequirementType), ("priority", RequirementPriority)):
+            if key in result:
+                value = re.sub(r"[\s-]+", "_", str(result[key]).strip().lower().replace("'", ""))
+                value = aliases.get(value, value)
+                if value in {member.value for member in allowed}:
+                    result[key] = value
+                else:
+                    del result[key]
+        if "acceptance_criteria" in result:
+            result["acceptance_criteria"] = [
+                {"description": c}
+                if isinstance(c, str)
+                else {k: v for k, v in c.items() if k in AcceptanceCriteria.__dataclass_fields__}
+                for c in result["acceptance_criteria"] or []
+                if isinstance(c, str) or (isinstance(c, dict) and "description" in c)
+            ]
+        return result
 
     @staticmethod
     def _validate_invest(requirement: Dict[str, Any]) -> List[str]:
