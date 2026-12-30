@@ -173,6 +173,10 @@ _SCANNABLE_EXTENSIONS = {
 }
 
 _INCOMPATIBLE_LICENSES = {
+    # Deprecated SPDX ids, still common in package metadata.
+    "AGPL-3.0",
+    "GPL-3.0",
+    "GPL-3.0+",
     "AGPL-3.0-only",
     "AGPL-3.0-or-later",
     "GPL-3.0-only",
