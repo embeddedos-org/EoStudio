@@ -59,6 +59,7 @@ class PromoEditor(tk.Frame):
         self._fg = fg
         self._compositor: Optional[VideoCompositor] = None
         self._current_template: Optional[PromoTemplate] = None
+        self._template_layer_count = 0  # layers after these were added by hand
         self._current_time = 0.0
         self._playing = False
 
@@ -264,14 +265,20 @@ class PromoEditor(tk.Frame):
             app_name=self._product_name_var.get(),
             product=self._product_name_var.get(),
         )
+        self._template_layer_count = len(self._compositor.layers)
         self._current_time = 0.0
         self._update_layers_list()
         self._render_preview()
         self._info_label.config(text=f"{template.name} | {template.width}x{template.height} | {template.duration}s")
 
     def _apply_settings(self) -> None:
-        if self._current_template:
+        if self._current_template and self._compositor:
+            added = self._compositor.layers[self._template_layer_count :]
             self._load_template(self._current_template)
+            for layer in added:
+                self._compositor.add_layer(layer)
+            self._update_layers_list()
+            self._render_preview()
 
     def _update_layers_list(self) -> None:
         self._layers_list.delete(0, tk.END)
