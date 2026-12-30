@@ -79,6 +79,20 @@ class LayoutConstraints:
             styles["align-self"] = self.align_self.value
         return styles
 
+    def to_dict(self) -> Dict[str, Any]:
+        """The constraints that differ from the defaults."""
+        data = {k: getattr(self, k) for k, f in self.__dataclass_fields__.items() if getattr(self, k) != f.default}
+        if self.align_self:
+            data["align_self"] = self.align_self.value
+        return data
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "LayoutConstraints":
+        constraints = cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})
+        if data.get("align_self"):
+            constraints.align_self = LayoutAlignment(data["align_self"])
+        return constraints
+
 
 @dataclass
 class AutoLayout:
@@ -257,6 +271,7 @@ class AutoLayout:
             "wrap": self.wrap.value,
             "gap": self.gap,
             "padding": list(self.padding),
+            "children_constraints": [c.to_dict() for c in self.children_constraints],
         }
 
     @classmethod
@@ -278,4 +293,6 @@ class AutoLayout:
                 layout.padding_top, layout.padding_right, layout.padding_bottom, layout.padding_left = p
             elif isinstance(p, (int, float)):
                 layout.padding = p
+        for c_data in data.get("children_constraints", []):
+            layout.children_constraints.append(LayoutConstraints.from_dict(c_data))
         return layout
