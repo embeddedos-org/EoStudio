@@ -120,6 +120,11 @@ class DesignTokenSet:
     tokens: List[DesignToken] = field(default_factory=list)
 
     def add(self, token: DesignToken) -> None:
+        """Add a token, in place of the one with the same name if there is one."""
+        for i, existing in enumerate(self.tokens):
+            if existing.name == token.name:
+                self.tokens[i] = token
+                return
         self.tokens.append(token)
 
     def get(self, name: str) -> Optional[DesignToken]:
