@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from enum import Enum
@@ -208,6 +209,12 @@ class VideoExporter:
     def generate_command(self, frame_dir: str, output_path: str) -> str:
         """Generate the ffmpeg command string without executing."""
         cfg = self.config
+        if cfg.format in (ExportFormat.GIF, ExportFormat.WEBM):
+            # Collect what export() would run instead of running it.
+            commands: List[str] = []
+            planner = _CommandPlanner(cfg, self._ffmpeg_path, commands)
+            planner.export(frame_dir, output_path)
+            return " && ".join(commands)
         crf = int(51 - cfg.quality * 46)
         return (
             f"{self._ffmpeg_path} -y "
@@ -238,3 +245,17 @@ class VideoExporter:
                 "error": str(e),
                 "command": " ".join(cmd),
             }
+
+
+class _CommandPlanner(VideoExporter):
+    """An exporter that writes its commands to a list and runs none of them."""
+
+    def __init__(self, config: ExportConfig, ffmpeg_path: str, commands: List[str]) -> None:
+        self.config = config
+        self._ffmpeg_path = ffmpeg_path
+        self._commands = commands
+
+    def _run_command(self, cmd: List[str], output_path: str) -> Dict[str, Any]:
+        # Quote what a shell would split or interpret, such as paths and filters.
+        self._commands.append(" ".join(arg if re.fullmatch(r"[\w./:=+-]+", arg) else f'"{arg}"' for arg in cmd))
+        return {"success": True, "path": output_path}
