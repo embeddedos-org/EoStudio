@@ -272,7 +272,28 @@ def plugin_group() -> None:
 
 @plugin_group.command("search")
 @click.argument("query", default="")
-@click.option("--category", "-c", default=None, help="Category filter.")
+@click.option(
+    "--category",
+    "-c",
+    default=None,
+    # The values of PluginCategory. Listed here so that starting the CLI does not import the plugin package.
+    type=click.Choice(
+        [
+            "ai",
+            "codegen",
+            "design",
+            "devtools",
+            "language",
+            "theme",
+            "integration",
+            "simulation",
+            "hardware",
+            "productivity",
+        ],
+        case_sensitive=False,
+    ),
+    help="Category filter.",
+)
 @click.option("--verified", is_flag=True, help="Verified plugins only.")
 def plugin_search(query: str, category: Optional[str], verified: bool) -> None:
     """Search the plugin marketplace."""

@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Fixed
+- **`EoStudio plugin search --category` names the categories it accepts**: the
+  option took any text and passed it to `PluginCategory`, so `--category AI`
+  or a category that does not exist ended in a `ValueError` traceback, and
+  `--help` did not say which names are valid. The option now lists the ten
+  categories in `--help`, ignores case, and answers any other name with a
+  usage error (`eostudio/cli/enhanced_commands.py`).
 - **Spring sampling includes the last frame**:
   `SpringSimulator.sample()`, `evaluate()` and `estimated_duration()` added
   `1 / fps` to a float clock and compared it with the requested time. The sum
