@@ -282,7 +282,10 @@ class MobileAppGenerator:
             elif ctype == "Container" and children:
                 direction = comp.get("direction", "column")
                 widget = "Row" if direction == "row" else "Column"
-                child_body = self._flutter_widgets(children, indent + 2)
+                if widget == "Row":
+                    child_body = self._row_children(children, indent + 2)
+                else:
+                    child_body = self._flutter_widgets(children, indent + 2)
                 lines.append(f"{pad}{widget}(\n{pad}  children: [\n{child_body}{pad}  ],\n{pad}),\n")
             elif ctype == "Switch":
                 lines.append(f"{pad}Switch(value: false, onChanged: (v) {{}}),\n")
@@ -290,6 +293,18 @@ class MobileAppGenerator:
                 lines.append(f"{pad}Text('{label}'),\n")
 
             lines.append(f"{pad}const SizedBox(height: 12),\n")
+        return "".join(lines)
+
+    def _row_children(self, children: List[Dict[str, Any]], indent: int) -> str:
+        """Render the children of a Row, giving a bounded width to those that cannot do without one."""
+        lines: List[str] = []
+        pad = " " * indent
+        for child in children:
+            if child.get("type", "Container") in ("Input", "TextArea", "Card", "Container"):
+                body = self._flutter_widgets([child], indent + 4)
+                lines.append(f"{pad}Expanded(\n{pad}  child: Column(children: [\n{body}{pad}  ]),\n{pad}),\n")
+            else:
+                lines.append(self._flutter_widgets([child], indent))
         return "".join(lines)
 
     # ------------------------------------------------------------------
