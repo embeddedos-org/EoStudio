@@ -363,22 +363,45 @@ class ReactMotionGenerator:
             f'    <motion.div className={{styles.screen}} variants={{staggerContainer}} initial="hidden" animate="visible">',
             f"      <h1>{name}</h1>",
         ]
+        lines.extend(self._fm_components(components, clips))
+        lines.extend(
+            [
+                "    </motion.div>",
+                "  );",
+                "}",
+            ]
+        )
+        return "\n".join(lines) + "\n"
 
+    def _fm_components(
+        self, components: List[Dict[str, Any]], clips: List[AnimationClip], nested: bool = False
+    ) -> List[str]:
+        lines: List[str] = []
         for i, comp in enumerate(components):
             comp_type = comp.get("type", "div")
+            children = comp.get("children", [])
             label = comp.get("label", comp.get("text", ""))
             preset = "fadeInUp"  # default
             delay = i * 0.1
 
             # Find matching clip for this component
-            comp_id = comp.get("id", f"comp_{i}")
+            comp_id = comp.get("id", "" if nested else f"comp_{i}")
             for clip in clips:
                 if clip.target_id == comp_id:
                     preset = clip.label or "fadeInUp"
                     delay = clip.delay
                     break
 
-            if comp_type == "Button":
+            if children:
+                css_class = "card" if comp_type == "Card" else "group"
+                lines.append(f'      <AnimatedComponent preset="{preset}" delay={{{delay}}}>')
+                lines.append(f"        <div className={{styles.{css_class}}}>")
+                if label:
+                    lines.append(f"          <p>{label}</p>")
+                lines.extend("    " + line for line in self._fm_components(children, clips, nested=True))
+                lines.append("        </div>")
+                lines.append("      </AnimatedComponent>")
+            elif comp_type == "Button":
                 lines.append(f'      <AnimatedComponent preset="{preset}" delay={{{delay}}}>')
                 lines.append(
                     f"        <motion.button className={{styles.button}} whileHover={{{{ scale: 1.05 }}}} whileTap={{{{ scale: 0.95 }}}}>{label}</motion.button>"
@@ -403,15 +426,7 @@ class ReactMotionGenerator:
                 lines.append(f'      <AnimatedComponent preset="{preset}" delay={{{delay}}}>')
                 lines.append(f"        <p>{label}</p>")
                 lines.append("      </AnimatedComponent>")
-
-        lines.extend(
-            [
-                "    </motion.div>",
-                "  );",
-                "}",
-            ]
-        )
-        return "\n".join(lines) + "\n"
+        return lines
 
     def _fm_screen_css(self, name: str) -> str:
         return (
@@ -437,6 +452,7 @@ class ReactMotionGenerator:
             "  transition: box-shadow 0.3s;\n"
             "}\n"
             ".image { max-width: 100%; border-radius: 12px; }\n"
+            ".group { display: flex; flex-direction: column; gap: 12px; }\n"
         )
 
     # ------------------------------------------------------------------
@@ -577,17 +593,7 @@ class ReactMotionGenerator:
             f"    <div ref={{containerRef}} style={{{{ display: 'flex', flexDirection: 'column', gap: 16, padding: 24 }}}}>",
             f"      <h1>{name}</h1>",
         ]
-
-        for comp in components:
-            label = comp.get("label", comp.get("text", ""))
-            comp_type = comp.get("type", "div")
-            if comp_type == "Button":
-                lines.append(
-                    f'      <button className="animated-item" style={{{{ padding: "12px 24px", background: "#2563eb", color: "#fff", border: "none", borderRadius: 8, cursor: "pointer" }}}}>{label}</button>'
-                )
-            else:
-                lines.append(f'      <div className="animated-item">{label}</div>')
-
+        lines.extend(self._gsap_components(components))
         lines.extend(
             [
                 "    </div>",
@@ -596,6 +602,26 @@ class ReactMotionGenerator:
             ]
         )
         return "\n".join(lines) + "\n"
+
+    def _gsap_components(self, components: List[Dict[str, Any]]) -> List[str]:
+        lines: List[str] = []
+        for comp in components:
+            label = comp.get("label", comp.get("text", ""))
+            comp_type = comp.get("type", "div")
+            children = comp.get("children", [])
+            if children:
+                lines.append("      <div>")
+                if label:
+                    lines.append(f'        <div className="animated-item">{label}</div>')
+                lines.extend("  " + line for line in self._gsap_components(children))
+                lines.append("      </div>")
+            elif comp_type == "Button":
+                lines.append(
+                    f'      <button className="animated-item" style={{{{ padding: "12px 24px", background: "#2563eb", color: "#fff", border: "none", borderRadius: 8, cursor: "pointer" }}}}>{label}</button>'
+                )
+            else:
+                lines.append(f'      <div className="animated-item">{label}</div>')
+        return lines
 
     # ------------------------------------------------------------------
     # CSS animations (fallback)
