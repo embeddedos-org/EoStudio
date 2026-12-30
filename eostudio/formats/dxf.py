@@ -20,11 +20,29 @@ def export_dxf(entities: List[Dict[str, Any]], filepath: str) -> None:
     - ``ARC``:    ``cx, cy, cz, radius, start_angle, end_angle`` (degrees)
     - ``POINT``:  ``x, y, z``
 
+    A point may also be given as a sequence, as :class:`DXFExporter` takes it:
+    ``start`` and ``end`` for a line, ``center`` for a circle or an arc.
+
     Args:
         entities: Ordered list of entity dictionaries.
         filepath: Destination ``.dxf`` file path.
     """
     os.makedirs(os.path.dirname(filepath) or ".", exist_ok=True)
+    with open(filepath, "w", encoding="utf-8") as fh:
+        fh.write(_dxf_text(entities))
+
+
+def _flat_entity(ent: Dict[str, Any]) -> Dict[str, Any]:
+    """Spell ``start``, ``end`` and ``center`` points as single coordinates."""
+    flat = dict(ent)
+    for key, names in (("start", "x1 y1 z1"), ("end", "x2 y2 z2"), ("center", "cx cy cz")):
+        for name, value in zip(names.split(), ent.get(key, ())):
+            flat.setdefault(name, value)
+    return flat
+
+
+def _dxf_text(entities: List[Dict[str, Any]]) -> str:
+    """Return the DXF document for *entities*."""
     lines: List[str] = []
 
     # HEADER section
@@ -76,7 +94,7 @@ def export_dxf(entities: List[Dict[str, Any]], filepath: str) -> None:
     # ENTITIES section
     lines.extend(["0", "SECTION", "2", "ENTITIES"])
 
-    for ent in entities:
+    for ent in map(_flat_entity, entities):
         etype = ent.get("type", "").upper()
 
         if etype == "LINE":
@@ -162,8 +180,7 @@ def export_dxf(entities: List[Dict[str, Any]], filepath: str) -> None:
     # EOF
     lines.extend(["0", "EOF"])
 
-    with open(filepath, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines))
+    return "\n".join(lines)
 
 
 def import_dxf(filepath: str) -> List[Dict[str, Any]]:
@@ -290,98 +307,8 @@ class DXFExporter:
     """Class-based wrapper for DXF export operations."""
 
     def export(self, entities: List[Dict[str, Any]]) -> str:
-        """Export entities to a DXF-formatted string."""
-        lines: List[str] = []
-        lines.extend(
-            [
-                "0",
-                "SECTION",
-                "2",
-                "HEADER",
-                "9",
-                "$ACADVER",
-                "1",
-                "AC1009",
-                "0",
-                "ENDSEC",
-            ]
-        )
-        lines.extend(["0", "SECTION", "2", "ENTITIES"])
-        for ent in entities:
-            etype = ent.get("type", "").upper()
-            if etype == "LINE":
-                start = ent.get("start", [0, 0])
-                end = ent.get("end", [0, 0])
-                x1 = float(start[0]) if len(start) > 0 else 0.0
-                y1 = float(start[1]) if len(start) > 1 else 0.0
-                x2 = float(end[0]) if len(end) > 0 else 0.0
-                y2 = float(end[1]) if len(end) > 1 else 0.0
-                lines.extend(
-                    [
-                        "0",
-                        "LINE",
-                        "8",
-                        ent.get("layer", "0"),
-                        "10",
-                        str(x1),
-                        "20",
-                        str(y1),
-                        "30",
-                        "0.0",
-                        "11",
-                        str(x2),
-                        "21",
-                        str(y2),
-                        "31",
-                        "0.0",
-                    ]
-                )
-            elif etype == "CIRCLE":
-                center = ent.get("center", [0, 0])
-                cx = float(center[0]) if len(center) > 0 else 0.0
-                cy = float(center[1]) if len(center) > 1 else 0.0
-                radius = float(ent.get("radius", 1))
-                lines.extend(
-                    [
-                        "0",
-                        "CIRCLE",
-                        "8",
-                        ent.get("layer", "0"),
-                        "10",
-                        str(cx),
-                        "20",
-                        str(cy),
-                        "30",
-                        "0.0",
-                        "40",
-                        str(radius),
-                    ]
-                )
-            elif etype == "ARC":
-                center = ent.get("center", [0, 0])
-                cx = float(center[0]) if len(center) > 0 else 0.0
-                cy = float(center[1]) if len(center) > 1 else 0.0
-                radius = float(ent.get("radius", 1))
-                lines.extend(
-                    [
-                        "0",
-                        "ARC",
-                        "8",
-                        ent.get("layer", "0"),
-                        "10",
-                        str(cx),
-                        "20",
-                        str(cy),
-                        "30",
-                        "0.0",
-                        "40",
-                        str(radius),
-                        "50",
-                        str(float(ent.get("start_angle", 0))),
-                        "51",
-                        str(float(ent.get("end_angle", 360))),
-                    ]
-                )
-        lines.extend(["0", "ENDSEC"])
-        lines.extend(["0", "EOF"])
-        return "\n".join(lines)
+        """Export entities to a DXF-formatted string.
+
+        Takes the same entities as :func:`export_dxf`.
+        """
+        return _dxf_text(entities)
