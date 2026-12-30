@@ -236,3 +236,10 @@ class STLExporter:
             buf.write(struct.pack("<fff", v2.x, v2.y, v2.z))
             buf.write(struct.pack("<H", 0))
         return buf.getvalue()
+
+    def export_to_file(self, mesh: Mesh, filepath: str, binary: bool = False) -> None:
+        """Export a mesh to an ``.stl`` file, ASCII unless *binary* is true."""
+        if binary:
+            export_stl_binary(mesh, filepath)
+        else:
+            export_stl_ascii(mesh, filepath)
