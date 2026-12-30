@@ -1505,10 +1505,10 @@ from eostudio.plugins.plugin_base import Plugin, PluginHook
 
 ```python
 from eostudio.gui.editors import (
-    Editor3D, CADEditor, ImageEditor, GameEditor,
-    UIEditor, ProductEditor, InteriorEditor,
+    Modeler3DEditor, CADEditor, ImageEditor, GameEditor,
+    UIDesigner, ProductDesigner, InteriorEditor,
     UMLEditor, SimulationEditor, DatabaseEditor,
-    HardwareEditor, IDEEditor
+    HardwareEditor, IDEEditor, PromoEditor
 )
 ```
 
