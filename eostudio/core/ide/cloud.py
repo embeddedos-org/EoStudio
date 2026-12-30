@@ -97,7 +97,11 @@ class SecureStorage:
     @staticmethod
     def _derive_key() -> bytes:
         """Derive a machine-local obfuscation key (NOT cryptographic security)."""
-        raw = f"{os.getlogin()}-{SecureStorage._SERVICE_NAME}-local"
+        try:
+            user = os.getlogin()
+        except OSError:  # no controlling terminal, e.g. in a container or a service
+            user = "user"
+        raw = f"{user}-{SecureStorage._SERVICE_NAME}-local"
         return hashlib.sha256(raw.encode()).digest()
 
     @staticmethod

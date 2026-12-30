@@ -266,7 +266,11 @@ class SecretsManager:
 
     def _derive_key(self) -> bytes:
         """Derive a machine-local obfuscation key."""
-        seed = f"{platform.node()}-{os.getlogin() if hasattr(os, 'getlogin') else 'user'}-eostudio"
+        try:
+            user = os.getlogin()
+        except (AttributeError, OSError):  # OSError: no controlling terminal, e.g. in a container or a service
+            user = "user"
+        seed = f"{platform.node()}-{user}-eostudio"
         return hashlib.sha256(seed.encode()).digest()
 
     def _xor_bytes(self, data: bytes) -> bytes:
