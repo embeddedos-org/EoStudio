@@ -234,7 +234,7 @@ class UMLEditor(tk.Frame):
 
     def _dbl(self, ev: tk.Event, tab: str) -> None:
         h = self._hit(ev.x, ev.y, tab)
-        if h is not None and tab == "Class":
+        if h is not None and self._elements[tab][h]["type"] in ("class", "interface", "abstract", "enum"):
             self._cls_edit(tab, h)
 
     def _hit(self, x: int, y: int, tab: str) -> Optional[int]:
@@ -409,6 +409,8 @@ class UMLEditor(tk.Frame):
         ]
         if "stereotype" in el:
             flds.append(("Stereotype", el["stereotype"], False))
+        if "text" in el:
+            flds.append(("Text", el["text"], False))
         for lbl, val, ro in flds:
             row = tk.Frame(self._pf, bg=self._bg)
             row.pack(fill=tk.X, padx=4, pady=1)
