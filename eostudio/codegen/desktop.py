@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Set
 
 
 class DesktopAppGenerator:
@@ -88,6 +88,12 @@ class DesktopAppGenerator:
     }
 
     SUPPORTED_TARGETS = ("electron", "tauri", "tkinter", "qt", "compose_desktop")
+
+    # Hard keywords of Kotlin, which cannot be used as a variable name.
+    KOTLIN_KEYWORDS = frozenset(
+        "as break class continue do else false for fun if in interface is null object package "
+        "return super this throw true try typealias typeof val var when while".split()
+    )
 
     def __init__(self, target: str = "electron") -> None:
         """Initialise the generator for *target*.
@@ -1057,8 +1063,11 @@ class DesktopAppGenerator:
             "    }\n}\n\n" + "\n\n".join(screen_fns)
         )
 
-    def _compose_render_components(self, components: List[Dict[str, Any]], indent: int) -> str:
+    def _compose_render_components(
+        self, components: List[Dict[str, Any]], indent: int, used: Optional[Set[str]] = None
+    ) -> str:
         lines: List[str] = []
+        used = set() if used is None else used
         pad = "    " * indent
         for c in components:
             ct = c.get("type", "Container")
@@ -1069,7 +1078,7 @@ class DesktopAppGenerator:
             elif ct == "Text":
                 lines.append(f'{pad}Text("{lb}")\n')
             elif ct == "Input":
-                var = self._camel(lb or "field")
+                var = self._unique_var(self._camel(lb or "field"), used)
                 lines.append(f'{pad}var {var} by remember {{ mutableStateOf("") }}\n')
                 lines.append(
                     f"{pad}OutlinedTextField(value = {var}, onValueChange = {{ {var} = it }},\n"
@@ -1079,10 +1088,10 @@ class DesktopAppGenerator:
                 d = c.get("direction", "column")
                 wrapper = "Row" if d == "row" else "Column"
                 arr = "horizontalArrangement" if d == "row" else "verticalArrangement"
-                inner = self._compose_render_components(ch, indent + 1)
+                inner = self._compose_render_components(ch, indent + 1, used)
                 lines.append(f"{pad}{wrapper}({arr} = Arrangement.spacedBy(8.dp)) {{\n{inner}{pad}}}\n")
             elif ct == "Card":
-                inner = self._compose_render_components(ch, indent + 2) if ch else f'{pad}        Text("{lb}")\n'
+                inner = self._compose_render_components(ch, indent + 2, used) if ch else f'{pad}        Text("{lb}")\n'
                 lines.append(
                     f"{pad}Card(modifier = Modifier.fillMaxWidth()) {{\n"
                     f"{pad}    Column(modifier = Modifier.padding(16.dp)) {{\n"
@@ -1134,7 +1143,7 @@ class DesktopAppGenerator:
                     f'{pad}    Text("[Image: {lb}]")\n{pad}}}\n'
                 )
             elif ct == "Dialog":
-                var = f"show{self._pascal(lb or 'Dialog')}"
+                var = self._unique_var(f"show{self._pascal(lb or 'Dialog')}", used)
                 lines.append(
                     f"{pad}var {var} by remember {{ mutableStateOf(false) }}\n"
                     f'{pad}Button(onClick = {{ {var} = true }}) {{ Text("Open {lb}") }}\n'
@@ -1149,13 +1158,14 @@ class DesktopAppGenerator:
                 )
             elif ct == "TabBar":
                 tabs = c.get("tabs", ch)
-                lines.append(f"{pad}var selectedTab by remember {{ mutableStateOf(0) }}\n")
-                lines.append(f"{pad}TabRow(selectedTabIndex = selectedTab) {{\n")
+                tab_var = self._unique_var("selectedTab", used)
+                lines.append(f"{pad}var {tab_var} by remember {{ mutableStateOf(0) }}\n")
+                lines.append(f"{pad}TabRow(selectedTabIndex = {tab_var}) {{\n")
                 for ti, t in enumerate(tabs):
                     tn = t.get("label", t.get("name", f"Tab {ti + 1}"))
                     lines.append(
-                        f"{pad}    Tab(selected = selectedTab == {ti},\n"
-                        f"{pad}        onClick = {{ selectedTab = {ti} }},\n"
+                        f"{pad}    Tab(selected = {tab_var} == {ti},\n"
+                        f"{pad}        onClick = {{ {tab_var} = {ti} }},\n"
                         f'{pad}        text = {{ Text("{tn}") }})\n'
                     )
                 lines.append(f"{pad}}}\n")
@@ -1163,12 +1173,23 @@ class DesktopAppGenerator:
                     tn = t.get("label", t.get("name", f"Tab {ti + 1}"))
                     tc = t.get("children", t.get("components", []))
                     inner = (
-                        self._compose_render_components(tc, indent + 1) if tc else f'{pad}    Text("{tn} content")\n'
+                        self._compose_render_components(tc, indent + 1, used)
+                        if tc
+                        else f'{pad}    Text("{tn} content")\n'
                     )
-                    lines.append(f"{pad}if (selectedTab == {ti}) {{\n{inner}{pad}}}\n")
+                    lines.append(f"{pad}if ({tab_var} == {ti}) {{\n{inner}{pad}}}\n")
             else:
                 lines.append(f'{pad}Text("{lb}")\n')
         return "".join(lines)
+
+    @classmethod
+    def _unique_var(cls, name: str, used: Set[str]) -> str:
+        """Return *name*, with a number added if it is a Kotlin keyword or already in *used*."""
+        result, n = name, 2
+        while result in used or result in cls.KOTLIN_KEYWORDS:
+            result, n = f"{name}{n}", n + 1
+        used.add(result)
+        return result
 
     def _compose_build_gradle(self, app_name: str) -> str:
         pkg_name = self._snake(app_name).replace("_", ".")
