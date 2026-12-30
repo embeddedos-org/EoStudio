@@ -9,6 +9,9 @@ from enum import Enum
 from typing import Any, Dict, List, Optional
 
 
+PYTHON_FRAMEWORKS = ("fastapi", "flask")
+
+
 class DeployTarget(Enum):
     DOCKER = "docker"
     VERCEL = "vercel"
@@ -24,7 +27,7 @@ class DeployConfig:
 
     target: DeployTarget = DeployTarget.DOCKER
     project_name: str = "my-app"
-    framework: str = "react"  # react, next, vue, fastapi
+    framework: str = "react"  # react, next, vue, fastapi, flask, express
     node_version: str = "20"
     python_version: str = "3.10"
     port: int = 3000
@@ -97,7 +100,15 @@ class Deployer:
             written.append(path)
         return written
 
+    @staticmethod
+    def _python_server_command(config: DeployConfig) -> str:
+        """Return the command that serves a FastAPI or Flask app laid out like EoStudio's own backends."""
+        if config.framework == "flask":
+            return f"gunicorn --bind 0.0.0.0:{config.port} 'app:create_app()'"
+        return f"uvicorn app.main:app --host 0.0.0.0 --port {config.port}"
+
     def _docker(self, config: DeployConfig) -> DeployResult:
+        is_python = config.framework in PYTHON_FRAMEWORKS
         dockerfile = (
             f"# Build stage\n"
             f"FROM node:{config.node_version}-alpine AS build\n"
@@ -129,6 +140,17 @@ class Deployer:
             "}\n"
         )
 
+        if is_python:
+            dockerfile = (
+                f"FROM python:{config.python_version}-slim\n"
+                f"WORKDIR /app\n"
+                f"COPY requirements.txt ./\n"
+                f"RUN pip install --no-cache-dir -r requirements.txt\n"
+                f"COPY . .\n"
+                f"EXPOSE {config.port}\n"
+                f"CMD {self._python_server_command(config)}\n"
+            )
+
         docker_compose = (
             "version: '3.8'\n"
             "services:\n"
@@ -146,7 +168,7 @@ class Deployer:
             target="docker",
             files_generated={
                 "Dockerfile": dockerfile,
-                "nginx.conf": nginx_conf,
+                **({} if is_python else {"nginx.conf": nginx_conf}),
                 "docker-compose.yml": docker_compose,
                 ".dockerignore": dockerignore,
             },
@@ -246,10 +268,13 @@ class Deployer:
         )
 
     def _railway(self, config: DeployConfig) -> DeployResult:
+        start_command = config.start_command
+        if config.framework in PYTHON_FRAMEWORKS and start_command == DeployConfig.start_command:
+            start_command = self._python_server_command(config)
         railway_json = json.dumps(
             {
                 "build": {"builder": "NIXPACKS"},
-                "deploy": {"startCommand": config.start_command},
+                "deploy": {"startCommand": start_command},
             },
             indent=2,
         )
@@ -283,6 +308,20 @@ class Deployer:
                     "async def readyz():\n"
                     '    """Readiness probe — can the service handle traffic?"""\n'
                     "    # TODO: add database/cache connectivity checks\n"
+                    '    return {"status": "ready", "timestamp": datetime.utcnow().isoformat()}\n'
+                )
+            elif config.framework == "flask":
+                files["api/health.py"] = (
+                    "from datetime import datetime\n\n"
+                    "from flask import Blueprint\n\n"
+                    'bp = Blueprint("health", __name__)\n\n\n'
+                    '@bp.route("/healthz")\n'
+                    "def healthz():\n"
+                    '    """Liveness probe: is the process running?"""\n'
+                    '    return {"status": "ok", "timestamp": datetime.utcnow().isoformat()}\n\n\n'
+                    '@bp.route("/readyz")\n'
+                    "def readyz():\n"
+                    '    """Readiness probe: can the service handle traffic?"""\n'
                     '    return {"status": "ready", "timestamp": datetime.utcnow().isoformat()}\n'
                 )
             else:
@@ -449,6 +488,22 @@ class Deployer:
             ),
         }
 
+        setup = (
+            f"      - uses: actions/setup-node@v4\n"
+            f"        with:\n          node-version: '{config.node_version}'\n"
+            "      - run: npm ci\n"
+        )
+        checks = "      - run: npm run lint\n      - run: npm test\n"
+        build = f"      - run: {config.build_command}\n"
+        if config.framework in PYTHON_FRAMEWORKS:
+            setup = (
+                "      - uses: actions/setup-python@v5\n"
+                f"        with:\n          python-version: '{config.python_version}'\n"
+                "      - run: pip install -r requirements.txt pytest\n"
+            )
+            checks = "      - run: python -m pytest\n"
+            build = ""
+
         workflow = (
             f"name: CI/CD — {config.project_name}\n"
             "on:\n"
@@ -460,23 +515,15 @@ class Deployer:
             "  test:\n"
             "    runs-on: ubuntu-latest\n"
             "    steps:\n"
-            "      - uses: actions/checkout@v4\n"
-            f"      - uses: actions/setup-node@v4\n"
-            f"        with:\n          node-version: '{config.node_version}'\n"
-            "      - run: npm ci\n"
-            "      - run: npm run lint\n"
-            "      - run: npm test\n"
-            f"      - run: {config.build_command}\n\n"
+            "      - uses: actions/checkout@v4\n" + setup + checks + build + "\n"
             "  deploy:\n"
             "    needs: test\n"
             "    if: github.ref == 'refs/heads/main' && github.event_name == 'push'\n"
             "    runs-on: ubuntu-latest\n"
             "    steps:\n"
             "      - uses: actions/checkout@v4\n"
-            f"      - uses: actions/setup-node@v4\n"
-            f"        with:\n          node-version: '{config.node_version}'\n"
-            "      - run: npm ci\n"
-            f"      - run: {config.build_command}\n"
+            + setup
+            + build
             + deploy_step.get(target, "      - run: echo 'Deploy step not configured'\n")
         )
 
