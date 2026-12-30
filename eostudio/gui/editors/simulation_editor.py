@@ -23,6 +23,7 @@ GUI_AVAILABLE = True
 import math
 import tkinter as tk
 import tkinter.ttk as ttk
+from random import Random
 from typing import Any, Dict, List, Optional, Tuple
 
 try:
@@ -414,7 +415,7 @@ class SimulationEditor(tk.Frame):
         if bt == "step":
             return float(p.get("amp", 1.0)) if t >= float(p.get("time", 1.0)) else 0.0
         if bt == "noise":
-            return float(p.get("amp", 0.5)) * (2.0 * (hash((t * 10000) % 9999) % 1000) / 1000.0 - 1.0)
+            return float(p.get("amp", 0.5)) * Random(t).uniform(-1.0, 1.0)  # nosec B311 -- not used for security
         if bt == "constant":
             return float(p.get("value", 1.0))
         if bt == "gain":
