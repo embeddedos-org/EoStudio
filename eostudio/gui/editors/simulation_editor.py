@@ -48,7 +48,7 @@ BLOCK_CATALOG = [
     ("switch", "Switch", "Logic", "#fab387", {"threshold": 0.0}),
     ("saturation", "Saturation", "Limit", "#94e2d5", {"lower": -1.0, "upper": 1.0}),
     ("dead_zone", "Dead Zone", "Limit", "#94e2d5", {"lower": -0.1, "upper": 0.1}),
-    ("lookup", "Lookup Table", "Misc", "#b4befe", {"x": "0 1 2", "y": "0 1 4"}),
+    ("lookup", "Lookup Table", "Misc", "#b4befe", {"inputs": "0 1 2", "outputs": "0 1 4"}),
 ]
 _CAT_ORDER = ["Source", "Math", "Logic", "Limit", "Sink", "Misc"]
 
