@@ -173,14 +173,23 @@ def workspace_index(path: str) -> None:
 @workspace_group.command("search")
 @click.argument("query")
 @click.option("--path", "-p", default=".", help="Workspace path.")
-@click.option("--kind", default=None, help="Symbol kind: function|class|variable")
+@click.option(
+    "--kind",
+    default=None,
+    # The kinds the symbol index records.
+    type=click.Choice(["function", "class"], case_sensitive=False),
+    help="List only symbols of this kind.",
+)
 def workspace_search(query: str, path: str, kind: Optional[str]) -> None:
     """Search the workspace by symbol name or text."""
     from eostudio.core.ai.workspace_intelligence import WorkspaceIntelligence
 
     wi = WorkspaceIntelligence(path)
     wi.index()
-    results = wi.semantic_search(query)
+    if kind:
+        results = [vars(symbol) for symbol in wi.search_symbols(query, kind)]
+    else:
+        results = wi.semantic_search(query)
     if not results:
         click.echo("No results found.")
         return
