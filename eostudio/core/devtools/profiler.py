@@ -10,7 +10,7 @@ import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 
 class ProfileType(Enum):
@@ -446,19 +446,28 @@ data.children
             "removed": [],
         }
 
-        funcs1 = {s.function: s for s in result1.samples}
-        funcs2 = {s.function: s for s in result2.samples}
+        # A name alone is not unique: every file has a "<module>", every class an "__init__".
+        def times(result: ProfileResult) -> Dict[Tuple[str, str], float]:
+            totals: Dict[Tuple[str, str], float] = {}
+            for s in result.samples:
+                totals[s.file, s.function] = totals.get((s.file, s.function), 0.0) + s.time_ms
+            return totals
 
-        for name, s2 in funcs2.items():
-            if name in funcs1:
-                s1 = funcs1[name]
-                diff = s2.time_ms - s1.time_ms
+        funcs1 = times(result1)
+        funcs2 = times(result2)
+
+        for key, after in funcs2.items():
+            file, name = key
+            if key in funcs1:
+                before = funcs1[key]
+                diff = after - before
                 if diff < -0.1:
                     comparison["faster"].append(
                         {
                             "function": name,
-                            "before_ms": round(s1.time_ms, 2),
-                            "after_ms": round(s2.time_ms, 2),
+                            "file": file,
+                            "before_ms": round(before, 2),
+                            "after_ms": round(after, 2),
                             "diff_ms": round(diff, 2),
                         }
                     )
@@ -466,8 +475,9 @@ data.children
                     comparison["slower"].append(
                         {
                             "function": name,
-                            "before_ms": round(s1.time_ms, 2),
-                            "after_ms": round(s2.time_ms, 2),
+                            "file": file,
+                            "before_ms": round(before, 2),
+                            "after_ms": round(after, 2),
                             "diff_ms": round(diff, 2),
                         }
                     )
@@ -475,16 +485,19 @@ data.children
                 comparison["new"].append(
                     {
                         "function": name,
-                        "time_ms": round(s2.time_ms, 2),
+                        "file": file,
+                        "time_ms": round(after, 2),
                     }
                 )
 
-        for name in funcs1:
-            if name not in funcs2:
+        for key, before in funcs1.items():
+            if key not in funcs2:
+                file, name = key
                 comparison["removed"].append(
                     {
                         "function": name,
-                        "time_ms": round(funcs1[name].time_ms, 2),
+                        "file": file,
+                        "time_ms": round(before, 2),
                     }
                 )
 
