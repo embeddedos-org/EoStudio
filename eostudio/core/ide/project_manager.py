@@ -448,12 +448,19 @@ class ProjectManager:
     # -- templates -----------------------------------------------------------
 
     def create_from_template(self, template: str, path: str, name: str) -> Dict[str, Any]:
-        """Scaffold a project from a built-in template."""
+        """Scaffold a project from a built-in template.
+
+        Raises ``FileExistsError``, before anything is written, if *path*
+        already holds one of the template's files.
+        """
         tpl = next((t for t in self._templates if t.name == template), None)
         if tpl is None:
             raise ValueError(f"Unknown template: {template}")
 
         project_dir = Path(path)
+        existing = [rel_path for rel_path in tpl.files if (project_dir / rel_path).exists()]
+        if existing:
+            raise FileExistsError(f"{project_dir} already contains: {', '.join(existing)}")
         project_dir.mkdir(parents=True, exist_ok=True)
 
         for rel_path, content in tpl.files.items():
