@@ -280,6 +280,8 @@ class ColorPicker(tk.Frame):
 
     def _parse_color(self, hex_color: str) -> None:
         hex_color = hex_color.lstrip("#")
+        if len(hex_color) == 3:
+            hex_color = "".join(digit * 2 for digit in hex_color)
         if len(hex_color) == 6:
             r = int(hex_color[0:2], 16) / 255.0
             g = int(hex_color[2:4], 16) / 255.0
