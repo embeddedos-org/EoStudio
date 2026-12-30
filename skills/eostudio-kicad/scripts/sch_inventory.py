@@ -17,7 +17,8 @@ import sys
 
 def parse_sexp(text):
     """Minimal S-expression parser for KiCad schematics."""
-    tokens = re.findall(r'\(|\)|"[^"]*"|[^\s()]+', text)
+    # In a quoted string, \\" is a quote and \\\\ a backslash.
+    tokens = re.findall(r'\(|\)|"(?:[^"\\]|\\.)*"|[^\s()]+', text)
     stack = []
     root = []
     cur = root
@@ -32,7 +33,9 @@ def parse_sexp(text):
                 raise ValueError("unbalanced parens")
             cur = stack.pop()
         else:
-            cur.append(tok.strip('"'))
+            if tok.startswith('"'):
+                tok = re.sub(r'\\(.)', lambda m: '\n' if m[1] == 'n' else m[1], tok[1:-1])
+            cur.append(tok)
     if stack:
         raise ValueError("unbalanced parens")
     return root
