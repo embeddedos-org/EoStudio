@@ -19,6 +19,7 @@ import logging
 import os
 import platform
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Type
@@ -278,12 +279,27 @@ class SecretsManager:
             if not self._fallback_path.is_file():
                 return {}
             try:
-                raw = self._fallback_path.read_bytes()
-                decrypted = self._xor_bytes(base64.b64decode(raw))
-                return json.loads(decrypted.decode("utf-8"))
+                return self._decode_fallback()
             except Exception as exc:
                 logger.warning("Failed to read secrets file: %s", exc)
                 return {}
+
+    def _decode_fallback(self) -> Dict[str, str]:
+        raw = self._fallback_path.read_bytes()
+        decrypted = self._xor_bytes(base64.b64decode(raw))
+        return json.loads(decrypted.decode("utf-8"))
+
+    def _keep_unreadable_fallback(self) -> None:
+        """Move a file that cannot be decoded aside, so that saving does not erase it."""
+        with self._lock:
+            if not self._fallback_path.is_file():
+                return
+            try:
+                self._decode_fallback()
+            except ValueError:
+                backup = self._fallback_path.with_suffix(f".{time.time_ns()}.bak")
+                self._fallback_path.replace(backup)
+                logger.warning("Secrets file could not be decoded; kept as %s", backup)
 
     def _save_fallback(self, store: Dict[str, str]) -> None:
         with self._lock:
@@ -304,6 +320,7 @@ class SecretsManager:
         return self._load_fallback().get(key)
 
     def _fallback_set(self, key: str, value: str) -> None:
+        self._keep_unreadable_fallback()
         store = self._load_fallback()
         store[key] = value
         self._save_fallback(store)
