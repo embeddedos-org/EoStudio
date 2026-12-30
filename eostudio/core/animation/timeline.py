@@ -94,7 +94,10 @@ class AnimationClip:
                 values[track.property_name] = track.evaluate(track.keyframes[-1].time if track.keyframes else 0)
             return values
 
-        iteration = int(effective_time / self.duration)
+        # Split one quotient: `effective_time % duration` can round the other
+        # way, e.g. 0.5 s at 0.1 s is iteration 5 but 0.5 % 0.1 is 0.0999...
+        cycles = effective_time / self.duration
+        iteration = int(cycles)
         if self.iterations > 0 and iteration >= self.iterations:
             if self.fill_mode in (FillMode.FORWARDS, FillMode.BOTH):
                 # Hold the value the last iteration ends on: the first
@@ -103,8 +106,7 @@ class AnimationClip:
                 return self._fill_values(at_end=not self._is_reversed(last))
             return values
 
-        local_time = effective_time % self.duration
-        progress = local_time / self.duration
+        progress = cycles - iteration
         if self._is_reversed(iteration):
             progress = 1.0 - progress
 
