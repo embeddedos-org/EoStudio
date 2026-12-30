@@ -723,6 +723,7 @@ class PerformanceProfiler:
         except SystemExit:
             profiler.disable()
         except Exception as exc:
+            profiler.disable()
             return ProfileResult(
                 file=file_path,
                 total_time_ms=0,
