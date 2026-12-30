@@ -125,7 +125,6 @@ v + other, v - other, v * scalar
 m = Matrix4.identity()
 m = Matrix4.translation(x, y, z)
 m = Matrix4.scaling(x, y, z)
-m = Matrix4.rotation_x(angle)
 m * other_matrix
 
 # BoundingBox
@@ -151,11 +150,11 @@ from eostudio.core.geometry.transforms import Quaternion, Transform
 q = Quaternion(x, y, z, w)
 q = Quaternion.from_axis_angle(axis: Vec3, angle: float)
 q.length() -> float
+q.rotate(v: Vec3) -> Vec3
 q * other_quaternion
 
 t = Transform(position=Vec3(), rotation=Quaternion(), scale=Vec3(1,1,1))
 t.apply_to_point(point: Vec3) -> Vec3
-t.to_matrix() -> Matrix4
 ```
 
 ---
@@ -191,6 +190,7 @@ files: dict[str, str] = gen.generate(components: list, screens: list)
 ### Project
 
 ```python
+from eostudio.core.geometry.primitives import create_cube
 from eostudio.formats.project import EoStudioProject
 
 project = EoStudioProject(name="My Project")
@@ -198,7 +198,7 @@ project.add_component({"type": "cube", "size": 2})
 project.save("output.eostudio")
 
 loaded = EoStudioProject.load("output.eostudio")
-loaded.export("stl", "output.stl")
+loaded.export("stl", "output.stl", mesh=create_cube(2.0))  # obj, stl, stl_binary and gltf need a mesh
 ```
 
 ### Exporters
