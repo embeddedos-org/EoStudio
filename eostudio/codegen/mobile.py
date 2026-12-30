@@ -406,6 +406,8 @@ class MobileAppGenerator:
                 "    marginBottom: 12,\n"
                 "    fontSize: 16,\n"
                 "  },\n"
+                "  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },\n"
+                "  rowInput: { flex: 1 },\n"
                 "  button: {\n"
                 "    backgroundColor: '#2196F3',\n"
                 "    padding: 14,\n"
@@ -433,7 +435,7 @@ class MobileAppGenerator:
 
         return files
 
-    def _rn_components(self, components: List[Dict[str, Any]], indent: int) -> str:
+    def _rn_components(self, components: List[Dict[str, Any]], indent: int, in_row: bool = False) -> str:
         lines: List[str] = []
         pad = " " * indent
         for comp in components:
@@ -455,7 +457,8 @@ class MobileAppGenerator:
             elif ctype in ("Input", "TextArea"):
                 ph = comp.get("placeholder", label)
                 multi = " multiline numberOfLines={5}" if ctype == "TextArea" else ""
-                lines.append(f'{pad}<TextInput style={{styles.input}} placeholder="{ph}"{multi} />\n')
+                style = "[styles.input, styles.rowInput]" if in_row else "styles.input"
+                lines.append(f'{pad}<TextInput style={{{style}}} placeholder="{ph}"{multi} />\n')
             elif ctype == "Image":
                 src = comp.get("src", "https://via.placeholder.com/150")
                 lines.append(f"{pad}<Image style={{styles.image}} source={{{{ uri: '{src}' }}}} />\n")
@@ -465,8 +468,10 @@ class MobileAppGenerator:
             elif ctype == "Switch":
                 lines.append(f"{pad}<Switch value={{false}} onValueChange={{() => {{}}}} />\n")
             elif ctype == "Container" and children:
-                child_body = self._rn_components(children, indent + 2)
-                lines.append(f"{pad}<View>\n{child_body}{pad}</View>\n")
+                is_row = comp.get("direction") == "row"
+                child_body = self._rn_components(children, indent + 2, in_row=is_row)
+                style = " style={styles.row}" if is_row else ""
+                lines.append(f"{pad}<View{style}>\n{child_body}{pad}</View>\n")
             else:
                 lines.append(f"{pad}<Text style={{styles.text}}>{label}</Text>\n")
         return "".join(lines)
@@ -599,9 +604,13 @@ class MobileAppGenerator:
 
         return files
 
-    def _kotlin_xml_widgets(self, components: List[Dict[str, Any]], indent: int) -> str:
+    def _kotlin_xml_widgets(self, components: List[Dict[str, Any]], indent: int, in_row: bool = False) -> str:
         lines: List[str] = []
         pad = " " * indent
+        # In a horizontal layout the first match_parent child would push the others off the screen.
+        width = 'android:layout_width="match_parent"'
+        if in_row:
+            width = f'android:layout_width="0dp"\n{pad}    android:layout_weight="1"'
         for comp in components:
             ctype = comp.get("type", "Container")
             label = comp.get("label", comp.get("text", ""))
@@ -610,7 +619,7 @@ class MobileAppGenerator:
             if ctype == "Button":
                 lines.append(
                     f"{pad}<Button\n"
-                    f'{pad}    android:layout_width="match_parent"\n'
+                    f"{pad}    {width}\n"
                     f'{pad}    android:layout_height="wrap_content"\n'
                     f'{pad}    android:text="{label}"\n'
                     f'{pad}    android:layout_marginBottom="12dp" />\n\n'
@@ -618,7 +627,7 @@ class MobileAppGenerator:
             elif ctype == "Heading":
                 lines.append(
                     f"{pad}<TextView\n"
-                    f'{pad}    android:layout_width="match_parent"\n'
+                    f"{pad}    {width}\n"
                     f'{pad}    android:layout_height="wrap_content"\n'
                     f'{pad}    android:text="{label}"\n'
                     f'{pad}    android:textSize="24sp"\n'
@@ -628,7 +637,7 @@ class MobileAppGenerator:
             elif ctype == "Text":
                 lines.append(
                     f"{pad}<TextView\n"
-                    f'{pad}    android:layout_width="match_parent"\n'
+                    f"{pad}    {width}\n"
                     f'{pad}    android:layout_height="wrap_content"\n'
                     f'{pad}    android:text="{label}"\n'
                     f'{pad}    android:layout_marginBottom="8dp" />\n\n'
@@ -641,7 +650,7 @@ class MobileAppGenerator:
                 )
                 lines.append(
                     f"{pad}<EditText\n"
-                    f'{pad}    android:layout_width="match_parent"\n'
+                    f"{pad}    {width}\n"
                     f'{pad}    android:layout_height="wrap_content"\n'
                     f'{pad}    android:hint="{label}"\n'
                     f"{pad}    {input_type}\n"
@@ -650,18 +659,20 @@ class MobileAppGenerator:
             elif ctype == "Image":
                 lines.append(
                     f"{pad}<ImageView\n"
-                    f'{pad}    android:layout_width="match_parent"\n'
+                    f"{pad}    {width}\n"
                     f'{pad}    android:layout_height="200dp"\n'
                     f'{pad}    android:scaleType="centerCrop"\n'
                     f'{pad}    android:layout_marginBottom="12dp" />\n\n'
                 )
             elif ctype == "Card" or (ctype == "Container" and children):
-                child_body = self._kotlin_xml_widgets(children, indent + 4)
+                is_row = ctype == "Container" and comp.get("direction") == "row"
+                orientation = "horizontal" if is_row else "vertical"
+                child_body = self._kotlin_xml_widgets(children, indent + 4, in_row=is_row)
                 lines.append(
                     f"{pad}<LinearLayout\n"
-                    f'{pad}    android:layout_width="match_parent"\n'
+                    f"{pad}    {width}\n"
                     f'{pad}    android:layout_height="wrap_content"\n'
-                    f'{pad}    android:orientation="vertical"\n'
+                    f'{pad}    android:orientation="{orientation}"\n'
                     f'{pad}    android:padding="12dp"\n'
                     f'{pad}    android:layout_marginBottom="12dp">\n\n'
                     f"{child_body}"
@@ -670,7 +681,7 @@ class MobileAppGenerator:
             else:
                 lines.append(
                     f"{pad}<TextView\n"
-                    f'{pad}    android:layout_width="match_parent"\n'
+                    f"{pad}    {width}\n"
                     f'{pad}    android:layout_height="wrap_content"\n'
                     f'{pad}    android:text="{label}"\n'
                     f'{pad}    android:layout_marginBottom="8dp" />\n\n'
