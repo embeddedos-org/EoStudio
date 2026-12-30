@@ -7,7 +7,7 @@ unreal (C++ Actor classes).
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Set
 
 
 class GameEngineExporter:
@@ -107,13 +107,14 @@ class GameEngineExporter:
         )
         return files
 
-    def _unity_gameobjects(self, components: List[Dict[str, Any]], indent: int) -> str:
+    def _unity_gameobjects(self, components: List[Dict[str, Any]], indent: int, parent: str = "") -> str:
         lines: List[str] = []
         pad = "    " * indent
         for i, c in enumerate(components):
             ct = c.get("type", "Container")
             lb = c.get("label", c.get("text", f"Object{i}"))
-            vname = f"obj{i}"
+            vname = f"{parent}_{i}" if parent else f"obj{i}"
+            children = c.get("children") or []
             if ct == "Button":
                 lines.append(f'{pad}var {vname} = new GameObject("{lb}");\n')
                 lines.append(f"{pad}{vname}.AddComponent<Button>();\n")
@@ -123,6 +124,15 @@ class GameEngineExporter:
             elif ct == "Image":
                 lines.append(f'{pad}var {vname} = new GameObject("{lb}");\n')
                 lines.append(f"{pad}{vname}.AddComponent<UnityEngine.UI.Image>();\n")
+            elif children:
+                layout = "HorizontalLayoutGroup" if c.get("direction") == "row" else "VerticalLayoutGroup"
+                lines.append(f'{pad}var {vname} = new GameObject("{lb}");\n')
+                lines.append(f"{pad}{vname}.AddComponent<{layout}>();\n")
+            else:
+                continue
+            if parent:
+                lines.append(f"{pad}{vname}.transform.SetParent({parent}.transform, false);\n")
+            lines.append(self._unity_gameobjects(children, indent, vname))
         return "".join(lines)
 
     # -- Unreal -------------------------------------------------------
@@ -167,17 +177,25 @@ class GameEngineExporter:
         )
         return files
 
-    def _unreal_properties(self, components: List[Dict[str, Any]], indent: int) -> str:
+    def _unreal_properties(self, components: List[Dict[str, Any]], indent: int, used: Optional[Set[str]] = None) -> str:
+        used = set() if used is None else used
         lines: List[str] = []
         pad = "    " * indent
         for i, c in enumerate(components):
             ct = c.get("type", "Container")
             lb = c.get("label", c.get("text", f"Prop{i}"))
-            prop_name = self._pascal(lb) or f"Property{i}"
+            base = self._pascal(lb) or f"Property{i}"
+            declared = "b{}Pressed" if ct == "Button" else "{}"
+            prop_name, n = base, 2
+            while declared.format(prop_name) in used:
+                prop_name, n = f"{base}{n}", n + 1
+            if ct in ("Text", "Input", "Button"):
+                used.add(declared.format(prop_name))
             if ct in ("Text", "Input"):
                 lines.append(f'\n{pad}UPROPERTY(EditAnywhere)\n{pad}FString {prop_name} = TEXT("{lb}");\n')
             elif ct == "Button":
                 lines.append(f"\n{pad}UPROPERTY(EditAnywhere)\n{pad}bool b{prop_name}Pressed = false;\n")
+            lines.append(self._unreal_properties(c.get("children") or [], indent, used))
         return "".join(lines)
 
     @staticmethod
