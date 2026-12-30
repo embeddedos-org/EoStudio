@@ -23,7 +23,8 @@ def test_first_hunk_follows_the_file_header():
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 def test_git_applies_the_diff(tmp_path):
     (tmp_path / "f.py").write_bytes(OLD.encode())
-    command = ["git", "apply", "-p0", "--unidiff-zero"]
+    # Git for Windows turns core.autocrlf on, which would write CRLF line ends.
+    command = ["git", "-c", "core.autocrlf=false", "apply", "-p0", "--unidiff-zero"]
     result = subprocess.run(command, input=(_render() + "\n").encode(), cwd=tmp_path, capture_output=True)
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "f.py").read_bytes() == NEW.encode()
