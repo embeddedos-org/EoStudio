@@ -145,6 +145,8 @@ class TimelineWidget(tk.Frame):
             state="readonly",
         )
         easing_combo.pack(side=tk.RIGHT, padx=4)
+        easing_combo.bind("<<ComboboxSelected>>", self._on_easing_selected)
+        self._easing_combo = easing_combo
         tk.Label(transport, text="Easing:", bg=self._bg, fg=self._fg, font=("Segoe UI", 9)).pack(side=tk.RIGHT)
 
         # Main timeline area
@@ -398,6 +400,11 @@ class TimelineWidget(tk.Frame):
                     if abs(x - kx) <= self.KEYFRAME_RADIUS + 3 and abs(y - ky) <= self.KEYFRAME_RADIUS + 3:
                         return (ci, ti, ki)
         return None
+
+    def _on_easing_selected(self, event: tk.Event) -> None:
+        if self._selected_kf and self._timeline:
+            ci, ti, ki = self._selected_kf
+            self._timeline.clips[ci].tracks[ti].keyframes[ki].easing = EasingFunction(self._easing_var.get())
 
     def _add_keyframe_at_cursor(self) -> None:
         if not self._timeline or not self._timeline.clips:
