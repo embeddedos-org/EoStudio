@@ -124,7 +124,10 @@ class Deployer:
             "        try_files $uri $uri/ /index.html;\n"
             "    }\n\n"
             "    location /api {\n"
-            "        proxy_pass http://backend:8000;\n"
+            "        # Looked up per request: nginx would not start if a fixed host name were missing.\n"
+            "        resolver 127.0.0.11;\n"
+            "        set $backend http://backend:8000;\n"
+            "        proxy_pass $backend;\n"
             "    }\n"
             "}\n"
         )
