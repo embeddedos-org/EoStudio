@@ -717,10 +717,14 @@ class Debugger:
     def set_breakpoint(
         self, file: str, line: int, condition: Optional[str] = None, log_message: Optional[str] = None
     ) -> Breakpoint:
-        """Set a breakpoint with optional condition / log message."""
+        """Set a breakpoint with optional condition / log message.
+
+        A breakpoint that is already on that line is replaced.
+        """
         file = str(Path(file).resolve())
         bp = Breakpoint(file=file, line=line, condition=condition, log_message=log_message, enabled=True)
-        self._breakpoints.setdefault(file, []).append(bp)
+        others = [b for b in self._breakpoints.get(file, []) if b.line != line]
+        self._breakpoints[file] = [*others, bp]
         if self._running:
             self._send_breakpoints_for_file(file)
         return bp
