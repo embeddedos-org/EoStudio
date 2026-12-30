@@ -74,6 +74,19 @@ class DotNetAppGenerator:
         files: Dict[str, str] = {}
         files[f"{app_name}.csproj"] = self._maui_csproj(app_name)
         files["MauiProgram.cs"] = self._maui_program(app_name)
+        files["App.xaml"] = (
+            f'<?xml version="1.0" encoding="utf-8" ?>\n'
+            f'<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"\n'
+            f'             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"\n'
+            f'             x:Class="{self._ns(app_name)}.App" />\n'
+        )
+        files["App.xaml.cs"] = (
+            f"namespace {self._ns(app_name)};\n\n"
+            "public partial class App : Application\n{\n"
+            "    public App()\n    {\n"
+            "        InitializeComponent();\n"
+            "        MainPage = new AppShell();\n    }\n}\n"
+        )
         files["AppShell.xaml"] = self._maui_shell_xaml(screens, app_name)
         files["AppShell.xaml.cs"] = (
             f"namespace {self._ns(app_name)};\n\n"
@@ -190,6 +203,18 @@ class DotNetAppGenerator:
             "  </PropertyGroup>\n</Project>\n"
         )
 
+        files["App.xaml"] = (
+            f'<Application x:Class="{self._ns(app_name)}.App"\n'
+            f'             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"\n'
+            f'             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n'
+            f'             StartupUri="MainWindow.xaml" />\n'
+        )
+        files["App.xaml.cs"] = (
+            "using System.Windows;\n\n"
+            f"namespace {self._ns(app_name)}\n{{\n"
+            "    public partial class App : Application\n    {\n    }\n}\n"
+        )
+
         tab_items = ""
         for s in screens:
             name = self._pascal(s.get("name", "Home"))
@@ -270,6 +295,24 @@ class DotNetAppGenerator:
             "    <UseWinUI>true</UseWinUI>\n"
             f"    <RootNamespace>{self._ns(app_name)}</RootNamespace>\n"
             "  </PropertyGroup>\n</Project>\n"
+        )
+
+        files["App.xaml"] = (
+            f'<Application x:Class="{self._ns(app_name)}.App"\n'
+            f'             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"\n'
+            f'             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">\n'
+            f"    <Application.Resources>\n"
+            f'        <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />\n'
+            f"    </Application.Resources>\n</Application>\n"
+        )
+        files["App.xaml.cs"] = (
+            f"namespace {self._ns(app_name)};\n\n"
+            "public partial class App : Microsoft.UI.Xaml.Application\n{\n"
+            "    private Microsoft.UI.Xaml.Window _window;\n\n"
+            "    public App() => this.InitializeComponent();\n\n"
+            "    protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)\n    {\n"
+            "        _window = new MainWindow();\n"
+            "        _window.Activate();\n    }\n}\n"
         )
 
         nav_items = ""
