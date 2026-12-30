@@ -346,6 +346,8 @@ class PromoEditor(tk.Frame):
                 )
 
         self._time_label.config(text=f"{self._current_time:.1f}s / {self._compositor.duration:.1f}s")
+        # configure() does not call _on_scrub(), set() would.
+        self._time_slider.configure(value=100 * self._current_time / self._compositor.duration)
 
     def _toggle_play(self) -> None:
         self._playing = not self._playing
