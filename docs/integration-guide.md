@@ -8,17 +8,17 @@ EoStudio integrates with [EoSim](https://github.com/embeddedos-org/EoSim) for ha
 
 ```python
 from eostudio.plugins.eosim_plugin import EoSimPlugin
-from eostudio.plugins.plugin_base import PluginManager
+from eostudio.plugins.plugin_base import PluginHook, PluginManager
 
 manager = PluginManager()
 plugin = EoSimPlugin()
 manager.plugins["eosim"] = plugin
-manager.activate("eosim", {"eosim_path": "/path/to/eosim"})
+manager.activate("eosim", {"default_platform": "stm32f4"})
 
 # Fire simulation hook
 results = manager.fire_hook(PluginHook.ON_SIMULATE, {
-    "model": model_dict,
-    "platform": "stm32f407",
+    "design": {"name": "my-board"},
+    "platform": "stm32f4",
 })
 ```
 
@@ -182,12 +182,9 @@ EoStudio export project.eostudio --format obj -o output.obj
 ### Export via Python API
 
 ```python
-from eostudio.formats.project import EoStudioProject
-from eostudio.formats.stl import STLExporter
+from eostudio.formats.stl import export_stl_binary
 from eostudio.core.geometry.primitives import create_cube
 
-project = EoStudioProject.load("design.eostudio")
 mesh = create_cube(10.0)
-exporter = STLExporter()
-exporter.export_to_file(mesh, "output.stl")
+export_stl_binary(mesh, "output.stl")  # or export_stl_ascii
 ```
