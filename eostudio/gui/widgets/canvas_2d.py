@@ -53,7 +53,9 @@ class Canvas2D(tk.Canvas):
 
         self.bind("<ButtonPress-2>", self._on_pan_start)
         self.bind("<B2-Motion>", self._on_pan_move)
-        self.bind("<MouseWheel>", self._on_scroll)
+        self.bind("<MouseWheel>", self._on_scroll)  # Windows / macOS
+        self.bind("<Button-4>", self._on_x11_scroll)  # X11 wheel up
+        self.bind("<Button-5>", self._on_x11_scroll)  # X11 wheel down
         self.bind("<Configure>", lambda e: self._redraw_grid())
 
         self.after(50, self._redraw_grid)
@@ -217,6 +219,10 @@ class Canvas2D(tk.Canvas):
         self._pan_y += dy
         self._last_mouse = (event.x, event.y)
         self._redraw_grid()
+
+    def _on_x11_scroll(self, event: tk.Event) -> None:
+        event.delta = 120 if event.num == 4 else -120
+        self._on_scroll(event)
 
     def _on_scroll(self, event: tk.Event) -> None:
         factor = 1.1 if event.delta > 0 else 0.9
