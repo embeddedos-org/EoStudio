@@ -105,6 +105,7 @@ class WebAppGenerator:
         files.update(frontend_dispatch[self.frontend](screens, app_name))
         files.update(backend_dispatch[self.backend](models, app_name))
         files["docker-compose.yml"] = self._generate_docker_compose(app_name)
+        files.update(self._generate_dockerfiles())
         files[".env.example"] = self._generate_env_example(app_name)
         return files
 
@@ -1306,6 +1307,36 @@ class WebAppGenerator:
             "volumes:\n"
             "  pgdata:\n"
         )
+
+    def _generate_dockerfiles(self) -> Dict[str, str]:
+        """Generate the images ``docker-compose.yml`` builds, on the ports it publishes."""
+        node = "FROM node:20-alpine\nWORKDIR /app\nCOPY package.json ./\nRUN npm install\nCOPY . .\n"
+        python = (
+            "FROM python:3.12-slim\nWORKDIR /app\n"
+            "COPY requirements.txt ./\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY . .\n"
+        )
+        # The development server reads VITE_API_URL when the container starts; a finished build would not.
+        vite = 'CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]\n'
+        frontend_commands = {
+            "react": vite,
+            "vue": vite,
+            "svelte": vite,
+            "angular": 'CMD ["npx", "ng", "serve", "--host", "0.0.0.0", "--port", "3000"]\n',
+            "nextjs": 'CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0", "--port", "3000"]\n',
+        }
+        backend_images = {
+            "fastapi": python + 'CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]\n',
+            "flask": python + 'CMD ["gunicorn", "--bind", "0.0.0.0:8000", "app:create_app()"]\n',
+            "django": python + 'CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]\n',
+            "express": node + 'CMD ["npm", "run", "dev"]\n',
+        }
+        ignored = "node_modules\ndist\n.next\n.svelte-kit\n__pycache__\n.venv\n.env\n"
+        return {
+            "frontend/Dockerfile": node + frontend_commands[self.frontend],
+            "frontend/.dockerignore": ignored,
+            "backend/Dockerfile": backend_images[self.backend],
+            "backend/.dockerignore": ignored,
+        }
 
     @staticmethod
     def _generate_env_example(app_name: str) -> str:
