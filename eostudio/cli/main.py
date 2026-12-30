@@ -116,15 +116,43 @@ def ask(question: str, provider: str, model: str):
 
 @cli.command()
 @click.argument("diagram", type=click.Path(exists=True))
-@click.option("--lang", type=click.Choice(["python", "cpp", "java", "ts"]), default="python", help="Target language.")
-@click.option("--output", "-o", type=click.Path(), default=None)
-def uml_codegen(diagram: str, lang: str, output: str):
-    """Generate code from a UML diagram."""
-    from eostudio.core.uml.uml_codegen import UMLCodeGenerator
+@click.option(
+    "--language",
+    "--lang",
+    type=click.Choice(["python", "java", "kotlin", "typescript", "cpp", "csharp"]),
+    default="python",
+    show_default=True,
+    help="Target language.",
+)
+@click.option("--output", "-o", type=click.Path(file_okay=False), default="output", show_default=True)
+def uml_codegen(diagram: str, language: str, output: str):
+    """Generate code from a UML class diagram (JSON, as ClassDiagram.to_dict() writes it)."""
+    import json
+    from pathlib import Path
 
-    gen = UMLCodeGenerator(language=lang)
-    result = gen.generate(diagram, output=output)
-    click.echo(f"Generated {result.file_count} files from UML diagram")
+    from eostudio.core.uml.code_gen import UMLCodeGen
+    from eostudio.core.uml.diagrams import ClassDiagram
+
+    try:
+        data = json.loads(Path(diagram).read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise click.ClickException(f"{diagram} is not valid JSON: {exc}") from exc
+    model = ClassDiagram.from_dict(data) if isinstance(data, dict) else ClassDiagram()
+    if not model.classes:
+        raise click.ClickException(f"{diagram} has no classes")
+
+    generate = getattr(UMLCodeGen, f"generate_{language}")
+    if language == "java":
+        # Java allows one public class per file, named after the class.
+        files = {f"{c.name}.java": generate(ClassDiagram(name=model.name, classes=[c])) for c in model.classes}
+    else:
+        ext = {"python": "py", "kotlin": "kt", "typescript": "ts", "cpp": "hpp", "csharp": "cs"}[language]
+        files = {f"{Path(diagram).stem}.{ext}": generate(model)}
+    out = Path(output)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, content in files.items():
+        (out / name).write_text(content, encoding="utf-8")
+    click.echo(f"Generated {len(files)} files in {output}")
 
 
 @cli.command()
