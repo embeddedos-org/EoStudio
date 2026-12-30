@@ -89,7 +89,10 @@ _SAST_RULES: List[Dict[str, Any]] = [
     {
         "id": "SAST-003",
         "title": "Code Injection via eval/exec",
-        "pattern": re.compile(r"\beval\s*\(|\bexec\s*\("),
+        # Not methods of other objects, such as JavaScript's regex.exec() or PyTorch's model.eval().
+        "pattern": re.compile(
+            r"(?:(?<![\w.$])|\b(?:builtins|__builtins__|window|globalThis|child_process|cp|getRuntime\(\))\.)(?:eval|exec)\s*\("
+        ),
         "severity": VulnSeverity.CRITICAL,
         "category": "injection",
         "description": "Dynamic code execution can execute arbitrary code.",
