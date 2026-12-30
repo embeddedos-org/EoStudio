@@ -177,7 +177,7 @@ test("code-mode projects keep the hand-written program", () => {
   const back = fromEoStudio(toEoStudio(p));
   assert.equal(back.mode, "code");
   assert.equal(back.code, "print('hi')\n");
-  assert.deepEqual(back.blocks, []);
+  assert.deepEqual(back.blocks.map((b) => b.type), ["forever"]);
 });
 
 test("parseProjectFile refuses what it cannot read", () => {
