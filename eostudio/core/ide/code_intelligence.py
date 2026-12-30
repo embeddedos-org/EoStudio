@@ -710,15 +710,20 @@ class PerformanceProfiler:
         import cProfile
         import io
         import pstats
+        import sys
 
         profiler = cProfile.Profile()
         output = io.StringIO()
+        script_path = str(Path(file_path).resolve())
+        saved_path = sys.path[:]
+        sys.path.insert(0, str(Path(script_path).parent))  # as "python <file>" does
 
         try:
             with open(file_path) as f:
                 code = compile(f.read(), file_path, "exec")
             profiler.enable()
-            exec(code, {"__name__": "__main__"})  # nosec B102 -- intentional: profiling executes the user's chosen file
+            namespace = {"__name__": "__main__", "__file__": script_path}
+            exec(code, namespace)  # nosec B102 -- intentional: profiling executes the user's chosen file
             profiler.disable()
         except SystemExit:
             profiler.disable()
@@ -731,6 +736,8 @@ class PerformanceProfiler:
                 call_count=0,
                 recommendations=[f"Profiling failed: {exc}"],
             )
+        finally:
+            sys.path[:] = saved_path
 
         stats = pstats.Stats(profiler, stream=output)
         stats.sort_stats("cumulative")
