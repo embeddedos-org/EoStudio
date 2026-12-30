@@ -54,7 +54,7 @@ def generate_code(
     project = EoStudioProject.load(project_file)
     scene_data = project.scenes.get(project.active_scene, {})
     components = scene_data.get("components", scene_data.get("objects", [])) or project.components
-    screens = scene_data.get("screens", [])
+    screens = scene_data.get("screens", []) or project.screens
     models = scene_data.get("models", [])
     app_name = getattr(project, "name", "MyApp") or "MyApp"
     package_name = getattr(project, "package_name", "com.example.app") or "com.example.app"

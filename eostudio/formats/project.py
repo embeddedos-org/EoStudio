@@ -35,6 +35,7 @@ class EoStudioProject:
             "ai_model": "gpt-4",
         }
     )
+    screens: List[Dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if not self.project_name:
@@ -95,6 +96,7 @@ class EoStudioProject:
             "scenes": self.scenes,
             "active_scene": self.active_scene,
             "components": self.components,
+            **({"screens": self.screens} if self.screens else {}),
             "metadata": self.metadata,
             "settings": self.settings,
         }
@@ -111,6 +113,7 @@ class EoStudioProject:
             modified=data.get("modified", datetime.now(timezone.utc).isoformat()),
             scenes=data.get("scenes", {}),
             active_scene=data.get("active_scene", ""),
+            screens=data.get("screens", []),
             components=data.get("components", []),
             metadata=data.get("metadata", {}),
             settings=data.get("settings", {}),
