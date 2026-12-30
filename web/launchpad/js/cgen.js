@@ -516,7 +516,8 @@ export function generateEosC(blocks, board, { hardware = [], models = [], profil
           emit(`eos_pwm_set_duty(${usePwm(gpioNum(p.pin), 1000)}, ${p.percent * 10});`);
           break;
         case "print_analog":
-          emit(`printf("%u\\n", (unsigned)eos_adc_read(${useAdc(p.pin)}));`);
+          // 12 bits, scaled to the 0-65535 that read_u16() gives in MicroPython.
+          emit(`printf("%u\\n", (unsigned)(eos_adc_read(${useAdc(p.pin)}) * 65535UL / 4095UL));`);
           break;
         default:
           err(`${b.type} is not supported in C yet`);
