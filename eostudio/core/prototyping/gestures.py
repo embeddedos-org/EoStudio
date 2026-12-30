@@ -204,11 +204,13 @@ class GestureRecognizer:
             GestureType.TAP: f"element.addEventListener('click', (e) => {{ {action_code} }});",
             GestureType.DOUBLE_TAP: f"element.addEventListener('dblclick', (e) => {{ {action_code} }});",
             GestureType.LONG_PRESS: (
+                f"{{\n"
                 f"let pressTimer;\n"
                 f"element.addEventListener('pointerdown', () => {{\n"
                 f"  pressTimer = setTimeout(() => {{ {action_code} }}, {self.config.long_press_duration});\n"
                 f"}});\n"
-                f"element.addEventListener('pointerup', () => clearTimeout(pressTimer));"
+                f"element.addEventListener('pointerup', () => clearTimeout(pressTimer));\n"
+                f"}}"
             ),
             GestureType.SWIPE_LEFT: self._swipe_handler("left", action_code),
             GestureType.SWIPE_RIGHT: self._swipe_handler("right", action_code),
@@ -219,6 +221,7 @@ class GestureRecognizer:
 
     def _swipe_handler(self, direction: str, action_code: str) -> str:
         return (
+            f"{{\n"
             f"let startX, startY;\n"
             f"element.addEventListener('touchstart', (e) => {{\n"
             f"  startX = e.touches[0].clientX;\n"
@@ -232,5 +235,6 @@ class GestureRecognizer:
             f"  if ('{direction}' === 'right' && dx > threshold && Math.abs(dy) < Math.abs(dx)) {{ {action_code} }}\n"
             f"  if ('{direction}' === 'up' && dy < -threshold && Math.abs(dx) < Math.abs(dy)) {{ {action_code} }}\n"
             f"  if ('{direction}' === 'down' && dy > threshold && Math.abs(dx) < Math.abs(dy)) {{ {action_code} }}\n"
-            f"}});"
+            f"}});\n"
+            f"}}"
         )
