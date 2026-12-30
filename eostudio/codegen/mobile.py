@@ -138,6 +138,8 @@ class MobileAppGenerator:
     ) -> Dict[str, str]:
         files: Dict[str, str] = {}
         snake_app = self._snake(app_name)
+        if snake_app[:1].isdigit():
+            snake_app = f"app_{snake_app}"
 
         route_entries: List[str] = []
         import_lines: List[str] = []
@@ -829,8 +831,11 @@ class MobileAppGenerator:
 
     @staticmethod
     def _pascal(name: str) -> str:
-        return "".join(w.capitalize() for w in name.replace("-", " ").replace("_", " ").split())
+        # Every other character ends a word, so the result can be used as an identifier.
+        words = "".join(c if c.isalnum() else " " for c in name).split()
+        result = "".join(w.capitalize() for w in words)
+        return f"X{result}" if result[:1].isdigit() else result
 
     @staticmethod
     def _snake(name: str) -> str:
-        return name.lower().replace(" ", "_").replace("-", "_")
+        return "".join(c if c.isalnum() else "_" for c in name.lower())
