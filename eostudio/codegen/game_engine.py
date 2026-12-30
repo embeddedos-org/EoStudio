@@ -44,7 +44,11 @@ class GameEngineExporter:
             name = self._pascal(s.get("name", "Main"))
             comps = s.get("components", [])
             nodes = self._godot_nodes(comps, name)
-            files[f"scenes/{name}.tscn"] = f'[gd_scene format=3]\n\n[node name="{name}" type="Node2D"]\n{nodes}'
+            files[f"scenes/{name}.tscn"] = (
+                f"[gd_scene load_steps=2 format=3]\n\n"
+                f'[ext_resource type="Script" path="res://scripts/{name}.gd" id="1"]\n\n'
+                f'[node name="{name}" type="Node2D"]\nscript = ExtResource("1")\n{nodes}'
+            )
             files[f"scripts/{name}.gd"] = (
                 f"extends Node2D\n\n"
                 f"func _ready():\n"
