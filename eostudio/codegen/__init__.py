@@ -273,6 +273,11 @@ def _schema_from_models(models: List[Dict[str, Any]], app_name: str) -> "Databas
                 "datetime": "DATETIME",
                 "text": "TEXT",
             }
+            if f.get("name") == "id":
+                # The model names its own key: replace the generated one, unless both are integers.
+                if ftype != "int":
+                    columns[0].type_str = type_map.get(ftype, "VARCHAR")
+                continue
             columns.append(
                 DatabaseColumn(
                     name=f.get("name", "value"),
