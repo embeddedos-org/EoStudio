@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Dict, List, Optional
 
 
@@ -1331,7 +1332,9 @@ class WebAppGenerator:
         >>> WebAppGenerator._pascal("user profile")
         'UserProfile'
         """
-        return "".join(w.capitalize() for w in name.replace("-", " ").replace("_", " ").split())
+        pascal = "".join(w.capitalize() for w in re.split(r"[\W_]+", name) if w)
+        # Used as a class or function name, which cannot be empty or start with a digit.
+        return pascal if pascal.isidentifier() else f"N{pascal}"
 
     @staticmethod
     def _snake(name: str) -> str:
@@ -1340,7 +1343,7 @@ class WebAppGenerator:
         >>> WebAppGenerator._snake("User Profile")
         'user_profile'
         """
-        return name.lower().replace(" ", "_").replace("-", "_")
+        return re.sub(r"[\W_]+", "_", name.lower()).strip("_") or "app"
 
     @staticmethod
     def _kebab(name: str) -> str:
@@ -1349,7 +1352,7 @@ class WebAppGenerator:
         >>> WebAppGenerator._kebab("User Profile")
         'user-profile'
         """
-        return name.lower().replace(" ", "-").replace("_", "-")
+        return re.sub(r"[\W_]+", "-", name.lower()).strip("-") or "app"
 
     @staticmethod
     def _camel(name: str) -> str:
