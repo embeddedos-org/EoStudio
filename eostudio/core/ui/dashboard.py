@@ -24,8 +24,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -140,6 +142,19 @@ ITALIC = "\033[3m"
 UNDERLINE = "\033[4m"
 
 
+def _pad(text: str, width: int, fill: str = " ") -> str:
+    """Fill ``text`` up to ``width`` terminal columns.
+
+    Colour codes and combining marks take no column, wide characters such as
+    emoji take two.
+    """
+    columns = 0
+    for ch in re.sub(r"\033\[[0-9;]*m", "", text):
+        if unicodedata.category(ch) not in ("Mn", "Me"):
+            columns += 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+    return text + fill * (width - columns)
+
+
 class Painter:
     """Terminal color painter using a theme."""
 
@@ -177,9 +192,9 @@ class Painter:
     def box(self, title: str, lines: List[str], width: int = 58) -> str:
         bar = "─" * width
         title_str = f" {title} "
-        top = f"┌{title_str:─<{width}}┐"
+        top = f"┌{_pad(title_str, width, '─')}┐"
         bottom = f"└{bar}┘"
-        body = "\n".join(f"│ {l:<{width - 2}} │" for l in lines)
+        body = "\n".join(f"│ {_pad(l, width - 2)} │" for l in lines)
         return f"{_hex_to_ansi_fg(self.t.border)}{top}\n{_hex_to_ansi_fg(self.t.fg)}{body}\n{_hex_to_ansi_fg(self.t.border)}{bottom}{RESET}"
 
     def progress_bar(self, value: float, width: int = 20, label: str = "") -> str:
