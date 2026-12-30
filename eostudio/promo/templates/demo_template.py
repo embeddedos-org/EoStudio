@@ -130,9 +130,18 @@ class DemoTemplate:
                         f"        scene_title = Text({_literal(scene.title)}, font_size=48, color=WHITE)",
                         f"        scene_title.set_weight(BOLD)",
                         f"        scene_title.to_edge(UP, buff=0.5)",
-                        f"        self.play(FadeIn(scene_title), run_time=0.5)",
                     ]
                 )
+                if scene.description:
+                    lines.extend(
+                        [
+                            f"        scene_text = Text({_literal(scene.description)}, font_size=28, color=GRAY)",
+                            f"        scene_text.next_to(scene_title, DOWN, buff=0.5)",
+                            f"        self.play(FadeIn(scene_title), FadeIn(scene_text), run_time=0.5)",
+                        ]
+                    )
+                else:
+                    lines.append(f"        self.play(FadeIn(scene_title), run_time=0.5)")
 
                 # Add typing sequences
                 for j, ts in enumerate(scene.typing_sequences):
