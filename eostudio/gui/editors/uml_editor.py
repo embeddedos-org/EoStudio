@@ -94,6 +94,40 @@ def _uml_field(a: str, lang: str) -> str:
     return name, tp
 
 
+def _sequence_lines(els: List[Dict[str, Any]], rels: List[Dict[str, Any]], fmt: str) -> List[str]:
+    """PlantUML or Mermaid text of a sequence diagram, participants from left to right."""
+    plantuml = fmt == "PlantUML"
+    if plantuml:
+        arrows = {"sync_msg": " -> ", "async_msg": " ->> ", "return_msg": " --> ", "self_msg": " -> "}
+    else:
+        arrows = {"sync_msg": "->>", "async_msg": "-)", "return_msg": "-->>", "self_msg": "->>"}
+    lines = ["@startuml" if plantuml else "sequenceDiagram"]
+    # Several participants can have the same name, so messages refer to them by an alias.
+    for i, el in sorted(enumerate(els), key=lambda item: item[1]["x"]):
+        kind = "actor" if el["type"] == "actor" else "participant"
+        lines.append(f'{kind} "{el["name"]}" as p{i}' if plantuml else f"  {kind} p{i} as {el['name']}")
+    for r in rels:
+        message = f"p{r['from']}{arrows.get(r['type'], arrows['sync_msg'])}p{r['to']}: {r['label']}"
+        lines.append(message if plantuml else f"  {message}")
+    return lines + ["@enduml"] if plantuml else lines
+
+
+def _state_lines(els: List[Dict[str, Any]], rels: List[Dict[str, Any]], fmt: str) -> List[str]:
+    """PlantUML or Mermaid text of a state diagram; both write states and transitions the same way."""
+    lines: List[str] = []
+    ids = {}
+    for i, el in enumerate(els):
+        ids[i] = "[*]" if el["type"] in ("initial", "final") else f"s{i}"
+        if el["type"] == "choice":
+            lines.append(f"state s{i} <<choice>>")
+        elif el["type"] == "state":
+            lines.append(f'state "{el["name"]}" as s{i}')
+    lines += [f"{ids[r['from']]} --> {ids[r['to']]}" for r in rels]
+    if fmt == "PlantUML":
+        return ["@startuml", *lines, "@enduml"]
+    return ["stateDiagram-v2", *(f"  {line}" for line in lines)]
+
+
 class UMLEditor(tk.Frame):
     """Full UML diagram editor with code generation and export."""
 
@@ -547,6 +581,10 @@ class UMLEditor(tk.Frame):
     def _export(self, fmt: str) -> None:
         els = self._elements.get(self._tab, [])
         rels = self._relations.get(self._tab, [])
+        if self._tab in ("Sequence", "State Machine"):
+            to_lines = _sequence_lines if self._tab == "Sequence" else _state_lines
+            self._code_win(f"Export — {fmt}", "\n".join(to_lines(els, rels, fmt)))
+            return
         lines: List[str] = []
         arw = {
             "association": "-->",
