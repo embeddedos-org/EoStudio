@@ -93,6 +93,8 @@ class GTKAppGenerator:
     def _py_widgets(self, components: List[Dict[str, Any]], parent: str, indent: int) -> str:
         lines: List[str] = []
         pad = "    " * indent
+        # Nested indexes restart at 0, so prefix names with the parent's to keep them from rebinding its variable.
+        prefix = "" if parent == "box" else f"{parent}_"
         idx = 0
         for c in components:
             ct = c.get("type", "Container")
@@ -108,7 +110,7 @@ class GTKAppGenerator:
                 lines.append(f"{pad}entry_{idx}.set_placeholder_text({self._py_str(lb)})\n")
                 lines.append(f"{pad}{parent}.append(entry_{idx})\n")
             elif ct == "Card":
-                bname = f"card_{idx}"
+                bname = f"{prefix}card_{idx}"
                 lines.append(f"{pad}{bname} = Gtk.Frame(label={self._py_str(lb)})\n")
                 lines.append(f"{pad}{bname}_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)\n")
                 if ch:
@@ -120,7 +122,7 @@ class GTKAppGenerator:
             elif ct == "Container" and ch:
                 d = c.get("direction", "column")
                 orient = "HORIZONTAL" if d == "row" else "VERTICAL"
-                bname = f"cont_{idx}"
+                bname = f"{prefix}cont_{idx}"
                 lines.append(f"{pad}{bname} = Gtk.Box(orientation=Gtk.Orientation.{orient}, spacing=8)\n")
                 lines.append(self._py_widgets(ch, bname, indent))
                 lines.append(f"{pad}{parent}.append({bname})\n")
