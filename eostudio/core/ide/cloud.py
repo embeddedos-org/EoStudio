@@ -201,9 +201,9 @@ class CloudSync:
             return False
         try:
             local = self._read_settings_cache()
-            if local:
-                self.sync_settings(local)
-            remote = self.fetch_settings()
+            if local and not self.sync_settings(local):
+                return False
+            remote = self._fetch_remote_settings()
             if remote:
                 self._write_settings_cache(remote)
                 self._last_sync = time.time()
@@ -235,6 +235,11 @@ class CloudSync:
 
         Falls back to the local cache when offline.
         """
+        data = self._fetch_remote_settings()
+        return self._read_settings_cache() if data is None else data
+
+    def _fetch_remote_settings(self) -> Optional[dict]:
+        """Download and cache the remote settings.  Returns *None* on failure."""
         if self._connected:
             try:
                 client = self._get_client()
@@ -245,7 +250,7 @@ class CloudSync:
                     return data
             except Exception:
                 pass
-        return self._read_settings_cache()
+        return None
 
     # -- workspace state ----------------------------------------------------
 
