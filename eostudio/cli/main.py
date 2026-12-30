@@ -369,18 +369,31 @@ def deploy(path: str, target: str, env: str):
 
 @cli.command()
 @click.argument("path", type=click.Path(exists=True), default=".")
-@click.option("--target", type=click.Choice(["debug", "release"]), default="debug")
+@click.option("--target", default=None, help="Target passed to the build tool, e.g. a make target.")
 @click.option("--clean", is_flag=True, help="Clean build artefacts before building.")
 def build(path: str, target: str, clean: bool):
-    """Build the project."""
+    """Build the project with its own build system."""
     from eostudio.core.devtools.build_system import BuildSystemManager
+    from eostudio.core.devtools.ebuild_backend import EbuildBackendError
 
-    manager = BuildSystemManager()
-    build_system = manager.detect(path)
-    if clean:
-        build_system.clean()
-    result = build_system.build(target=target)
-    click.echo(f"Build {result.status} — {result.artefact_count} artefacts")
+    manager = BuildSystemManager(path)
+    click.echo(f"Build system: {manager.detect().value}")
+    try:
+        result = manager.clean() if clean else None
+        if result is None or result.success:
+            result = manager.build(target)
+    except EbuildBackendError as exc:
+        raise click.ClickException(str(exc)) from exc
+    if result.output:
+        click.echo(result.output.rstrip())
+    if not result.success:
+        # The tool's own messages are in the output; errors can add a timeout or a missing tool.
+        for error in result.errors:
+            if error not in result.output:
+                click.echo(error, err=True)
+        click.echo("Build failed", err=True)
+        raise SystemExit(1)
+    click.echo(f"Build succeeded in {result.duration_ms / 1000:.1f} s")
 
 
 # ---------------------------------------------------------------------------
