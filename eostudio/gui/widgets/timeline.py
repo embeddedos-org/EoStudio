@@ -182,7 +182,7 @@ class TimelineWidget(tk.Frame):
     # --- Transport ---
 
     def _toggle_play(self) -> None:
-        self._playing = not self._playing
+        self._playing = self._timeline is not None and not self._playing
         self._play_btn.config(text="\u23f8" if self._playing else "\u25b6")
         if self._playing:
             self._animate_step()
