@@ -1160,11 +1160,26 @@ class WebAppGenerator:
             "devDependencies": {
                 "@types/cors": "^2.8.0",
                 "@types/express": "^4.17.0",
+                "@types/node": "^20.0.0",
                 "ts-node-dev": "^2.0.0",
                 "typescript": "^5.3.0",
             },
         }
         files["backend/package.json"] = json.dumps(pkg, indent=2) + "\n"
+
+        tsconfig = {
+            "compilerOptions": {
+                "target": "ES2020",
+                "module": "commonjs",
+                "rootDir": "src",
+                "outDir": "dist",
+                "esModuleInterop": True,
+                "strict": True,
+                "skipLibCheck": True,
+            },
+            "include": ["src"],
+        }
+        files["backend/tsconfig.json"] = json.dumps(tsconfig, indent=2) + "\n"
         return files
 
     def _generate_django_backend(
