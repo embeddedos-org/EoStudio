@@ -226,8 +226,12 @@ def create_sphere(radius: float = 1.0, segments: int = 16, rings: int = 12) -> M
             b = i * segments + (j + 1) % segments
             c = (i + 1) * segments + (j + 1) % segments
             d = (i + 1) * segments + j
-            faces.append(Face(a, b, c))
-            faces.append(Face(a, c, d))
+            # The first and last rings lie on the poles, where a and b, or c
+            # and d, are the same point: only one of the triangles has an area.
+            if i > 0:
+                faces.append(Face(a, b, c))
+            if i < rings - 1:
+                faces.append(Face(a, c, d))
     return Mesh(name="Sphere", vertices=vertices, faces=faces)
 
 
