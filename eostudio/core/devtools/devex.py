@@ -80,6 +80,13 @@ class PullRequest:
     reviewers: List[str] = field(default_factory=list)
 
 
+# One conflict in a file. The part after "|||||||" is there with merge.conflictStyle=diff3.
+_CONFLICT_RE = re.compile(
+    r"^<<<<<<<[^\n]*\n(?P<ours>.*?)(?:^\|{7}[^\n]*\n.*?)?^=======\n(?P<theirs>.*?)^>>>>>>>[^\n]*(?:\n|\Z)",
+    re.DOTALL | re.MULTILINE,
+)
+
+
 class GitSupercharger:
     """AI-enhanced Git operations — far beyond any existing Git UI.
 
@@ -335,14 +342,13 @@ class GitSupercharger:
                 content = fpath.read_text(encoding="utf-8", errors="ignore")
                 conflict_count = content.count("<<<<<<<")
                 if conflict_count > 0:
-                    ours = re.search(r"<<<<<<< HEAD\n(.*?)\n=======", content, re.DOTALL)
-                    theirs = re.search(r"=======\n(.*?)\n>>>>>>>", content, re.DOTALL)
+                    # The file with each conflict replaced by one of its sides.
                     conflicts.append(
                         GitConflict(
                             file=fname,
                             conflict_count=conflict_count,
-                            ours=ours.group(1) if ours else "",
-                            theirs=theirs.group(1) if theirs else "",
+                            ours=_CONFLICT_RE.sub(lambda m: m["ours"], content),
+                            theirs=_CONFLICT_RE.sub(lambda m: m["theirs"], content),
                         )
                     )
         return conflicts
