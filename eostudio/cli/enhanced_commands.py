@@ -94,7 +94,7 @@ def agent_cmd(task: str, workspace: str, dry_run: bool, auto_commit: bool, model
 
 @click.command("complete")
 @click.argument("file")
-@click.option("--line", "-l", default=None, type=int, help="Line number (1-indexed).")
+@click.option("--line", "-l", default=None, type=click.IntRange(min=1), help="Line number (1-indexed).")
 @click.option("--multiline", "-m", is_flag=True, help="Request multi-line completion.")
 @click.option("--language", default=None, help="Override language detection.")
 def complete_cmd(file: str, line: Optional[int], multiline: bool, language: Optional[str]) -> None:
@@ -127,8 +127,12 @@ def complete_cmd(file: str, line: Optional[int], multiline: bool, language: Opti
     lang = language or ext_lang.get(path.suffix, "text")
 
     # Determine cursor offset
-    if line:
+    if line is not None:
         lines = content.split("\n")
+        if line > len(lines):
+            raise click.BadParameter(
+                f"{line} is past the end of {file}, which ends at line {len(lines)}.", param_hint="'--line' / '-l'"
+            )
         cursor_offset = sum(len(l) + 1 for l in lines[: line - 1]) + len(lines[line - 1])
     else:
         cursor_offset = len(content)
