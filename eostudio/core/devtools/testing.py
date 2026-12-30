@@ -266,7 +266,10 @@ class TestRunner:
         """Run a single test by name or pattern."""
         fw = self._ensure_framework()
         cmd = list(_FRAMEWORK_COMMANDS[fw]["run_test"])
-        cmd.append(test_name)
+        if fw == TestFramework.JUNIT:
+            cmd[-1] += test_name  # -Dtest=<name>
+        else:
+            cmd.append(test_name)
         return self._run_and_parse(cmd, suite_name=test_name)
 
     def run_with_coverage(self) -> tuple[TestSuite, CoverageResult]:
