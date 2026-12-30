@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { BOARD_PROFILES } from "../js/hw.js";
+import { BOARD_PROFILES, PART_TYPES } from "../js/hw.js";
 import { Simulator } from "../js/sim.js";
 import { STARTERS } from "../js/starters.js";
 
@@ -109,13 +109,13 @@ const EDGES = [
 ];
 for (const e of EDGES) {
   const move = (...at) => (blocks) => at.forEach((i) => { blocks[0].body[i].params.b = e.edge; });
-  const ticked = (edit) => {
+  const ticked = (edit, hardware) => {
     const blocks = mission(e.id).build();
     edit(blocks);
     const flat = [];
     const walk = (list) => list.forEach((b) => { flat.push(b); walk(b.body || []); });
     walk(blocks);
-    return mission(e.id).objectives.find((o) => o.id === e.objective).check({ project: { blocks }, events: new Set(), blocks: flat });
+    return mission(e.id).objectives.find((o) => o.id === e.objective).check({ project: { blocks, hardware }, events: new Set(), blocks: flat });
   };
   // What the part is left at when the reading drops from 90 to `reading`.
   const settles = async (edit) => {
@@ -163,6 +163,88 @@ for (const e of EDGES) {
       assert.equal(await settles(edit), 0, op);
       assert.ok(!ticked(edit), `${op}: ticked although the part stays off`);
     }
+  });
+
+  const when = (a, op, b, ...body) => ({ type: "if_compare", params: { a, op, b }, body });
+  const set = (value, part = e.part) => ({ type: "set_part", params: { part, value } });
+
+  // Each of these leaves the part off at `reading`, in the simulator too.
+  const broken = {
+    "the pair drives another part": (b) => { for (const i of [e.on, e.off]) b[i].body[0].params.part = "other1"; },
+    "the part is set from a variable that was never set": (b) => { b[e.on].body[0].params.value = "power"; },
+    "the pair sits under a condition that is never true": (b) => { b.push(when("never", "==", "1", ...b.splice(e.on, 2))); },
+    "a later write in the same block sets it off": (b) => { b[e.on].body.push(set("0")); },
+    "an extra < block sets it off": (b) => { b.splice(e.off + 1, 0, when(e.name, "<", String(e.reading + 1), set("0"))); },
+    "an extra <= block sets it off": (b) => { b.splice(e.off + 1, 0, when(e.name, "<=", String(e.reading), set("0"))); },
+    "an extra == block sets it off": (b) => { b.splice(e.off + 1, 0, when(e.name, "==", String(e.reading), set("0"))); },
+  };
+  for (const [why, edit] of Object.entries(broken)) {
+    test(`${e.id}: not met when ${why}`, async () => {
+      if (!why.includes("another part")) assert.equal(await settles(also(edit)), 0);
+      assert.ok(!ticked(also(edit)));
+    });
+  }
+
+  test(`${e.id}: not met when the part keeps its old state at the edge itself`, () => {
+    assert.ok(!ticked(also((b) => { b[e.off].params.op = ">"; })), "< and >");
+    // Both inclusive: the second block decides, whatever the reading was before.
+    assert.ok(ticked(also((b) => { b[e.on].params.op = "<="; })), "<= and >=");
+  });
+
+  test(`${e.id}: programs that do the same in another way meet the objective`, async () => {
+    const same = {
+      "value from a variable": (b) => { b[e.on].body[0].params.value = "power"; b.unshift({ type: "set_var", params: { var: "power", value: String(e.value) } }); },
+      "under a condition that is always true": (b) => { b.push(when("never", "==", "0", ...b.splice(e.on, 2))); },
+      "off first, then on below the edge": (b) => { b.splice(e.on, 2, set("0"), when(e.name, "<", e.edge, set(String(e.value)))); },
+      "off then on in one block": (b) => { b[e.on].body.unshift(set("0")); },
+      "edge in a variable": (b) => { for (const i of [e.on, e.off]) b[i].params.b = "edge"; b.unshift({ type: "set_var", params: { var: "edge", value: e.edge } }); },
+    };
+    for (const [why, edit] of Object.entries(same)) {
+      assert.equal(await settles(also(edit)), e.value, why);
+      assert.ok(ticked(also(edit)), why);
+    }
+  });
+
+  // Judged at every reading the sensor can give, not only near the edge.
+  const [min, max] = PART_TYPES[mission(e.id).hardware(BOARD_PROFILES.pico).find((h) => h.id === e.sensor).type].sim;
+  test(`${e.id}: the whole range of the sensor counts, and nothing outside it`, () => {
+    const on = String(e.value);
+    assert.ok(!ticked(also((b) => { b.splice(e.off + 1, 0, when(e.name, ">", String(max - 5), set(on))); })), "on again near the top");
+    assert.ok(!ticked(also((b) => { b.splice(e.off + 1, 0, when(e.name, "==", String(Number(e.edge) + 7), set(on))); })), "on at one reading above the edge");
+    assert.ok(!ticked(also((b) => { b.splice(e.off + 1, 0, when(e.name, "==", String(min), set("0"))); })), "off at the lowest reading");
+    assert.ok(ticked(also((b) => { b.splice(e.off + 1, 0, when(e.name, "<", String(min), set("0"))); })), "off below the lowest reading");
+    assert.ok(ticked(also((b) => { b.splice(e.off + 1, 0, when(e.name, ">", String(max), set(on))); })), "on above the highest reading");
+  });
+
+  const wait = (seconds) => ({ type: "wait", params: { seconds } });
+  test(`${e.id}: a part that pulses below the edge meets the objective`, () => {
+    const pulse = (b) => { b[e.on].body = [set(String(e.value)), wait(0.1), set("0"), wait(0.1)]; };
+    assert.ok(ticked(also(pulse)), "< and >=");
+    assert.ok(ticked(also((b) => { pulse(b); b[e.on].params.op = "<="; b[e.off].params.op = ">"; })), "<= and >");
+  });
+
+  test(`${e.id}: a long but ordinary loop still meets the objective`, () => {
+    const sweep = { type: "repeat", params: { times: 120 }, body: [{ type: "change_var", params: { var: "sweep", by: "1.5" } }, { type: "print_value", params: { value: "sweep" } }, wait(0.02)] };
+    assert.ok(ticked(also((b) => { b.unshift({ type: "set_var", params: { var: "sweep", value: "0" } }, sweep); })));
+  });
+
+  test(`${e.id}: a servo sweep of one degree at a time, there and back, still meets the objective`, () => {
+    const turn = (by) => ({ type: "repeat", params: { times: 180 }, body: [{ type: "change_var", params: { var: "turn", by } }, { type: "print_value", params: { value: "turn" } }, wait(0.02)] });
+    assert.ok(ticked(also((b) => { b.splice(0, e.on - 1, { type: "set_var", params: { var: "turn", value: "0" } }, turn("1"), turn("-1")); })), "in place of the mission's own sweep");
+    assert.ok(ticked(also((b) => { const rest = b.splice(0).slice(e.on - 1); b.push({ type: "set_var", params: { var: "turn", value: "0" } }, { ...turn("1"), body: [turn("1").body[0], ...rest] }); })), "with the rest of the loop inside it");
+  });
+
+  test(`${e.id}: a renamed output still counts, a second one of its type does not`, () => {
+    const type = mission(e.id).hardware(BOARD_PROFILES.pico).find((h) => h.id === e.part).type;
+    const rename = also((b) => { for (const i of [e.on, e.off]) b[i].body[0].params.part = "mine"; });
+    assert.ok(ticked(rename, [{ id: e.sensor }, { id: "mine", type }]), "renamed");
+    assert.ok(!ticked(rename, [{ id: e.sensor }, { id: e.part, type }, { id: "mine", type }]), "a second part");
+  });
+
+  test(`${e.id}: a program with no loop, or a very long one, is not met and does not hang`, () => {
+    assert.ok(!ticked((blocks) => { blocks.length = 0; }));
+    assert.ok(!ticked(also((b) => { b.push({ type: "repeat", params: { times: 100000 }, body: [{ type: "repeat", params: { times: 100000 }, body: [] }] }); })));
+    assert.ok(!ticked(also((b) => { b.push({ type: "forever", params: {}, body: [] }); })), "stuck in an empty inner loop");
   });
 
   if (e.id === "radar") {

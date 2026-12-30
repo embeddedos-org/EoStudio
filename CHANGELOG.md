@@ -227,9 +227,11 @@
   switches at the new edge**: both programs write the edge in two "if" blocks,
   one that switches the part on and one that switches it off. The objective
   was met as soon as one of them was changed, although the lamp or the buzzer
-  still did not switch on between the old edge and the new one. Both blocks
-  must now use the new edge, and the objective says so
-  (`web/launchpad/js/starters.js`).
+  still did not switch on between the old edge and the new one. The check now
+  follows the program at readings on both sides of the new edge, by the rules
+  of the virtual board, and is met when the mission's own lamp or buzzer is on
+  below the edge and off above it. The objective says that both blocks must
+  change (`web/launchpad/js/starters.js`).
 
 ## [3.1.0] - 2026-05-27
 
