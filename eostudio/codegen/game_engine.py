@@ -35,7 +35,7 @@ class GameEngineExporter:
         files["project.godot"] = (
             '[gd_resource type="Environment" format=3]\n\n'
             "[application]\n\n"
-            f'config/name="{app_name}"\n'
+            f'config/name="{self._text(app_name)}"\n'
             f'run/main_scene="res://scenes/{main_scene}.tscn"\n'
             'config/features=PackedStringArray("4.2")\n'
         )
@@ -102,7 +102,7 @@ class GameEngineExporter:
             "using UnityEngine;\n\n"
             f"public class GameManager : MonoBehaviour\n{{\n"
             f"    void Awake()\n    {{\n"
-            f'        Debug.Log("{app_name} started");\n'
+            f'        Debug.Log("{self._text(app_name)} started");\n'
             f"    }}\n}}\n"
         )
         return files
@@ -112,7 +112,7 @@ class GameEngineExporter:
         pad = "    " * indent
         for i, c in enumerate(components):
             ct = c.get("type", "Container")
-            lb = c.get("label", c.get("text", f"Object{i}"))
+            lb = self._text(c.get("label", c.get("text", f"Object{i}")))
             vname = f"obj{i}"
             if ct == "Button":
                 lines.append(f'{pad}var {vname} = new GameObject("{lb}");\n')
@@ -175,11 +175,18 @@ class GameEngineExporter:
             lb = c.get("label", c.get("text", f"Prop{i}"))
             prop_name = self._pascal(lb) or f"Property{i}"
             if ct in ("Text", "Input"):
-                lines.append(f'\n{pad}UPROPERTY(EditAnywhere)\n{pad}FString {prop_name} = TEXT("{lb}");\n')
+                lines.append(f'\n{pad}UPROPERTY(EditAnywhere)\n{pad}FString {prop_name} = TEXT("{self._text(lb)}");\n')
             elif ct == "Button":
                 lines.append(f"\n{pad}UPROPERTY(EditAnywhere)\n{pad}bool b{prop_name}Pressed = false;\n")
         return "".join(lines)
 
     @staticmethod
+    def _text(value: Any) -> str:
+        """Escape *value* for use between double quotes in C#, C++ and Godot files."""
+        text = str(value).replace("\\", "\\\\").replace('"', '\\"')
+        return text.replace("\r", "\\r").replace("\n", "\\n")
+
+    @staticmethod
     def _pascal(name: str) -> str:
-        return "".join(w.capitalize() for w in re.split(r"[\s_\-]+", name) if w)
+        result = "".join(w.capitalize() for w in re.split(r"[\W_]+", name) if w)
+        return f"_{result}" if result[:1].isdigit() else result
