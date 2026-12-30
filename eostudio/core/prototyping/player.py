@@ -233,14 +233,16 @@ renderScreen(currentScreen);
         frames = []
         total_frames = int(fps * duration)
         screens_list = list(self.screens.keys())
-        frames_per_screen = total_frames // max(1, len(screens_list))
 
         for si, screen_id in enumerate(screens_list):
             screen = self.screens[screen_id]
-            for fi in range(frames_per_screen):
+            # Share the frames so that the last screen ends on the last frame.
+            first = si * total_frames // len(screens_list)
+            end = (si + 1) * total_frames // len(screens_list)
+            for fi in range(end - first):
                 frames.append(
                     {
-                        "frame": si * frames_per_screen + fi,
+                        "frame": first + fi,
                         "screen_id": screen_id,
                         "screen_name": screen.name,
                         "components": screen.components,
