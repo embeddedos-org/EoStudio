@@ -575,6 +575,8 @@ class UMLEditor(tk.Frame):
             for el in els:
                 if el["type"] in ("class", "interface", "abstract", "enum"):
                     lines.append(f"  class {el['name']} {{")
+                    if el["type"] != "class":
+                        lines.append(f"    <<{'enumeration' if el['type'] == 'enum' else el['type']}>>")
                     for a in el.get("attributes", []):
                         lines.append(f"    {a}")
                     for m in el.get("methods", []):
