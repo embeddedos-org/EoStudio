@@ -245,9 +245,12 @@ class DotNetAppGenerator:
                 lines.append(f'{pad}<TextBox Margin="0,4" />\n')
             elif ct == "Card":
                 inner = self._wpf_xaml_components(ch, indent + 1) if ch else f'{pad}    <TextBlock Text="{lb}" />\n'
+                tag = self.COMPONENT_MAPS[self._target]["Card"]
+                # An Expander is closed by default, which would hide the card's content.
+                extra = ' IsExpanded="True"' if tag == "Expander" else ""
                 lines.append(
-                    f'{pad}<GroupBox Header="{lb}" Padding="8" Margin="0,4">\n'
-                    f"{pad}    <StackPanel>\n{inner}{pad}    </StackPanel>\n{pad}</GroupBox>\n"
+                    f'{pad}<{tag} Header="{lb}"{extra} Padding="8" Margin="0,4">\n'
+                    f"{pad}    <StackPanel>\n{inner}{pad}    </StackPanel>\n{pad}</{tag}>\n"
                 )
             elif ct == "Container" and ch:
                 d = c.get("direction", "column")
