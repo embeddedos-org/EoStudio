@@ -33,7 +33,7 @@ class GameEngineExporter:
         scenes = [self._pascal(s.get("name", "Main")) for s in screens]
         main_scene = "Main" if "Main" in scenes else scenes[0]
         files["project.godot"] = (
-            '[gd_resource type="Environment" format=3]\n\n'
+            "config_version=5\n\n"
             "[application]\n\n"
             f'config/name="{app_name}"\n'
             f'run/main_scene="res://scenes/{main_scene}.tscn"\n'
