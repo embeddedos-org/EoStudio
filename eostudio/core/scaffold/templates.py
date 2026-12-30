@@ -286,6 +286,10 @@ _cli_typer = ProjectTemplate(
             "from __future__ import annotations\n\n"
             "import typer\n\n"
             'app = typer.Typer(help="{{project_name}} CLI")\n\n\n'
+            "@app.callback()\n"
+            "def main() -> None:\n"
+            '    """{{project_name}} CLI."""\n'
+            "    # Without a callback, Typer runs a single command directly and has no subcommands\n\n\n"
             "@app.command()\n"
             'def hello(name: str = "World"):\n'
             '    """Say hello."""\n'
