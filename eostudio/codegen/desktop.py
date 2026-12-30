@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from typing import Any, Dict, List
@@ -219,11 +220,12 @@ class DesktopAppGenerator:
         )
 
     def _electron_index_html(self, screens: List[Dict[str, Any]], app_name: str) -> str:
+        app_name = self._html_text(app_name)
         nav = []
         secs = []
         for i, s in enumerate(screens):
-            n = s.get("name", "Home")
-            sid = self._kebab(n)
+            n = self._html_text(s.get("name", "Home"))
+            sid = self._html_text(self._kebab(s.get("name", "Home")))
             ac = ' class="active"' if i == 0 else ""
             nav.append(f'      <button data-screen="{sid}"{ac}>{n}</button>')
             disp = "block" if i == 0 else "none"
@@ -249,15 +251,15 @@ class DesktopAppGenerator:
         pad = "  " * indent
         for c in components:
             ct = c.get("type", "Container")
-            lb = c.get("label", c.get("text", ""))
+            lb = self._html_text(c.get("label", c.get("text", "")))
             ch = c.get("children", [])
-            src = c.get("src", "")
+            src = self._html_text(c.get("src", ""))
             if ct == "Button":
                 lines.append(f'{pad}<button class="btn">{lb}</button>\n')
             elif ct == "Text":
                 lines.append(f"{pad}<p>{lb}</p>\n")
             elif ct == "Input":
-                ph = c.get("placeholder", lb)
+                ph = self._html_text(c["placeholder"]) if "placeholder" in c else lb
                 lines.append(f'{pad}<input type="text" class="input" placeholder="{ph}" />\n')
             elif ct == "Container":
                 d = c.get("direction", "column")
@@ -273,7 +275,7 @@ class DesktopAppGenerator:
                     f'{pad}<nav class="bottom-nav">\n{self._render_html_components(ch, indent + 1)}{pad}</nav>\n'
                 )
             elif ct == "List":
-                items = c.get("items", [lb] if lb else ["Item"])
+                items = [self._html_text(it) for it in c["items"]] if "items" in c else [lb or "Item"]
                 li = "".join(f"{pad}  <li>{it}</li>\n" for it in items)
                 lines.append(f"{pad}<ul>\n{li}{pad}</ul>\n")
             elif ct == "Grid":
@@ -294,7 +296,7 @@ class DesktopAppGenerator:
                 btns = ""
                 panels = ""
                 for ti, t in enumerate(tabs):
-                    tn = t.get("label", t.get("name", f"Tab {ti + 1}"))
+                    tn = self._html_text(t.get("label", t.get("name", f"Tab {ti + 1}")))
                     tid = self._kebab(tn)
                     ac = " active" if ti == 0 else ""
                     btns += f'{pad}    <button class="tab-btn{ac}" data-tab="{tid}">{tn}</button>\n'
@@ -311,6 +313,11 @@ class DesktopAppGenerator:
             else:
                 lines.append(f"{pad}<p>{lb}</p>\n")
         return "".join(lines)
+
+    @staticmethod
+    def _html_text(value: Any) -> str:
+        """Escape *value* for HTML text and attributes. Braces are escaped too, for the Tauri JSX."""
+        return html.escape(str(value)).replace("{", "&#123;").replace("}", "&#125;")
 
     def _electron_renderer_js(self, screens: List[Dict[str, Any]]) -> str:
         ids = [self._kebab(s.get("name", "home")) for s in screens]
@@ -505,8 +512,9 @@ class DesktopAppGenerator:
             )
         nav = []
         panels = []
+        app_name = self._html_text(app_name)
         for i, s in enumerate(screens):
-            n = s.get("name", "Home")
+            n = self._html_text(s.get("name", "Home"))
             nav.append(
                 f'          <button className={{activeScreen === {i} ? "active" : ""}} onClick={{() => setActiveScreen({i})}}>{n}</button>'
             )
