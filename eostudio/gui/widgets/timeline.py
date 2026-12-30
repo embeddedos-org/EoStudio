@@ -272,19 +272,18 @@ class TimelineWidget(tk.Frame):
             )
 
     def _draw_ruler(self, width: float) -> None:
-        step = max(0.1, 1.0 / (self._pixels_per_second / 60))
-        t = 0.0
-        max_time = self._x_to_time(width)
-        while t <= max_time + step:
+        # Ticks per second: as many as leave 60 pixels between two ticks, so whole seconds always have one.
+        ticks = next((n for n in (10, 5, 2) if self._pixels_per_second / n >= 60), 1)
+        for i in range(int(self._x_to_time(width) * ticks) + 1):
+            t = i / ticks
             x = self._time_to_x(t)
             if 0 <= x <= width:
-                is_major = abs(t - round(t)) < 0.01
+                is_major = i % ticks == 0
                 h = self.RULER_HEIGHT if is_major else self.RULER_HEIGHT * 0.5
                 color = "#585b70" if is_major else "#45475a"
                 self._canvas.create_line(x, self.RULER_HEIGHT - h, x, self.RULER_HEIGHT, fill=color, width=1)
                 if is_major:
                     self._canvas.create_text(x, 4, text=f"{t:.1f}s", anchor=tk.N, fill="#6c7086", font=("Consolas", 8))
-            t += step
 
         self._canvas.create_line(0, self.RULER_HEIGHT, width, self.RULER_HEIGHT, fill="#45475a", width=1)
 
