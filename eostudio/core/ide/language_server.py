@@ -164,6 +164,7 @@ class LanguageServer:
 
         self._reader_thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
+        self._connection_closed = False  # guarded by _pending_lock
 
         self._write_lock = threading.Lock()
 
@@ -175,6 +176,7 @@ class LanguageServer:
             return
 
         self._stop_event.clear()
+        self._connection_closed = False
         try:
             self._process = subprocess.Popen(
                 self.config.command,
@@ -315,6 +317,12 @@ class LanguageServer:
                     self._responses[msg_id] = msg
                     self._pending[msg_id].set()
 
+        # No response can arrive any more: wake the requests that wait for one.
+        with self._pending_lock:
+            self._connection_closed = True
+            for evt in self._pending.values():
+                evt.set()
+
     def _handle_notification(self, msg: Dict[str, Any]) -> None:
         method = msg.get("method", "")
         params = msg.get("params", {})
@@ -341,6 +349,8 @@ class LanguageServer:
         event = threading.Event()
 
         with self._pending_lock:
+            if self._connection_closed:
+                raise RuntimeError(f"LSP request '{method}' failed: the language server has exited")
             self._pending[rid] = event
 
         msg = LSPMessage(id=rid, method=method, params=params)
@@ -354,7 +364,11 @@ class LanguageServer:
 
         with self._pending_lock:
             self._pending.pop(rid, None)
-            response = self._responses.pop(rid, {})
+            response = self._responses.pop(rid, None)
+            if response is None:
+                if self._connection_closed:
+                    raise RuntimeError(f"LSP request '{method}' failed: the language server has exited")
+                response = {}
 
         if "error" in response:
             err = response["error"]
