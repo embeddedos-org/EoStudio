@@ -303,7 +303,7 @@ class DotNetAppGenerator:
             f'        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"\n'
             f'        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n'
             f'        Title="{self._xml(app_name)}">\n'
-            f"    <NavigationView>\n"
+            f'    <NavigationView x:Name="Navigation" IsSettingsVisible="False" SelectionChanged="Navigation_SelectionChanged">\n'
             f"        <NavigationView.MenuItems>\n{nav_items}"
             f"        </NavigationView.MenuItems>\n"
             f'        <Frame x:Name="ContentFrame" />\n'
@@ -312,7 +312,15 @@ class DotNetAppGenerator:
         files["MainWindow.xaml.cs"] = (
             f"namespace {self._ns(app_name)};\n\n"
             "public sealed partial class MainWindow : Microsoft.UI.Xaml.Window\n{\n"
-            "    public MainWindow() => this.InitializeComponent();\n}\n"
+            "    public MainWindow()\n    {\n"
+            "        this.InitializeComponent();\n"
+            "        Navigation.SelectedItem = Navigation.MenuItems[0];\n    }\n\n"
+            "    private void Navigation_SelectionChanged(\n"
+            "        Microsoft.UI.Xaml.Controls.NavigationView sender,\n"
+            "        Microsoft.UI.Xaml.Controls.NavigationViewSelectionChangedEventArgs args)\n    {\n"
+            "        if (args.SelectedItem is Microsoft.UI.Xaml.Controls.NavigationViewItem item)\n"
+            f'            ContentFrame.Navigate(System.Type.GetType($"{self._ns(app_name)}.Views.{{item.Tag}}Page"));\n'
+            "    }\n}\n"
         )
         return files
 
