@@ -6,6 +6,7 @@ cross-platform shell detection, and multi-session management.
 
 from __future__ import annotations
 
+import codecs
 import json
 import os
 import re
@@ -364,6 +365,8 @@ class TerminalSession:
     # -- reader threads --
 
     def _read_unix(self) -> None:
+        # Incremental: a character can be split between two reads.
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         try:
             while self._alive and self._master_fd is not None:
                 try:
@@ -372,7 +375,7 @@ class TerminalSession:
                     break
                 if not data:
                     break
-                text = data.decode("utf-8", errors="replace")
+                text = decoder.decode(data)
                 with self._output_lock:
                     self._output_buf.append(text)
         finally:
@@ -381,6 +384,7 @@ class TerminalSession:
 
     def _read_windows(self) -> None:
         assert self._process is not None and self._process.stdout is not None
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         try:
             while self._alive:
                 chunk = self._process.stdout.read(1)
@@ -393,7 +397,7 @@ class TerminalSession:
                         chunk += self._process.stdout.read(len(avail))
                 except (AttributeError, OSError):
                     pass
-                text = chunk.decode("utf-8", errors="replace")
+                text = decoder.decode(chunk)
                 with self._output_lock:
                     self._output_buf.append(text)
         except (OSError, ValueError):
