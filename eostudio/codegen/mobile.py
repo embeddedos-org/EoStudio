@@ -204,8 +204,21 @@ class MobileAppGenerator:
             fname = self._snake(screen.get("name", "home"))
             comps = screen.get("components", [])
             body = self._flutter_widgets(comps, indent=12)
+            nav_buttons = ""
+            for other in screens:
+                if other is screen:
+                    continue
+                # The same paths as in main.dart, where the first screen is "/".
+                path = "/" if other is screens[0] else f"/{self._snake(other.get('name', 'home'))}"
+                nav_buttons += (
+                    f"            TextButton(\n"
+                    f"              onPressed: () => context.push('{path}'),\n"
+                    f"              child: const Text('Go to {self._pascal(other.get('name', 'Home'))}'),\n"
+                    f"            ),\n"
+                )
+            router_import = "import 'package:go_router/go_router.dart';\n" if nav_buttons else ""
             files[f"lib/screens/{fname}_screen.dart"] = (
-                "import 'package:flutter/material.dart';\n\n"
+                f"import 'package:flutter/material.dart';\n{router_import}\n"
                 f"class {sname}Screen extends StatelessWidget {{\n"
                 f"  const {sname}Screen({{super.key}});\n\n"
                 "  @override\n"
@@ -218,6 +231,7 @@ class MobileAppGenerator:
                 "          crossAxisAlignment: CrossAxisAlignment.stretch,\n"
                 "          children: [\n"
                 f"{body}"
+                f"{nav_buttons}"
                 "          ],\n"
                 "        ),\n"
                 "      ),\n"
