@@ -76,8 +76,9 @@ profile file on the launch screen.
 motion sensor, potentiometer, light sensor, TMP36 temperature sensor,
 ultrasonic distance sensor, and generic digital input, digital output, PWM
 output and analog sensor parts for anything else. Adding a part picks free
-pins that can do what it needs (keeping ADC pins for sensors and avoiding
-boot-strapping pins); every pin can be changed. `checkHardware` reports a pin
+pins that can do what it needs (keeping ADC pins for sensors, avoiding
+boot-strapping pins, and on Pico boards keeping parts that need different PWM
+frequencies on different PWM slices); every pin can be changed. `checkHardware` reports a pin
 the board lacks, a pin that cannot do the job, or a pin used twice.
 A servo also has its pulse at 0° and at 180° (default 500 and 2500 µs; an
 SG90, for example, is rated 1000–2000 µs). The generated Python and C use
