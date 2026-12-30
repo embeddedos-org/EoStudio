@@ -21,6 +21,7 @@ if not _TKINTER_OK:
 GUI_AVAILABLE = True
 
 
+import copy
 import json
 import re
 import tkinter as tk
@@ -40,6 +41,10 @@ from eostudio.core.video.promo_templates import (
 from eostudio.core.video.export import VideoExporter, ExportConfig, ExportFormat, ExportPreset, PRESET_SIZES
 from eostudio.core.video.recorder import ScreenRecorder, RecordingConfig
 from eostudio.gui.widgets.timeline import TimelineWidget
+
+
+#: Size preset that keeps the size of the loaded template.
+TEMPLATE_SIZE = "template_size"
 
 
 def _tk_color(color: str) -> str:
@@ -157,11 +162,11 @@ class PromoEditor(tk.Frame):
         tk.Label(preset_frame, text="Size Preset:", bg=self._bg, fg=self._fg, font=("Segoe UI", 8)).pack(
             anchor=tk.W, padx=4
         )
-        self._preset_var = tk.StringVar(value="social_landscape")
+        self._preset_var = tk.StringVar(value=TEMPLATE_SIZE)
         ttk.Combobox(
             preset_frame,
             textvariable=self._preset_var,
-            values=[p.value for p in ExportPreset],
+            values=[TEMPLATE_SIZE, *(p.value for p in ExportPreset)],
             width=18,
             state="readonly",
         ).pack(fill=tk.X, padx=4)
@@ -402,19 +407,18 @@ class PromoEditor(tk.Frame):
             "webm": ExportFormat.WEBM,
             "png_sequence": ExportFormat.PNG_SEQUENCE,
         }
+        preset = self._preset_var.get()
         config = ExportConfig(
             format=fmt_map.get(self._format_var.get(), ExportFormat.MP4),
+            preset=None if preset == TEMPLATE_SIZE else ExportPreset(preset),  # a preset overrides the size below
             width=self._compositor.width,
             height=self._compositor.height,
             fps=self._compositor.fps,
         )
-        try:
-            preset = ExportPreset(self._preset_var.get())
-            config.preset = preset
-        except ValueError:
-            pass
 
-        cmd = self._compositor.generate_ffmpeg_command(path)
+        output = copy.copy(self._compositor)
+        output.width, output.height = config.width, config.height
+        cmd = output.generate_ffmpeg_command(path)
         messagebox.showinfo(
             "Export Command",
             f"To render the video, run:\n\n{cmd}\n\n"
