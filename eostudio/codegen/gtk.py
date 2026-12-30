@@ -117,7 +117,7 @@ class GTKAppGenerator:
                     lines.append(f"{pad}{bname}_box.append(Gtk.Label(label={self._py_str(lb)}))\n")
                 lines.append(f"{pad}{bname}.set_child({bname}_box)\n")
                 lines.append(f"{pad}{parent}.append({bname})\n")
-            elif ct == "Container" and ch:
+            elif ch and ct != "Image":
                 d = c.get("direction", "column")
                 orient = "HORIZONTAL" if d == "row" else "VERTICAL"
                 bname = f"cont_{idx}"

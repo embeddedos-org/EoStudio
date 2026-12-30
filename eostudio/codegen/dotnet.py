@@ -127,7 +127,7 @@ class DotNetAppGenerator:
             elif ct == "Image":
                 src = self._xml(c.get("src", "dotnet_bot.png"))
                 lines.append(f'{pad}<Image Source="{src}" HeightRequest="200" />\n')
-            elif ct == "Container" and ch:
+            elif ch:
                 d = c.get("direction", "column")
                 tag = "HorizontalStackLayout" if d == "row" else "VerticalStackLayout"
                 inner = self._maui_xaml_components(ch, indent + 1)
@@ -249,7 +249,7 @@ class DotNetAppGenerator:
                     f'{pad}<GroupBox Header="{lb}" Padding="8" Margin="0,4">\n'
                     f"{pad}    <StackPanel>\n{inner}{pad}    </StackPanel>\n{pad}</GroupBox>\n"
                 )
-            elif ct == "Container" and ch:
+            elif ch:
                 d = c.get("direction", "column")
                 orient = ' Orientation="Horizontal"' if d == "row" else ""
                 inner = self._wpf_xaml_components(ch, indent + 1)
