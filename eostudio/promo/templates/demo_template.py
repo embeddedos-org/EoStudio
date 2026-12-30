@@ -119,7 +119,10 @@ class DemoTemplate:
                             f"        self.play(FadeIn(subtitle), run_time=0.8)",
                         ]
                     )
-                lines.append(f"        self.wait({scene.duration - 2.5})")
+                # Write takes 1.5 s, the subtitle 0.8 s and the closing FadeOut 1 s.
+                remaining = round(scene.duration - 2.5 - (0.8 if scene.description else 0), 2)
+                if remaining > 0:
+                    lines.append(f"        self.wait({remaining})")
                 lines.append(
                     f"        self.play(FadeOut(title), FadeOut(subtitle) if 'subtitle' in dir() else Wait(0))"
                 )
@@ -164,9 +167,12 @@ class DemoTemplate:
                         ]
                     )
 
-                remaining = scene.duration - 1.0
+                # The title takes 0.5 s; typing and transitions are part of the scene too.
+                typing_time = sum(len(ts.text) * ts.typing_speed for ts in scene.typing_sequences)
+                transition_time = sum(t.duration for t in scene.transitions)
+                remaining = round(scene.duration - 0.5 - typing_time - transition_time, 2)
                 if remaining > 0:
-                    lines.append(f"        self.wait({remaining:.1f})")
+                    lines.append(f"        self.wait({remaining})")
                 lines.append(f"        self.clear()")
 
             lines.append("")
