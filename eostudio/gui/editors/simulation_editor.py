@@ -372,10 +372,13 @@ class SimulationEditor(tk.Frame):
         elif k == "label":
             b["label"] = v
         elif k in b["params"]:
-            try:
-                b["params"][k] = float(v)
-            except ValueError:
+            if isinstance(self._cat_lookup(b["type"])[4][k], str):
                 b["params"][k] = v
+            else:
+                try:
+                    b["params"][k] = float(v)
+                except ValueError:
+                    pass
         self._redraw()
 
     def _del_block(self) -> None:
