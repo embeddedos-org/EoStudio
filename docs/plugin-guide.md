@@ -95,18 +95,23 @@ class MyExporterPlugin(Plugin):
 | `author` | string | | Author name |
 | `plugin_type` | string | | `"tool"`, `"editor"`, `"theme"`, `"exporter"` |
 | `entry_point` | string | ✅ | Python module name |
-| `dependencies` | string[] | | Other plugin IDs required |
-| `min_EoStudio_version` | string | | Minimum EoStudio version |
-| `config_schema` | object | | Configuration fields and defaults |
+| `dependencies` | string[] | | Other plugin IDs required (information only, not checked) |
+| `min_EoStudio_version` | string | | Minimum EoStudio version (information only, not checked) |
+| `config_schema` | object | | Configuration fields and defaults. The defaults are not filled in: use `self.config.get(name, default)` |
 
 ## Available Hooks
 
-| Hook | Data Payload | When Fired |
+Hooks run when `manager.fire_hook()` is called. The only call in EoStudio is for
+`ON_SIMULATE`, in the hardware editor, and it needs a plugin manager set with
+`HardwareEditor.set_plugin_manager()`, which the application does not do yet. The
+payloads of the other hooks are the suggested form for your own calls.
+
+| Hook | Data Payload | When to fire |
 |------|-------------|------------|
 | `ON_DESIGN_CHANGE` | `{"design": dict, "editor": str}` | User modifies any design |
 | `ON_EXPORT` | `{"design": dict, "format": str, "output_path": str}` | Export triggered |
 | `ON_BUILD` | `{"project": dict, "target": str}` | Build/compile started |
-| `ON_SIMULATE` | `{"model": dict, "params": dict}` | Simulation run started |
+| `ON_SIMULATE` | `{"design": dict, "platform": str}` | Simulate pressed in the hardware editor |
 | `ON_SAVE` | `{"project": dict, "path": str}` | Project saved |
 | `ON_LOAD` | `{"path": str}` | Project loaded |
 | `PRE_CODEGEN` | `{"components": list, "framework": str}` | Before code generation |
@@ -135,10 +140,12 @@ for m in manifests:
 
 ## Plugin Directories
 
-Plugins are discovered in these directories:
+Plugins are discovered in `~/.EoStudio/plugins/`. To use other directories, pass
+them to the manager:
 
-1. `~/.EoStudio/plugins/` — User plugins
-2. `./plugins/` — Project-local plugins
+```python
+manager = PluginManager(plugin_dirs=["~/.EoStudio/plugins", "./plugins"])
+```
 
 ## Configuration
 
