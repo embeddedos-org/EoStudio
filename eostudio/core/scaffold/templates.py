@@ -501,13 +501,19 @@ _vue = ProjectTemplate(
         "index.html": '<!doctype html>\n<html lang="en">\n<head><meta charset="UTF-8" /><title>{{project_name}}</title></head>\n<body>\n  <div id="app"></div>\n  <script type="module" src="/src/main.ts"></script>\n</body>\n</html>\n',
         "src/__tests__/App.spec.ts": (
             'import { mount } from "@vue/test-utils";\n'
+            'import { expect, test } from "vitest";\n'
             'import App from "../App.vue";\n\n'
             'test("renders title", () => {\n'
             "  const wrapper = mount(App);\n"
             '  expect(wrapper.text()).toContain("{{project_name}}");\n'
             "});\n"
         ),
-        "package.json": '{\n  "name": "{{project_slug}}",\n  "version": "0.1.0",\n  "private": true,\n  "type": "module",\n  "scripts": {"dev": "vite", "build": "vite build"},\n  "dependencies": {"vue": "^3.4"},\n  "devDependencies": {"typescript": "^5.4", "vite": "^5.4", "@vitejs/plugin-vue": "^5.0"}\n}\n',
+        "package.json": '{\n  "name": "{{project_slug}}",\n  "version": "0.1.0",\n  "private": true,\n  "type": "module",\n  "scripts": {"dev": "vite", "build": "vite build", "test": "vitest run"},\n  "dependencies": {"vue": "^3.4"},\n  "devDependencies": {"typescript": "^5.4", "vite": "^5.4", "@vitejs/plugin-vue": "^5.0", "@vue/test-utils": "^2.4", "jsdom": "^24.0", "vitest": "^1.6"}\n}\n',
+        "vite.config.ts": (
+            'import { defineConfig } from "vitest/config";\n'
+            'import vue from "@vitejs/plugin-vue";\n\n'
+            'export default defineConfig({ plugins: [vue()], test: { environment: "jsdom" } });\n'
+        ),
         "tsconfig.json": '{\n  "compilerOptions": {"target": "ES2020", "module": "ESNext", "strict": true, "moduleResolution": "bundler"},\n  "include": ["src"]\n}\n',
         "README.md": _readme("vue", "Vue 3 + TypeScript + Vite.", "npm run dev"),
         ".gitignore": _gitignore(_js_gitignore),
@@ -540,10 +546,15 @@ _svelte = ProjectTemplate(
     framework="svelte",
     files={
         "src/routes/+page.svelte": "<h1>{{project_name}}</h1>\n<p>Welcome to SvelteKit.</p>\n",
-        "src/app.html": '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8" /><title>{{project_name}}</title></head>\n<body>%sveltekit.body%</body>\n</html>\n',
+        "src/app.html": '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8" /><title>{{project_name}}</title>%sveltekit.head%</head>\n<body>%sveltekit.body%</body>\n</html>\n',
         "tests/page.test.ts": 'import { describe, it, expect } from "vitest";\n\ndescribe("page", () => {\n  it("placeholder", () => expect(true).toBe(true));\n});\n',
         "svelte.config.js": 'import adapter from "@sveltejs/adapter-auto";\nexport default { kit: { adapter: adapter() } };\n',
-        "package.json": '{\n  "name": "{{project_slug}}",\n  "private": true,\n  "scripts": {"dev": "vite dev", "build": "vite build"},\n  "devDependencies": {"@sveltejs/kit": "^2.5", "svelte": "^4.2", "vite": "^5.4"}\n}\n',
+        "package.json": '{\n  "name": "{{project_slug}}",\n  "private": true,\n  "type": "module",\n  "scripts": {"dev": "vite dev", "build": "vite build", "test": "vitest run"},\n  "devDependencies": {"@sveltejs/adapter-auto": "^3.2", "@sveltejs/kit": "^2.5", "@sveltejs/vite-plugin-svelte": "^3.1", "svelte": "^4.2", "vite": "^5.4", "vitest": "^1.6"}\n}\n',
+        "vite.config.ts": (
+            'import { sveltekit } from "@sveltejs/kit/vite";\n'
+            'import { defineConfig } from "vitest/config";\n\n'
+            "export default defineConfig({ plugins: [sveltekit()] });\n"
+        ),
         "README.md": _readme("svelte", "SvelteKit app.", "npm run dev"),
         ".gitignore": _gitignore(_js_gitignore + ".svelte-kit/\n"),
     },
