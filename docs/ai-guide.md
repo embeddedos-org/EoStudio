@@ -32,8 +32,9 @@ export EOSTUDIO_LLM_MODEL=gpt-4o
 | `EOSTUDIO_LLM_MODEL` | `llama3` | Model name |
 | `EOSTUDIO_LLM_ENDPOINT` | Auto | API base URL |
 | `OPENAI_API_KEY` | (none) | Required for OpenAI |
-| `EOSTUDIO_LLM_TEMPERATURE` | `0.7` | Sampling temperature (0.0–1.0) |
-| `EOSTUDIO_LLM_MAX_TOKENS` | `2048` | Max tokens to generate |
+
+The sampling temperature and the token limit have no variable; set them in Python
+with `LLMConfig(temperature=..., max_tokens=...)`.
 
 ---
 
@@ -47,14 +48,13 @@ Ask free-form design questions from the CLI:
 # General design question
 EoStudio ask "How do I design a responsive dashboard?"
 
-# Domain-specific (CAD context)
-EoStudio ask --domain cad "Design a bracket with 4 mounting holes"
-
-# Using OpenAI
-EoStudio ask --provider openai --api-key sk-... "Explain PID controllers"
+# Using OpenAI (reads OPENAI_API_KEY)
+EoStudio ask --provider openai "Explain PID controllers"
 ```
 
-**Domain options:** `general`, `cad`, `ui`, `3d`, `game`, `hardware`, `simulation`, `database`, `uml`
+In Python, `DesignAgent(domain="cad")` adds context for one domain.
+
+**Domains:** `general`, `cad`, `ui`, `3d`, `game`, `hardware`, `simulation`, `database`, `uml`
 
 ### 2. Smart Chat (Per-Editor AI Panel)
 
@@ -117,9 +117,6 @@ warnings = sim.detect_instability({"output": signal_values})
 
 # Recommend controller
 controller = sim.recommend_controller("A DC motor with 0.5s time constant")
-
-# Analyse results
-analysis = sim.analyze_results({"output": values, "error": error_values})
 ```
 
 ### 5. Kids Tutor
@@ -138,7 +135,7 @@ EoStudio teach --lesson shapes --difficulty beginner
 
 1. **Be specific:** "Design a login form with email and password" > "Design a form"
 2. **Specify framework:** Include the target framework for code-relevant questions
-3. **Use domain mode:** `--domain cad` gives CAD-specific vocabulary and constraints
+3. **Use domain mode:** `DesignAgent(domain="cad")` gives CAD-specific vocabulary and constraints
 4. **Iterate:** Use `refine_design()` to progressively improve AI-generated designs
 5. **Provide context:** In Smart Chat, keep the editor open — the AI sees your current design
 
@@ -175,5 +172,4 @@ ctx = EditorContext(
 )
 response = chat.send_message("How can I improve this design?", ctx)
 print(response.content)
-print(response.suggestions)
 ```
