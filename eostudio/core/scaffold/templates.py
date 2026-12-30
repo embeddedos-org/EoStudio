@@ -208,6 +208,29 @@ _django = ProjectTemplate(
             '    "django.contrib.messages",\n'
             '    "django.contrib.staticfiles",\n'
             "]\n"
+            "MIDDLEWARE = [\n"
+            '    "django.middleware.security.SecurityMiddleware",\n'
+            '    "django.contrib.sessions.middleware.SessionMiddleware",\n'
+            '    "django.middleware.common.CommonMiddleware",\n'
+            '    "django.middleware.csrf.CsrfViewMiddleware",\n'
+            '    "django.contrib.auth.middleware.AuthenticationMiddleware",\n'
+            '    "django.contrib.messages.middleware.MessageMiddleware",\n'
+            '    "django.middleware.clickjacking.XFrameOptionsMiddleware",\n'
+            "]\n"
+            "TEMPLATES = [\n"
+            "    {\n"
+            '        "BACKEND": "django.template.backends.django.DjangoTemplates",\n'
+            '        "APP_DIRS": True,\n'
+            '        "OPTIONS": {\n'
+            '            "context_processors": [\n'
+            '                "django.template.context_processors.request",\n'
+            '                "django.contrib.auth.context_processors.auth",\n'
+            '                "django.contrib.messages.context_processors.messages",\n'
+            "            ],\n"
+            "        },\n"
+            "    },\n"
+            "]\n"
+            'STATIC_URL = "static/"\n'
             'ROOT_URLCONF = "config.urls"\n'
             'DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}\n'
         ),
