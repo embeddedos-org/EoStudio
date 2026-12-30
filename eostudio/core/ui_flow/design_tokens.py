@@ -156,9 +156,11 @@ class DesignTokenSet:
             current = result
             for part in parts[:-1]:
                 current = current.setdefault(part, {})
-            current[parts[-1]] = {"value": token.value}
+            # The group can exist already: color.primary.hover before color.primary.
+            entry = current.setdefault(parts[-1], {})
+            entry["value"] = token.value
             if token.description:
-                current[parts[-1]]["comment"] = token.description
+                entry["comment"] = token.description
         return result
 
     @classmethod
