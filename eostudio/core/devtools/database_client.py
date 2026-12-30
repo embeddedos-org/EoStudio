@@ -309,6 +309,10 @@ class DatabaseClient:
                 result = self._exec_dynamo(query)
         except Exception as exc:
             result.error = str(exc)
+            # PostgreSQL refuses every further statement in a transaction that
+            # has failed, so end it here.
+            if db == DatabaseType.POSTGRESQL and not self._conn.closed:
+                self._conn.rollback()
 
         result.elapsed_ms = round((time.monotonic() - start) * 1000.0, 2)
         result.query = query
