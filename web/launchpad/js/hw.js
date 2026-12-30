@@ -21,6 +21,11 @@ export function isIdent(s) {
   return typeof s === "string" && IDENT.test(s) && !PY_KEYWORDS.has(s);
 }
 
+// A part's name. "__" separates a part from its pin role in generated code.
+export function isPartName(s) {
+  return isIdent(s) && !s.includes("__");
+}
+
 // --- Board profiles -------------------------------------------------------------
 
 function picoProfile(id, name, chip, drive, firmware) {
@@ -332,7 +337,7 @@ export function sanitizeHardware(raw) {
     if (!p || typeof p !== "object") throw new Error("a part must be an object");
     const spec = PART_TYPES[p.type];
     if (!spec) throw new Error(`unknown part type: ${String(p.type).slice(0, 24)}`);
-    if (!isIdent(p.id) || p.id.includes("__")) throw new Error(`part name ${String(p.id).slice(0, 24)} must be a lowercase name like led1 (no double underscore)`);
+    if (!isPartName(p.id)) throw new Error(`part name ${String(p.id).slice(0, 24)} must be a lowercase name like led1 (no double underscore)`);
     if (seen.has(p.id)) throw new Error(`two parts are called ${p.id}`);
     seen.add(p.id);
     const pins = {};
