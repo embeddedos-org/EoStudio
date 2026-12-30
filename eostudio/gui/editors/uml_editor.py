@@ -20,6 +20,7 @@ if not _TKINTER_OK:
     raise ImportError(f"tkinter not available — {__name__} requires a display environment")
 GUI_AVAILABLE = True
 
+import re
 import tkinter as tk
 import tkinter.ttk as ttk
 from tkinter import filedialog
@@ -87,11 +88,53 @@ _REL_IDS = {r[0] for r in RELATION_TOOLS}
 _CONN_IDS = {"transition", "flow", "include", "extend", "sync_msg", "async_msg", "return_msg", "self_msg"}
 
 
-def _uml_field(a: str, lang: str) -> str:
-    parts = a.split(":")
-    name = parts[0].lstrip("+-# ").strip()
-    tp = parts[1].strip() if len(parts) > 1 else ("str" if lang == "Python" else "String")
-    return name, tp
+# Types as people write them in UML, and what the generated languages call them.
+_UML_TYPES: Dict[str, Dict[str, str]] = {
+    "Java": {"string": "String", "integer": "int", "bool": "boolean", "boolean": "boolean", "void": "void"},
+    "Kotlin": {
+        "string": "String",
+        "int": "Int",
+        "integer": "Int",
+        "float": "Float",
+        "double": "Double",
+        "bool": "Boolean",
+        "boolean": "Boolean",
+        "void": "Unit",
+    },
+    "TypeScript": {
+        "string": "string",
+        "int": "number",
+        "integer": "number",
+        "float": "number",
+        "double": "number",
+        "bool": "boolean",
+        "boolean": "boolean",
+        "void": "void",
+    },
+    "C++": {"string": "std::string", "integer": "int", "bool": "bool", "boolean": "bool", "void": "void"},
+    "C#": {"string": "string", "integer": "int", "bool": "bool", "boolean": "bool", "void": "void"},
+}
+
+
+def _uml_type(tp: str, lang: str) -> str:
+    return _UML_TYPES.get(lang, {}).get(tp.lower(), tp)
+
+
+def _uml_field(a: str, lang: str) -> Tuple[str, str]:
+    """Name and type of an attribute or parameter such as ``+count: int = 0``."""
+    declaration = a.split("=")[0]
+    name, _, tp = declaration.partition(":")
+    return name.strip().lstrip("+-#~ "), _uml_type(tp.strip() or "String", lang)
+
+
+def _uml_method(m: str, lang: str) -> Tuple[str, List[Tuple[str, str]], str]:
+    """Name, parameters and return type of a method such as ``+find(id: int): String``."""
+    head, _, rest = m.partition("(")
+    params, _, returns = rest.rpartition(")")
+    # Split at the commas that are not inside a type such as Map<String, int>.
+    fields = [_uml_field(p, lang) for p in re.split(r",(?![^<(\[]*[>)\]])", params) if p.strip()]
+    returned = returns.strip().lstrip(":").strip() or "void"
+    return head.split(":")[0].strip().lstrip("+-#~ "), fields, _uml_type(returned, lang)
 
 
 class UMLEditor(tk.Frame):
@@ -647,8 +690,8 @@ class UMLEditor(tk.Frame):
                 if not at:
                     L.append("        pass")
                 for m in mt:
-                    mn = m.split("(")[0].lstrip("+-# ").strip()
-                    L += [f"    def {mn}(self):", "        pass"]
+                    mn, ps, _ = _uml_method(m, lang)
+                    L += [f"    def {mn}({', '.join(['self', *(p for p, _ in ps)])}):", "        pass"]
                 L.append("")
             elif lang == "Java":
                 L.append(f"public class {n} {{")
@@ -656,8 +699,11 @@ class UMLEditor(tk.Frame):
                     nm, tp = _uml_field(a, lang)
                     L.append(f"    private {tp} {nm};")
                 for m in mt:
-                    mn = m.split("(")[0].lstrip("+-# ").strip()
-                    L += [f"    public void {mn}() {{", "    }"]
+                    mn, ps, rt = _uml_method(m, lang)
+                    L.append(f"    public {rt} {mn}({', '.join(f'{t} {p}' for p, t in ps)}) {{")
+                    if rt != "void":
+                        L.append("        throw new UnsupportedOperationException();")
+                    L.append("    }")
                 L += ["}", ""]
             elif lang == "Kotlin":
                 L.append(f"class {n} {{")
@@ -665,8 +711,13 @@ class UMLEditor(tk.Frame):
                     nm, tp = _uml_field(a, lang)
                     L.append(f"    var {nm}: {tp}? = null")
                 for m in mt:
-                    mn = m.split("(")[0].lstrip("+-# ").strip()
-                    L += [f"    fun {mn}() {{", "    }"]
+                    mn, ps, rt = _uml_method(m, lang)
+                    kw = "override fun" if mn == "toString" and not ps else "fun"
+                    result = "" if rt == "Unit" else f": {rt}"
+                    L.append(f"    {kw} {mn}({', '.join(f'{p}: {t}' for p, t in ps)}){result} {{")
+                    if result:
+                        L.append("        TODO()")
+                    L.append("    }")
                 L += ["}", ""]
             elif lang == "TypeScript":
                 L.append(f"class {n} {{")
@@ -674,8 +725,11 @@ class UMLEditor(tk.Frame):
                     nm, tp = _uml_field(a, lang)
                     L.append(f"    {nm}: {tp};")
                 for m in mt:
-                    mn = m.split("(")[0].lstrip("+-# ").strip()
-                    L += [f"    {mn}(): void {{", "    }"]
+                    mn, ps, rt = _uml_method(m, lang)
+                    L.append(f"    {mn}({', '.join(f'{p}: {t}' for p, t in ps)}): {rt} {{")
+                    if rt != "void":
+                        L.append('        throw new Error("Not implemented");')
+                    L.append("    }")
                 L += ["}", ""]
             elif lang == "C++":
                 L += [f"class {n} {{", "public:"]
@@ -683,8 +737,8 @@ class UMLEditor(tk.Frame):
                     nm, tp = _uml_field(a, lang)
                     L.append(f"    {tp} {nm};")
                 for m in mt:
-                    mn = m.split("(")[0].lstrip("+-# ").strip()
-                    L.append(f"    void {mn}();")
+                    mn, ps, rt = _uml_method(m, lang)
+                    L.append(f"    {rt} {mn}({', '.join(f'{t} {p}' for p, t in ps)});")
                 L += ["};", ""]
             elif lang == "C#":
                 L.append(f"public class {n} {{")
@@ -692,10 +746,16 @@ class UMLEditor(tk.Frame):
                     nm, tp = _uml_field(a, lang)
                     L.append(f"    public {tp} {nm} {{ get; set; }}")
                 for m in mt:
-                    mn = m.split("(")[0].lstrip("+-# ").strip()
-                    L += [f"    public void {mn}() {{", "    }"]
+                    mn, ps, rt = _uml_method(m, lang)
+                    L.append(f"    public {rt} {mn}({', '.join(f'{t} {p}' for p, t in ps)}) {{")
+                    if rt != "void":
+                        L.append("        throw new System.NotImplementedException();")
+                    L.append("    }")
                 L += ["}", ""]
-        return "\n".join(L)
+        code = "\n".join(L)
+        if lang == "C++" and "std::string" in code:
+            code = f"#include <string>\n\n{code}"
+        return code
 
     def _code_win(self, title: str, code: str) -> None:
         win = tk.Toplevel(self, bg=self._bg)
