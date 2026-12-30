@@ -240,7 +240,8 @@ class EoStudioApp:
         self._backend.flush(self._window_id)
 
     def _draw_toolbar(self) -> None:
-        self._backend.draw_rect(self._window_id, 0, 0, 1280, 40, 0x2563EB)
+        w, _ = self._backend.get_window_size(self._window_id)
+        self._backend.draw_rect(self._window_id, 0, 0, w, 40, 0x2563EB)
         self._backend.draw_text(self._window_id, 12, 10, "EoStudio", color=0xFFFFFF, font_size=16)
         x = 120
         for editor in self._editor_manager.list_open():
