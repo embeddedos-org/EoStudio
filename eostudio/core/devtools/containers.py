@@ -6,7 +6,7 @@ import json
 import subprocess
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 
 class ContainerState(Enum):
@@ -55,6 +55,33 @@ class ContainerStats:
     network_rx: int = 0
     network_tx: int = 0
     pids: int = 0
+
+
+# Docker prints memory in binary units (MiB) and network traffic in decimal ones (MB).
+_SIZE_UNITS = {
+    "B": 1,
+    "kB": 10**3,
+    "MB": 10**6,
+    "GB": 10**9,
+    "TB": 10**12,
+    "KiB": 2**10,
+    "MiB": 2**20,
+    "GiB": 2**30,
+    "TiB": 2**40,
+}
+
+
+def _parse_size_pair(text: str) -> Tuple[int, int]:
+    """Parse "12.5MiB / 1.944GiB" into bytes. A value Docker does not know ("--") is 0."""
+    sizes: List[int] = []
+    for part in text.split("/"):
+        part = part.strip()
+        number = part.rstrip("BKMGTik")
+        try:
+            sizes.append(int(float(number) * _SIZE_UNITS[part[len(number) :]]))
+        except (KeyError, ValueError):
+            sizes.append(0)
+    return (sizes[0], sizes[1]) if len(sizes) == 2 else (0, 0)
 
 
 class ContainerManager:
@@ -266,12 +293,15 @@ class ContainerManager:
             except ValueError:
                 pids = 0
 
+            memory_usage, memory_limit = _parse_size_pair(data.get("MemUsage", ""))
+            network_rx, network_tx = _parse_size_pair(data.get("NetIO", ""))
+
             return ContainerStats(
                 cpu_percent=cpu,
-                memory_usage=0,
-                memory_limit=0,
-                network_rx=0,
-                network_tx=0,
+                memory_usage=memory_usage,
+                memory_limit=memory_limit,
+                network_rx=network_rx,
+                network_tx=network_tx,
                 pids=pids,
             )
         return ContainerStats()
