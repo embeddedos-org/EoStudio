@@ -332,6 +332,7 @@ class CommandPalette:
                 for ch in query_lower:
                     found = title_lower.find(ch, pos)
                     if found == -1:
+                        score = 0.0
                         break
                     pos = found + 1
                     score += 1
