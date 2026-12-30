@@ -253,7 +253,8 @@ export function readKicadPcb(text) {
 export function licenceAllowsRemix(text) {
   const first = String(text || "").split("\n").find((l) => l.trim()) || "";
   if (/all rights reserved/i.test(first)) return false;
-  return /\b(CERN-OHL|MIT|Apache-2\.0|CC-BY(-SA)?|BSD|TAPR)\b/.test(first);
+  // The NonCommercial and NoDerivatives variants of CC-BY are not open licences.
+  return /\b(CERN-OHL|MIT|Apache-2\.0|CC-BY(-SA)?(?!-N[CD]\b)|BSD|TAPR)\b/.test(first);
 }
 
 // --- Schematics -------------------------------------------------------------------------
