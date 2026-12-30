@@ -56,7 +56,11 @@ class Scaffolder:
     # -- public API ---------------------------------------------------------
 
     def create(self, config: ScaffoldConfig) -> str:
-        """Create a project from *config* and return the output directory."""
+        """Create a project from *config* and return the output directory.
+
+        Raises ``FileExistsError`` if that directory already holds files; an
+        empty one, or one with only ``.git``, is used as it is.
+        """
 
         template = self._registry.get(config.template)
         if template is None:
@@ -64,6 +68,8 @@ class Scaffolder:
 
         project_dir = os.path.join(config.output_dir, config.name)
         os.makedirs(project_dir, exist_ok=True)
+        if any(entry != ".git" for entry in os.listdir(project_dir)):
+            raise FileExistsError(f"Directory is not empty: {project_dir}")
 
         variables = {
             "project_name": config.name,
