@@ -366,6 +366,8 @@ class WebAppGenerator:
             elif ctype == "List":
                 items = comp.get("items", [])
                 li_lines = "".join(f"{pad}    <li>{item}</li>\n" for item in items)
+                for child in children:
+                    li_lines += f"{pad}    <li>\n{self._render_react_jsx([child], indent + 3)}{pad}    </li>\n"
                 if not li_lines:
                     li_lines = f"{pad}    <li>{label}</li>\n"
                 lines.append(f"{pad}<ul>\n{li_lines}{pad}</ul>\n")
@@ -381,10 +383,14 @@ class WebAppGenerator:
                 lines.append(f"{pad}<dialog>\n{child_body}{pad}</dialog>\n")
             elif ctype == "AppBar":
                 title = comp.get("title", label)
-                lines.append(f'{pad}<header className="app-bar">\n{pad}  <h1>{title}</h1>\n{pad}</header>\n')
+                child_body = self._render_react_jsx(children, indent + 1)
+                lines.append(
+                    f'{pad}<header className="app-bar">\n{pad}  <h1>{title}</h1>\n{child_body}{pad}</header>\n'
+                )
             elif ctype == "BottomNav":
                 nav_items = comp.get("items", [])
                 item_lines = "".join(f'{pad}  <a href="#">{item}</a>\n' for item in nav_items)
+                item_lines += self._render_react_jsx(children, indent + 1)
                 if not item_lines:
                     item_lines = f'{pad}  <a href="#">{label}</a>\n'
                 lines.append(f'{pad}<nav className="bottom-nav">\n{item_lines}{pad}</nav>\n')
@@ -394,11 +400,17 @@ class WebAppGenerator:
                 for j, tab in enumerate(tabs):
                     active = ' className="active"' if j == 0 else ""
                     tab_lines += f"{pad}  <span{active}>{tab}</span>\n"
+                tab_lines += self._render_react_jsx(children, indent + 1)
                 if not tab_lines:
                     tab_lines = f'{pad}  <span className="active">{label}</span>\n'
                 lines.append(f'{pad}<div className="tabs">\n{tab_lines}{pad}</div>\n')
             elif ctype == "Container":
                 child_body = self._render_react_jsx(children, indent + 1) if children else f"{pad}  <p>{label}</p>\n"
+                lines.append(f"{pad}<div>\n{child_body}{pad}</div>\n")
+            elif children:
+                # Forms, navigation bars and other groups: show the label and everything inside.
+                child_body = f"{pad}  <p>{label}</p>\n" if label else ""
+                child_body += self._render_react_jsx(children, indent + 1)
                 lines.append(f"{pad}<div>\n{child_body}{pad}</div>\n")
             else:
                 lines.append(f"{pad}<p>{label}</p>\n")
@@ -576,6 +588,8 @@ class WebAppGenerator:
             elif ctype == "List":
                 items = comp.get("items", [])
                 li_lines = "".join(f"{pad}    <li>{item}</li>\n" for item in items)
+                for child in children:
+                    li_lines += f"{pad}    <li>\n{self._render_vue_template([child], indent + 3)}{pad}    </li>\n"
                 if not li_lines:
                     li_lines = f"{pad}    <li>{label}</li>\n"
                 lines.append(f"{pad}<ul>\n{li_lines}{pad}</ul>\n")
@@ -591,10 +605,12 @@ class WebAppGenerator:
                 lines.append(f"{pad}<dialog>\n{child_body}{pad}</dialog>\n")
             elif ctype == "AppBar":
                 title = comp.get("title", label)
-                lines.append(f'{pad}<header class="app-bar">\n{pad}  <h1>{title}</h1>\n{pad}</header>\n')
+                child_body = self._render_vue_template(children, indent + 1)
+                lines.append(f'{pad}<header class="app-bar">\n{pad}  <h1>{title}</h1>\n{child_body}{pad}</header>\n')
             elif ctype == "BottomNav":
                 nav_items = comp.get("items", [])
                 item_lines = "".join(f'{pad}  <a href="#">{item}</a>\n' for item in nav_items)
+                item_lines += self._render_vue_template(children, indent + 1)
                 if not item_lines:
                     item_lines = f'{pad}  <a href="#">{label}</a>\n'
                 lines.append(f'{pad}<nav class="bottom-nav">\n{item_lines}{pad}</nav>\n')
@@ -604,11 +620,17 @@ class WebAppGenerator:
                 for j, tab in enumerate(tabs):
                     active = ' class="active"' if j == 0 else ""
                     tab_lines += f"{pad}  <span{active}>{tab}</span>\n"
+                tab_lines += self._render_vue_template(children, indent + 1)
                 if not tab_lines:
                     tab_lines = f'{pad}  <span class="active">{label}</span>\n'
                 lines.append(f'{pad}<div class="tabs">\n{tab_lines}{pad}</div>\n')
             elif ctype == "Container":
                 child_body = self._render_vue_template(children, indent + 1) if children else f"{pad}  <p>{label}</p>\n"
+                lines.append(f"{pad}<div>\n{child_body}{pad}</div>\n")
+            elif children:
+                # Forms, navigation bars and other groups: show the label and everything inside.
+                child_body = f"{pad}  <p>{label}</p>\n" if label else ""
+                child_body += self._render_vue_template(children, indent + 1)
                 lines.append(f"{pad}<div>\n{child_body}{pad}</div>\n")
             else:
                 lines.append(f"{pad}<p>{label}</p>\n")
