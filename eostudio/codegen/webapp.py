@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from typing import Any, Dict, List, Optional
 
@@ -36,6 +37,15 @@ class WebAppGenerator:
     - ``Dialog``    → ``<dialog>``
     - ``TabBar``    → ``<div class="tabs">``
     """
+
+    # Names an input's variable cannot take: JavaScript reserved words, plus the
+    # functions the generated screens import.
+    _RESERVED_NAMES = frozenset(
+        "await break case catch class const continue debugger default delete do else enum export extends false "
+        "finally for function if implements import in instanceof interface let new null package private protected "
+        "public return static super switch this throw true try typeof var void while with yield "
+        "react ref usestate".split()
+    )
 
     SUPPORTED_FRONTENDS = {"react", "vue", "angular", "svelte", "nextjs"}
     SUPPORTED_BACKENDS = {"fastapi", "flask", "express", "django"}
@@ -85,6 +95,7 @@ class WebAppGenerator:
         """
         if models is None:
             models = []
+        screens = [self._name_inputs(screen) for screen in screens]
 
         frontend_dispatch = {
             "react": self._generate_react_frontend,
@@ -335,6 +346,33 @@ class WebAppGenerator:
 
         return files
 
+    def _name_inputs(self, screen: Dict[str, Any]) -> Dict[str, Any]:
+        """Return a copy of *screen* in which every input has its own variable name."""
+        screen = copy.deepcopy(screen)
+        used = set()
+
+        def visit(components: List[Dict[str, Any]]) -> None:
+            for comp in components:
+                if comp.get("type") == "Input":
+                    base = self._input_variable(comp)
+                    if base in self._RESERVED_NAMES:
+                        base += "Value"
+                    elif base[0].isdigit():
+                        base = f"field{base}"
+                    name, n = base, 2
+                    while name in used:
+                        name, n = f"{base}{n}", n + 1
+                    used.add(name)
+                    comp["variable"] = name
+                visit(comp.get("children", []))
+
+        visit(screen.get("components", []))
+        return screen
+
+    def _input_variable(self, comp: Dict[str, Any]) -> str:
+        """Return the variable an input is bound to."""
+        return comp.get("variable") or self._camel(comp.get("label", comp.get("text", "")) or "field")
+
     def _render_react_jsx(self, components: List[Dict[str, Any]], indent: int) -> str:
         """Render a list of EoStudio components as React JSX."""
         lines: List[str] = []
@@ -350,7 +388,7 @@ class WebAppGenerator:
             elif ctype == "Text":
                 lines.append(f"{pad}<p>{label}</p>\n")
             elif ctype == "Input":
-                var = self._camel(label or "field")
+                var = self._input_variable(comp)
                 setter = "set" + var[0].upper() + var[1:]
                 placeholder = comp.get("placeholder", label)
                 lines.append(
@@ -411,8 +449,7 @@ class WebAppGenerator:
         for comp in components:
             ctype = comp.get("type", "")
             if ctype == "Input":
-                label = comp.get("label", comp.get("text", ""))
-                var = self._camel(label or "field")
+                var = self._input_variable(comp)
                 setter = "set" + var[0].upper() + var[1:]
                 hooks.append(f"  const [{var}, {setter}] = useState('');\n")
             for child in comp.get("children", []):
@@ -567,7 +604,7 @@ class WebAppGenerator:
             elif ctype == "Text":
                 lines.append(f"{pad}<p>{label}</p>\n")
             elif ctype == "Input":
-                var = self._camel(label or "field")
+                var = self._input_variable(comp)
                 placeholder = comp.get("placeholder", label)
                 lines.append(f'{pad}<input v-model="{var}" placeholder="{placeholder}" />\n')
             elif ctype == "Card":
@@ -620,8 +657,7 @@ class WebAppGenerator:
         refs: List[str] = []
         for comp in components:
             if comp.get("type") == "Input":
-                label = comp.get("label", comp.get("text", ""))
-                var = self._camel(label or "field")
+                var = self._input_variable(comp)
                 refs.append(f"const {var} = ref('');\n")
             for child in comp.get("children", []):
                 refs.append(self._collect_vue_refs([child]))
