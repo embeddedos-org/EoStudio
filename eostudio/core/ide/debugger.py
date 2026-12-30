@@ -161,7 +161,7 @@ class _DAPTransport:
             cmd,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,  # never read here; a full pipe would block the adapter
             cwd=cwd,
             env=merged_env,
         )

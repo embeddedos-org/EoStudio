@@ -180,7 +180,7 @@ class LanguageServer:
                 self.config.command,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,  # never read here; a full pipe would block the server
                 bufsize=0,
             )
         except FileNotFoundError:
