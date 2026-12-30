@@ -181,32 +181,23 @@ class GitSupercharger:
 
     def branches(self) -> List[GitBranch]:
         """Get all branches with ahead/behind info."""
-        result = self._run("branch", "-vv", "--all")
+        # The output of `git branch -vv` is for people: it marks branches of other
+        # worktrees with "+" and mixes the tracking state with the commit message.
+        fmt = "%(HEAD)%00%(refname)%00%(objectname:short)%00%(upstream:track)"
+        result = self._run("for-each-ref", f"--format={fmt}", "refs/heads", "refs/remotes")
         branches: List[GitBranch] = []
         for line in result.stdout.splitlines():
-            is_current = line.startswith("*")
-            line = line.lstrip("* ").strip()
-            parts = line.split(None, 2)
-            if not parts:
-                continue
-            name = parts[0]
-            is_remote = name.startswith("remotes/")
-            ahead = behind = 0
-            if len(parts) > 2:
-                m = re.search(r"ahead (\d+)", parts[2])
-                if m:
-                    ahead = int(m.group(1))
-                m = re.search(r"behind (\d+)", parts[2])
-                if m:
-                    behind = int(m.group(1))
+            head, ref, commit, track = line.split("\0")
+            ahead = re.search(r"ahead (\d+)", track)
+            behind = re.search(r"behind (\d+)", track)
             branches.append(
                 GitBranch(
-                    name=name,
-                    is_current=is_current,
-                    is_remote=is_remote,
-                    ahead=ahead,
-                    behind=behind,
-                    last_commit=parts[1] if len(parts) > 1 else "",
+                    name=ref.removeprefix("refs/heads/").removeprefix("refs/"),
+                    is_current=head == "*",
+                    is_remote=ref.startswith("refs/remotes/"),
+                    ahead=int(ahead.group(1)) if ahead else 0,
+                    behind=int(behind.group(1)) if behind else 0,
+                    last_commit=commit,
                 )
             )
         return branches
