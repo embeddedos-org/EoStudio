@@ -25,7 +25,7 @@ def _apply(old: List[str], diff: str) -> List[str]:
     src = [line.rstrip("\n") for line in old]
     out: List[str] = []
     pos = 0  # next unread index into src
-    body = diff.split("\n")[3:]  # skip '--- a', '+++ b', ''
+    body = diff.split("\n")[2:]  # skip '--- a', '+++ b'
     i = 0
     while i < len(body):
         m = _HEADER.match(body[i])
