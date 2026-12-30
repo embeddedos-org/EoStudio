@@ -744,6 +744,18 @@ class WebDashboard:
         """Generate the full dashboard HTML."""
         ws_name = Path(workspace).name
         health = WebDashboard._get_health_data(workspace)
+        models = [
+            ("OpenAI", bool(os.environ.get("OPENAI_API_KEY")), "Key set", "No key"),
+            ("Anthropic", bool(os.environ.get("ANTHROPIC_API_KEY")), "Key set", "No key"),
+            ("Ollama (local)", TerminalDashboard(workspace)._check_ollama(), "Running", "Not running"),
+        ]
+        model_rows = "\n".join(
+            f"""    <div class="metric">
+      <span class="metric-label"><span class="status-dot {"dot-green" if ok else "dot-yellow"}"></span>{name}</span>
+      <span class="badge {"badge-success" if ok else "badge-warning"}">{yes if ok else no}</span>
+    </div>"""
+            for name, ok, yes, no in models
+        )
 
         return f"""<!DOCTYPE html>
 <html lang="en">
@@ -823,38 +835,15 @@ class WebDashboard:
   <!-- AI Status Card -->
   <div class="card">
     <div class="card-title">🤖 AI Models</div>
-    <div class="metric">
-      <span class="metric-label"><span class="status-dot dot-green"></span>GPT-4.1 (OpenAI)</span>
-      <span class="badge badge-success">Active</span>
-    </div>
-    <div class="metric">
-      <span class="metric-label"><span class="status-dot dot-green"></span>Gemini 2.5 Flash</span>
-      <span class="badge badge-success">Ready</span>
-    </div>
-    <div class="metric">
-      <span class="metric-label"><span class="status-dot dot-yellow"></span>Claude 3.5 Sonnet</span>
-      <span class="badge badge-warning">Configure</span>
-    </div>
-    <div class="metric">
-      <span class="metric-label"><span class="status-dot dot-red"></span>Ollama (local)</span>
-      <span class="badge badge-error">Not running</span>
-    </div>
+{model_rows}
   </div>
 
   <!-- Health Card -->
   <div class="card">
     <div class="card-title">❤️ Project Health</div>
-    <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1rem;">
-      <div class="score-circle">A</div>
-      <div style="flex:1">
-        <div style="font-size:0.75rem; color:var(--muted); margin-bottom:0.5rem;">Overall Score</div>
-        <div class="progress-bar"><div class="progress-fill" style="width:88%"></div></div>
-        <div style="font-size:0.75rem; color:var(--muted); margin-top:0.25rem;">88/100</div>
-      </div>
-    </div>
-    <div class="metric"><span class="metric-label">Security</span><span class="badge badge-success">100/100</span></div>
-    <div class="metric"><span class="metric-label">Tests</span><span class="badge badge-success">Passing</span></div>
-    <div class="metric"><span class="metric-label">Docs Coverage</span><span class="badge badge-warning">72%</span></div>
+    <div class="metric"><span class="metric-label">Security</span><span class="badge badge-info">Not measured</span></div>
+    <div class="metric"><span class="metric-label">Tests</span><span class="badge badge-info">Not measured</span></div>
+    <div class="metric"><span class="metric-label">Docs Coverage</span><span class="badge badge-info">Not measured</span></div>
   </div>
 
   <!-- Keyboard Shortcuts Card -->
