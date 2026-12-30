@@ -53,7 +53,9 @@ class ReactMotionGenerator:
         files: Dict[str, str] = {}
 
         files["src/App.jsx"] = self._fm_app(screens or [{"name": "Home", "components": components}])
-        files["src/index.jsx"] = self._fm_index()
+        files["src/index.jsx"] = self._index_jsx()
+        files["src/index.css"] = self._index_css()
+        files["public/index.html"] = self._index_html()
         files["src/hooks/useAnimation.js"] = self._fm_use_animation_hook()
         files["src/hooks/useScrollAnimation.js"] = self._fm_scroll_animation_hook()
         files["src/components/AnimatedComponent.jsx"] = self._fm_animated_component()
@@ -71,7 +73,34 @@ class ReactMotionGenerator:
 
         return files
 
-    def _fm_index(self) -> str:
+    def _index_html(self) -> str:
+        return (
+            "<!DOCTYPE html>\n"
+            '<html lang="en">\n'
+            "  <head>\n"
+            '    <meta charset="utf-8" />\n'
+            '    <meta name="viewport" content="width=device-width, initial-scale=1" />\n'
+            "    <title>EoStudio App</title>\n"
+            "  </head>\n"
+            "  <body>\n"
+            '    <div id="root"></div>\n'
+            "  </body>\n"
+            "</html>\n"
+        )
+
+    def _index_css(self) -> str:
+        return (
+            "/* EoStudio React App - Global Styles */\n"
+            "*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }\n\n"
+            "body {\n"
+            "  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n"
+            "  line-height: 1.6; color: #333; background: #f5f5f5;\n"
+            "}\n\n"
+            ".app-nav { display: flex; gap: 16px; padding: 12px 24px; background: #fff; }\n"
+            ".app-main { max-width: 1200px; margin: 0 auto; }\n"
+        )
+
+    def _index_jsx(self) -> str:
         return (
             "import React from 'react';\n"
             "import ReactDOM from 'react-dom/client';\n"
@@ -448,6 +477,10 @@ class ReactMotionGenerator:
     ) -> Dict[str, str]:
         files: Dict[str, str] = {}
 
+        files["src/App.jsx"] = self._gsap_app(screens or [{"name": "Home", "components": components}])
+        files["src/index.jsx"] = self._index_jsx()
+        files["src/index.css"] = self._index_css()
+        files["public/index.html"] = self._index_html()
         files["src/animations/gsapTimeline.js"] = self._gsap_timeline(timeline)
         files["src/hooks/useGSAP.js"] = self._gsap_hook()
         files["src/hooks/useScrollTrigger.js"] = self._gsap_scroll_trigger()
@@ -459,6 +492,36 @@ class ReactMotionGenerator:
             files[f"src/screens/{name}.jsx"] = self._gsap_screen(name, screen.get("components", components), timeline)
 
         return files
+
+    def _gsap_app(self, screens: List[Dict[str, Any]]) -> str:
+        imports = [
+            "import React from 'react';",
+            "import { Routes, Route, Link } from 'react-router-dom';",
+        ]
+        routes = []
+        nav_links = []
+        for i, screen in enumerate(screens):
+            name = self._component_name(screen.get("name", "Home"))
+            path = "/" if i == 0 else f"/{self._kebab(screen.get('name', 'home'))}"
+            imports.append(f"import {name} from './screens/{name}';")
+            routes.append(f'          <Route path="{path}" element={{<{name} />}} />')
+            nav_links.append(f'        <Link to="{path}">{screen.get("name", "Home")}</Link>')
+
+        return (
+            "\n".join(imports) + "\n\n"
+            "export default function App() {\n"
+            "  return (\n"
+            '    <div className="app">\n'
+            '      <nav className="app-nav">\n' + "\n".join(nav_links) + "\n"
+            "      </nav>\n"
+            '      <main className="app-main">\n'
+            "        <Routes>\n" + "\n".join(routes) + "\n"
+            "        </Routes>\n"
+            "      </main>\n"
+            "    </div>\n"
+            "  );\n"
+            "}\n"
+        )
 
     def _gsap_timeline(self, timeline: AnimationTimeline) -> str:
         lines = [
@@ -655,6 +718,7 @@ class ReactMotionGenerator:
             "react": "^18.2.0",
             "react-dom": "^18.2.0",
             "react-router-dom": "^6.20.0",
+            "react-scripts": "^5.0.1",
         }
         if library == "framer-motion":
             deps["framer-motion"] = "^11.0.0"
@@ -673,6 +737,7 @@ class ReactMotionGenerator:
                     "start": "react-scripts start",
                     "build": "react-scripts build",
                 },
+                "browserslist": [">0.2%", "not dead", "not op_mini all"],
             },
             indent=2,
         )
