@@ -292,8 +292,10 @@ class DeviceTreeGenerator:
         if isinstance(val, int):
             return f"<0x{val:x}>"
         if isinstance(val, str):
-            if val.startswith("&") or val.startswith("/"):
-                return f"{val}"
+            # A reference, or a directive such as /bits/ 8 <1 2>. A node path such
+            # as /soc/uart0@40011000 is an ordinary string.
+            if val.startswith(("&", "/bits/", "/incbin/")):
+                return val
             return f'"{val}"'
         if isinstance(val, (list, tuple)):
             if all(isinstance(v, int) for v in val):
