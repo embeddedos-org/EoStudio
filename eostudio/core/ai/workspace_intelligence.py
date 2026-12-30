@@ -153,13 +153,17 @@ class SymbolIndex:
 
         Args:
             query: Substring or regex pattern to match against symbol names.
+                Text that is not a valid regex is matched literally.
             kind: Optional filter by symbol kind.
 
         Returns:
             Matching symbols sorted by relevance.
         """
         results: List[Symbol] = []
-        pattern = re.compile(query, re.IGNORECASE)
+        try:
+            pattern = re.compile(query, re.IGNORECASE)
+        except re.error:
+            pattern = re.compile(re.escape(query), re.IGNORECASE)
 
         for name, symbols in self._symbols.items():
             if pattern.search(name):
