@@ -170,39 +170,32 @@ def ide(path: str, port: int, theme: str):
 
 
 @cli.command()
-@click.argument("name")
-@click.option(
-    "--template",
-    type=click.Choice(
-        [
-            "python",
-            "cpp",
-            "rust",
-            "js",
-            "ts",
-            "react",
-            "vue",
-            "svelte",
-            "fastapi",
-            "flask",
-            "django",
-            "express",
-            "game",
-            "cad",
-            "empty",
-        ]
-    ),
-    default="empty",
-    help="Project template.",
-)
-@click.option("--path", type=click.Path(), default=".", help="Parent directory.")
-def new(name: str, template: str, path: str):
-    """Create a new project from a template."""
-    from eostudio.core.project import ProjectCreator
+@click.argument("name", required=False)
+@click.option("--template", default="todo-app", show_default=True, help="Project template.")
+@click.option("--output", "-o", type=click.Path(file_okay=False), default=None, help="New directory for the project.")
+@click.option("--list", "list_only", is_flag=True, help="List the templates.")
+def new(name: str, template: str, output: str, list_only: bool):
+    """Create a new EoStudio project from a template.
 
-    creator = ProjectCreator()
-    project_path = creator.create(name=name, template=template, parent=path)
-    click.echo(f"Created project '{name}' at {project_path}")
+    The project goes to --output, or to a new directory called NAME or after the template.
+    For code projects (React, FastAPI, ...) see `EoStudio scaffold`.
+    """
+    import os
+
+    from eostudio.templates.samples import create_project_from_template, list_templates
+
+    if list_only:
+        for t in list_templates():
+            click.echo(f"  {t.name:18s}  {t.description}")
+        return
+    directory = output or name or template
+    if os.path.isdir(directory) and os.listdir(directory):
+        raise click.ClickException(f"{directory} exists and is not empty")
+    try:
+        project_file = create_project_from_template(template, directory)
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(f"Created {project_file}")
 
 
 @cli.command()
