@@ -212,6 +212,7 @@ class UMLEditor(tk.Frame):
             self._elements[tab].append(self._mk(t, ev.x, ev.y))
             self._sel = len(self._elements[tab]) - 1
             self._tool = None
+            self._doff = (0, 0)
             self._redraw(tab)
             self._show_props(tab)
             return
