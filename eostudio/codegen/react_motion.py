@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple
 
+from eostudio.codegen.markup import escape_markup
 from eostudio.core.animation.keyframe import EasingFunction
 from eostudio.core.animation.timeline import AnimationClip, AnimationTimeline
 from eostudio.core.animation.presets import AnimationPreset, PRESETS
@@ -103,7 +104,7 @@ class ReactMotionGenerator:
             path = "/" if i == 0 else f"/{self._kebab(screen.get('name', 'home'))}"
             imports.append(f"import {name} from './screens/{name}';")
             routes.append(f'          <Route path="{path}" element={{<PageTransition><{name} /></PageTransition>}} />')
-            nav_links.append(f'        <Link to="{path}">{screen.get("name", "Home")}</Link>')
+            nav_links.append(f'        <Link to="{path}">{escape_markup(screen.get("name", "Home"))}</Link>')
 
         return (
             "\n".join(imports)
@@ -366,7 +367,7 @@ class ReactMotionGenerator:
 
         for i, comp in enumerate(components):
             comp_type = comp.get("type", "div")
-            label = comp.get("label", comp.get("text", ""))
+            label = escape_markup(comp.get("label", comp.get("text", "")))
             preset = "fadeInUp"  # default
             delay = i * 0.1
 
@@ -395,7 +396,7 @@ class ReactMotionGenerator:
                 )
                 lines.append("      </AnimatedComponent>")
             elif comp_type == "Image":
-                src = comp.get("src", "")
+                src = escape_markup(comp.get("src", ""))
                 lines.append(f'      <AnimatedComponent preset="{preset}" delay={{{delay}}}>')
                 lines.append(f'        <img className={{styles.image}} src="{src}" alt="{label}" />')
                 lines.append("      </AnimatedComponent>")
@@ -579,7 +580,7 @@ class ReactMotionGenerator:
         ]
 
         for comp in components:
-            label = comp.get("label", comp.get("text", ""))
+            label = escape_markup(comp.get("label", comp.get("text", "")))
             comp_type = comp.get("type", "div")
             if comp_type == "Button":
                 lines.append(
