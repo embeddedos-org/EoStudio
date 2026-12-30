@@ -154,6 +154,9 @@ class CADEditor(tk.Frame):
         wx, wy = self._sketch.screen_to_world(event.x, event.y)
         wx, wy = self._sketch.snap_point(wx, wy)
         x0, y0 = self._draw_start
+        if (wx, wy) == (x0, y0):
+            self._draw_start = None
+            return
 
         if self._sketch_tool == "line":
             self._sketch.draw_line(x0, y0, wx, wy, color="#89b4fa")
