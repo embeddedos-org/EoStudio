@@ -279,4 +279,6 @@ renderScreen(currentScreen);
             player.interactions = InteractionManager.from_dict(data["interactions"])
         if "state_machine" in data:
             player.state_machine = StateMachine.from_dict(data["state_machine"])
+        if data.get("current_screen") in player.screens:
+            player._current_screen = data["current_screen"]
         return player
