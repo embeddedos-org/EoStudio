@@ -45,7 +45,7 @@ const board3dReady = import("./board3d.js")
   });
 import { Plotter, drawPlot, formatValue } from "./plot.js";
 import { ShareError, decodeShare, encodeShare, payloadFromHash, shareSupported, shareUrl } from "./share.js";
-import { PART_TYPES, autoPins, i2cBus, isIdent, nextPartId, partSettings, validateProfile } from "./hw.js";
+import { PART_TYPES, autoPins, i2cBus, isPartName, nextPartId, partSettings, validateProfile } from "./hw.js";
 import { EmulatedBoard, Mpu6050Device, Ssd1306Device } from "./emulator.js";
 import { cTargetsFor, generateEosC, C_TARGETS } from "./cgen.js";
 import { makeZip } from "./zip.js";
@@ -1631,9 +1631,9 @@ function renderHardware() {
       name.addEventListener("change", () => {
         const next = name.value.trim();
         if (next === part.id) return;
-        if (!isIdent(next) || hw.some((p) => p.id === next)) {
+        if (!isPartName(next) || hw.some((p) => p.id === next)) {
           name.setAttribute("aria-invalid", "true");
-          showErrors([`Part names are unique lowercase names like led2`]);
+          showErrors([`Part names are unique lowercase names like led2, without a double underscore`]);
           return;
         }
         renameRefs(state.project.blocks, "part", part.id, next);
