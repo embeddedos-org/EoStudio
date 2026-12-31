@@ -205,6 +205,7 @@ class GTKAppGenerator:
         for c in components:
             ct = c.get("type", "Container")
             lb = c.get("label", c.get("text", ""))
+            ch = c.get("children", [])
             if ct == "Button":
                 lines.append(f"{pad}gtk_box_append(GTK_BOX({parent}), gtk_button_new_with_label({self._c_str(lb)}));\n")
             elif ct == "Text":
@@ -215,6 +216,22 @@ class GTKAppGenerator:
                     f"{pad}    gtk_entry_set_placeholder_text(GTK_ENTRY(e), {self._c_str(lb)});\n"
                     f"{pad}    gtk_box_append(GTK_BOX({parent}), e);\n{pad}}}\n"
                 )
+            elif ct == "Card" or (ct == "Container" and ch):
+                # Each level is a C block; the depth in the name keeps the parent's box visible inside it.
+                bname = f"box_{indent}"
+                orient = "HORIZONTAL" if ct == "Container" and c.get("direction") == "row" else "VERTICAL"
+                lines.append(
+                    f"{pad}{{\n{pad}    GtkWidget *{bname} = gtk_box_new(GTK_ORIENTATION_{orient}, 8);\n"
+                    f"{self._c_widgets(ch or [{'type': 'Text', 'label': lb}], bname, indent + 1)}"
+                )
+                if ct == "Card":
+                    lines.append(
+                        f"{pad}    GtkWidget *frame = gtk_frame_new({self._c_str(lb)});\n"
+                        f"{pad}    gtk_frame_set_child(GTK_FRAME(frame), {bname});\n"
+                        f"{pad}    gtk_box_append(GTK_BOX({parent}), frame);\n{pad}}}\n"
+                    )
+                else:
+                    lines.append(f"{pad}    gtk_box_append(GTK_BOX({parent}), {bname});\n{pad}}}\n")
             else:
                 lines.append(f"{pad}gtk_box_append(GTK_BOX({parent}), gtk_label_new({self._c_str(lb)}));\n")
             idx += 1
