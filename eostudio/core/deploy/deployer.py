@@ -208,6 +208,9 @@ class Deployer:
             "permissions:\n  contents: read\n  pages: write\n  id-token: write\n\n"
             "jobs:\n"
             "  build-and-deploy:\n"
+            "    environment:\n"
+            "      name: github-pages\n"
+            "      url: ${{ steps.deployment.outputs.page_url }}\n"
             "    runs-on: ubuntu-latest\n"
             "    steps:\n"
             "      - uses: actions/checkout@v4\n"
@@ -217,6 +220,7 @@ class Deployer:
             "      - uses: actions/upload-pages-artifact@v3\n"
             f"        with:\n          path: ./{config.output_dir}\n"
             "      - uses: actions/deploy-pages@v4\n"
+            "        id: deployment\n"
         )
 
         return DeployResult(
