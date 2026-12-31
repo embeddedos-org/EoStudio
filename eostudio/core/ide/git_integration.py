@@ -64,7 +64,8 @@ class GitIntegration:
                 cmd,
                 cwd=self.workspace_path,
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",  # diff and blame print file contents as they are
                 timeout=120,
             )
         except FileNotFoundError:
