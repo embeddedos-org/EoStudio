@@ -206,10 +206,10 @@ class TestPrimitiveWinding(unittest.TestCase):
         self.assertGreater(n.z, 0)
 
     def test_cylinder_faces_point_outward(self) -> None:
-        self.assert_outward(create_cylinder(1.0, 2.0, segments=12), lambda c: Vec3(c.x, 0.0, c.z))
+        self.assert_outward(create_cylinder(1.0, 2.0, segments=12), lambda c: c)
 
     def test_cone_faces_point_outward(self) -> None:
-        self.assert_outward(create_cone(1.0, 3.0, segments=12), lambda c: Vec3(c.x, 0.0, c.z))
+        self.assert_outward(create_cone(1.0, 3.0, segments=12), lambda c: c)
 
     def test_sphere_faces_point_outward(self) -> None:
         self.assert_outward(create_sphere(1.0, segments=8, rings=6), lambda c: c)

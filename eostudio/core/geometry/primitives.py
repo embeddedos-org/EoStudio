@@ -248,6 +248,13 @@ def create_cylinder(radius: float = 1.0, height: float = 2.0, segments: int = 16
         d = ((i + 1) % segments) * 2
         faces.append(Face(a, c, d))
         faces.append(Face(a, b, c))
+    # End caps: a fan around a center vertex at the bottom and at the top.
+    bottom, top = len(vertices), len(vertices) + 1
+    vertices += [Vec3(0, -h2, 0), Vec3(0, h2, 0)]
+    for i in range(segments):
+        j = (i + 1) % segments
+        faces.append(Face(bottom, i * 2, j * 2))
+        faces.append(Face(top, j * 2 + 1, i * 2 + 1))
     return Mesh(name="Cylinder", vertices=vertices, faces=faces)
 
 
@@ -264,6 +271,11 @@ def create_cone(radius: float = 1.0, height: float = 2.0, segments: int = 16) ->
         a = 1 + i
         b = 1 + (i + 1) % segments
         faces.append(Face(tip_idx, b, a))
+    # Base: a fan around a center vertex.
+    base = len(vertices)
+    vertices.append(Vec3(0, -h2, 0))
+    for i in range(segments):
+        faces.append(Face(base, 1 + i, 1 + (i + 1) % segments))
     return Mesh(name="Cone", vertices=vertices, faces=faces)
 
 
