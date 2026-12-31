@@ -17,7 +17,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import click
 
@@ -277,6 +277,13 @@ def workspace_docs(file: str, output: Optional[str]) -> None:
 # ---------------------------------------------------------------------------
 
 
+class _OptionalChoice(click.Choice):
+    """A choice that takes an empty value as "not given", as ``--category "$VAR"`` passes for an unset variable."""
+
+    def convert(self, value: Any, param: Optional[click.Parameter], ctx: Optional[click.Context]) -> Any:
+        return None if value == "" else super().convert(value, param, ctx)
+
+
 @click.group("plugin")
 def plugin_group() -> None:
     """Plugin marketplace commands."""
@@ -285,7 +292,28 @@ def plugin_group() -> None:
 
 @plugin_group.command("search")
 @click.argument("query", default="")
-@click.option("--category", "-c", default=None, help="Category filter.")
+@click.option(
+    "--category",
+    "-c",
+    default=None,
+    # The values of PluginCategory. Listed here so that starting the CLI does not import the plugin package.
+    type=_OptionalChoice(
+        [
+            "ai",
+            "codegen",
+            "design",
+            "devtools",
+            "language",
+            "theme",
+            "integration",
+            "simulation",
+            "hardware",
+            "productivity",
+        ],
+        case_sensitive=False,
+    ),
+    help="Category filter.",
+)
 @click.option("--verified", is_flag=True, help="Verified plugins only.")
 def plugin_search(query: str, category: Optional[str], verified: bool) -> None:
     """Search the plugin marketplace."""
