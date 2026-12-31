@@ -1488,7 +1488,8 @@ class IDEEditor(tk.Frame):
             if r is None:
                 return
             if r:
-                self._active_tab = idx
+                if idx != self._active_tab:
+                    self._switch_tab(idx)
                 self.save()
         self._tabs.pop(idx)
         if not self._tabs:
@@ -1496,8 +1497,10 @@ class IDEEditor(tk.Frame):
             self._editor.delete("1.0", tk.END)
             self._show_welcome_tab()
         elif idx <= self._active_tab:
-            self._active_tab = max(0, self._active_tab - 1)
-            self._switch_tab(self._active_tab)
+            active = max(0, self._active_tab - 1)
+            # After closing the active tab the editor still holds the closed text, which belongs to no tab.
+            self._active_tab = -1 if idx == self._active_tab else active
+            self._switch_tab(active)
         self._refresh_tabs()
 
     def next_tab(self) -> None:
