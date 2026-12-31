@@ -583,6 +583,7 @@ def generate_django_models(schema: DatabaseSchema) -> str:
         "from django.db import models",
         "",
     ]
+    alternate_keys = {(t.name, c.name) for t in schema.tables for c in t.columns if not c.primary_key}
 
     for table in schema.tables:
         class_name = _pascal(table.name)
@@ -592,7 +593,7 @@ def generate_django_models(schema: DatabaseSchema) -> str:
         for col in table.columns:
             upper = col.type_str.upper().strip()
 
-            if col.primary_key and upper in ("SERIAL", "INTEGER", "INT"):
+            if col.primary_key and upper in ("SERIAL", "INTEGER", "INT") and not col.foreign_key:
                 lines.append(f"    {col.name} = models.AutoField(primary_key=True)")
                 continue
 
@@ -600,10 +601,18 @@ def generate_django_models(schema: DatabaseSchema) -> str:
                 ref_table, ref_col = col.foreign_key.split(".")
                 ref_model = _pascal(ref_table)
                 on_delete = "models.CASCADE"
+                one_to_one = col.primary_key or col.unique
+                options = ""
+                if (ref_table, ref_col) in alternate_keys:
+                    options += f', to_field="{ref_col}"'  # without it, Django refers to the primary key
+                if col.primary_key:
+                    options += ", primary_key=True"
+                elif col.nullable:
+                    options += ", null=True, blank=True"
                 lines.append(
-                    f"    {col.name} = models.ForeignKey("
+                    f"    {col.name} = models.{'OneToOneField' if one_to_one else 'ForeignKey'}("
                     f'"{ref_model}", on_delete={on_delete}, '
-                    f'db_column="{col.name}"' + (", null=True, blank=True" if col.nullable else "") + ")"
+                    f'db_column="{col.name}"{options})'
                 )
                 continue
 
