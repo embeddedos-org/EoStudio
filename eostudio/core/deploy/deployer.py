@@ -239,9 +239,13 @@ class Deployer:
             "  auto_start_machines = true\n"
         )
 
+        # fly.toml builds from the Dockerfile, which copies nginx.conf
+        docker_files = self._docker(config).files_generated
+        image_files = {name: docker_files[name] for name in ("Dockerfile", "nginx.conf", ".dockerignore")}
+
         return DeployResult(
             target="fly_io",
-            files_generated={"fly.toml": fly_toml},
+            files_generated={"fly.toml": fly_toml, **image_files},
             commands=["flyctl launch", "flyctl deploy"],
         )
 
