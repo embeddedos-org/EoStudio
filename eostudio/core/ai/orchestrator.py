@@ -455,7 +455,8 @@ class SelfHealingEngine:
         Args:
             code: Initial code to heal.
             language: Programming language.
-            test_command: Command to run to test the code.
+            test_command: Command to run to test the code. Required for languages
+                other than Python and JavaScript, which have no built-in check.
             on_iteration: Callback(iteration, error, fixed_code).
 
         Returns:
@@ -469,6 +470,15 @@ class SelfHealingEngine:
         errors_fixed: List[str] = []
         ext_map = {"python": ".py", "typescript": ".ts", "javascript": ".js", "rust": ".rs"}
         ext = ext_map.get(language, ".py")
+
+        if not test_command and language not in ("python", "javascript"):
+            return SelfHealResult(
+                success=False,
+                iterations=0,
+                final_code=code,
+                errors_fixed=[],
+                final_error=f"No syntax check available for {language}; pass a test_command",
+            )
 
         for i in range(self.MAX_ITERATIONS):
             # Write code to temp file
@@ -488,7 +498,7 @@ class SelfHealingEngine:
                     timeout=30,
                 )
             else:
-                if language in ("typescript", "javascript"):
+                if language == "javascript":
                     argv = ["node", "--check", tmp_path]
                 else:
                     argv = ["python3", "-m", "py_compile", tmp_path]
