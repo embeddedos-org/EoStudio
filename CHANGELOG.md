@@ -37,6 +37,10 @@
   has one statement per line, and runs the script as `__main__` so code under
   `if __name__ == "__main__":` is profiled too
   (`eostudio/core/devtools/profiler.py`).
+- **`EoStudio complete --line` reports a line that is not in the file**: a line
+  past the end stopped the command with an `IndexError` traceback, `--line 0`
+  completed at the end of the file, and a negative line counted from the end.
+  Each is now a usage error (`eostudio/cli/enhanced_commands.py`).
 - **Git blame names the author of every line**:
   `git blame --porcelain` prints a commit's `author` and `author-time` lines
   only the first time that commit appears in the output. `GitIntegration.blame()`
