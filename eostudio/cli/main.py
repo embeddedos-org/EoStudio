@@ -148,12 +148,34 @@ def simulate(model: str, duration: float, step: float, output: str):
 @click.option("--dialect", type=click.Choice(["sqlite", "postgresql", "mysql"]), default="sqlite", help="SQL dialect.")
 @click.option("--output", "-o", type=click.Path(), default=None)
 def dbgen(schema: str, dialect: str, output: str):
-    """Generate database schema and migrations from a spec."""
-    from eostudio.core.database.dbgen import DatabaseGenerator
+    """Generate SQL from a database schema (JSON) or an EoStudio project that has one.
 
-    gen = DatabaseGenerator(dialect=dialect)
-    result = gen.generate(schema, output=output)
-    click.echo(f"Generated {result.table_count} tables, {result.migration_count} migrations")
+    The SQL is printed unless --output names a file.
+    """
+    import json
+    from pathlib import Path
+
+    from eostudio.codegen.database import DatabaseSchema, generate_sql
+
+    try:
+        data = json.loads(Path(schema).read_text(encoding="utf-8"))
+        if isinstance(data, dict) and "tables" not in data:
+            # A project keeps its schema in the active scene, as `codegen` reads it.
+            data = data.get("scenes", {}).get(data.get("active_scene"), {}).get("database_schema")
+        model = DatabaseSchema.from_dict(data or {})
+    except KeyError as exc:
+        raise click.ClickException(f"{schema}: an entry has no {exc}") from exc
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise click.ClickException(f"{schema} is not a database schema: {exc}") from exc
+    if not model.tables:
+        raise click.ClickException(f"{schema} has no database tables")
+
+    sql = generate_sql(model, dialect=dialect)
+    if not output:
+        click.echo(sql)
+        return
+    Path(output).write_text(sql, encoding="utf-8")
+    click.echo(f"Generated {len(model.tables)} tables in {output}")
 
 
 @cli.command()
