@@ -434,7 +434,7 @@ class DesktopAppGenerator:
             cmds.append(
                 "#[tauri::command]\n"
                 f"fn get_{fn}_data() -> String {{\n"
-                f'    format!("{{\\"screen\\": \\"{n}\\", \\"ts\\": {{}}}}", '
+                f'    format!("{{{{\\"screen\\": \\"{n}\\", \\"ts\\": {{}}}}}}", '
                 "std::time::SystemTime::now()\n"
                 "        .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis())\n}"
             )
