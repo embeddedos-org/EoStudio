@@ -594,14 +594,20 @@ def docker(action: str, path: str, tag: str, container: str):
     if action == "ps":
         containers = mgr.list_containers()
         for c in containers:
-            click.echo(f"{c.id[:12]}  {c.name:30s}  {c.status}")
+            click.echo(f"{c.id[:12]}  {c.name:30s}  {c.state.value}")
     elif action == "images":
         images = mgr.list_images()
         for img in images:
-            click.echo(f"{img.id[:12]}  {img.tag:30s}  {img.size}")
+            image_id = img.id.removeprefix("sha256:")
+            click.echo(f"{image_id[:12]}  {', '.join(img.tags):30s}  {img.size}")
     elif action == "build":
-        result = mgr.build(path, tag=tag)
-        click.echo(f"Built image: {result.tag}")
+        if not tag:
+            click.echo("Error: --tag is required for build.", err=True)
+            raise SystemExit(1)
+        if not mgr.build(path, tag=tag):
+            click.echo(f"Error: docker build failed for {path}", err=True)
+            raise SystemExit(1)
+        click.echo(f"Built image: {tag}")
     elif action == "up":
         mgr.compose_up(path)
         click.echo("Services started.")
@@ -609,6 +615,9 @@ def docker(action: str, path: str, tag: str, container: str):
         mgr.compose_down(path)
         click.echo("Services stopped.")
     elif action == "logs":
+        if not container:
+            click.echo("Error: --container is required for logs.", err=True)
+            raise SystemExit(1)
         logs = mgr.logs(container)
         click.echo(logs)
 
