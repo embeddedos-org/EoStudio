@@ -331,7 +331,9 @@ def _build_default_tools(workspace: str) -> ToolRegistry:
                 },
             },
             handler=lambda directory=".", pattern="*": [
-                str(p.relative_to(ws)) for p in (ws / directory).rglob(pattern) if p.is_file() and ".git" not in str(p)
+                str(p.relative_to(ws))
+                for p in (ws / directory).rglob(pattern)
+                if p.is_file() and ".git" not in p.relative_to(ws).parts
             ][:50],
         )
     )
