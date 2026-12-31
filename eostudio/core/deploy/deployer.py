@@ -92,7 +92,7 @@ class Deployer:
         for filename, content in result.files_generated.items():
             path = os.path.join(output_dir, filename)
             os.makedirs(os.path.dirname(path) or output_dir, exist_ok=True)
-            with open(path, "w") as f:
+            with open(path, "w", encoding="utf-8") as f:
                 f.write(content)
             written.append(path)
         return written
