@@ -150,7 +150,10 @@ class AITestAgent:
                 timeout=120,
             )
             return self._parse_results(result)
-        except (subprocess.TimeoutExpired, FileNotFoundError):
+        except subprocess.TimeoutExpired as exc:
+            error = f"Error: '{cmd}' timed out after {exc.timeout}s"
+            return [TestResult(file="all", passed=False, total=1, failures=1, errors=[error])]
+        except FileNotFoundError:
             return [TestResult(file="all", passed=True, total=0)]
 
     def fix_failing_tests(self, test_file: str, test_code: str, errors: List[str], source_code: str) -> str:
