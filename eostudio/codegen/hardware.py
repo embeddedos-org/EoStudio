@@ -8,6 +8,7 @@ CMakeLists.txt, HAL peripheral drivers, device trees, and startup assembly.
 
 from __future__ import annotations
 
+import re
 import textwrap
 from typing import Any, Dict, List, Optional
 
@@ -68,7 +69,7 @@ class FirmwareGenerator:
             fn = _dispatch.get(pt)
             if fn:
                 files[f"drivers/{pn}.c"] = fn(p)
-                files[f"drivers/{pn}.h"] = self._gen_driver_header(pn, pt)
+                files[f"drivers/{pn}.h"] = self._gen_driver_header(pn, files[f"drivers/{pn}.c"])
 
         tgt = {
             "eos": self._gen_eos,
@@ -162,9 +163,13 @@ class FirmwareGenerator:
             ```
         """)
 
-    def _gen_driver_header(self, name: str, ptype: str) -> str:
+    def _gen_driver_header(self, name: str, source: str) -> str:
+        """Return the header for a driver: the types and functions *source* defines."""
         g = f"DRV_{name.upper()}_H"
-        return f"#ifndef {g}\n#define {g}\n#include <stdint.h>\nvoid {name}_init(uint32_t cfg);\n#endif\n"
+        types = re.findall(r"^typedef .*;$", source, re.M)
+        functions = re.findall(r"^((?:void|int|uint\d+_t) .*?\)) +\{", source, re.M)
+        declarations = "\n".join(types + [f"{f};" for f in functions])
+        return f"#ifndef {g}\n#define {g}\n#include <stdint.h>\n{declarations}\n#endif\n"
 
     # ------------------------------------------------------------------
     # EoS target
