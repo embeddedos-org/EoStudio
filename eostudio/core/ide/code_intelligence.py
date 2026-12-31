@@ -756,8 +756,9 @@ class PerformanceProfiler:
         hotspots: List[Dict[str, Any]] = []
         for line in output.splitlines():
             # Pattern: ncalls tottime percall cumtime percall filename:lineno(function)
+            # ncalls is "total/primitive" for a recursive function.
             m = re.match(
-                r"\s*(\d+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+(.+):(\d+)\((.+)\)",
+                r"\s*(\d+)(?:/\d+)?\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+(.+):(\d+)\((.+)\)",
                 line,
             )
             if m:
