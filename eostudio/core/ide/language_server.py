@@ -14,7 +14,9 @@ import subprocess
 import threading
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
+from urllib.parse import unquote
 
 logger = logging.getLogger(__name__)
 
@@ -609,22 +611,16 @@ class LanguageServer:
 
     @staticmethod
     def _path_to_uri(path: str) -> str:
-        """Convert a filesystem path to a ``file://`` URI."""
-        abspath = os.path.abspath(path)
-        # On Windows, drive letters need special handling
-        if os.name == "nt":
-            abspath = abspath.replace("\\", "/")
-            if abspath[0] != "/":
-                abspath = "/" + abspath
-        return "file://" + abspath
+        """Convert a filesystem path to a percent-encoded ``file://`` URI."""
+        return Path(os.path.abspath(path)).as_uri()
 
     @staticmethod
     def uri_to_path(uri: str) -> str:
         """Convert a ``file://`` URI back to a filesystem path."""
         if uri.startswith("file:///") and os.name == "nt":
-            return uri[8:].replace("/", "\\")
+            return unquote(uri[8:]).replace("/", "\\")
         if uri.startswith("file://"):
-            return uri[7:]
+            return unquote(uri[7:])
         return uri
 
 
