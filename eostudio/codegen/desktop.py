@@ -125,7 +125,29 @@ class DesktopAppGenerator:
             "qt": self._generate_qt,
             "compose_desktop": self._generate_compose_desktop,
         }
-        return dispatch[self._target](screens, app_name)
+        return dispatch[self._target](self._with_list_items(screens), app_name)
+
+    @classmethod
+    def _with_list_items(cls, nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Copy a tree of screens or components, taking the ``items`` of a List from its children."""
+        result = []
+        for node in nodes:
+            node = {
+                k: cls._with_list_items(v) if k in ("components", "children", "tabs") and isinstance(v, list) else v
+                for k, v in node.items()
+            }
+            if node.get("type") == "List" and "items" not in node and node.get("children"):
+                node["items"] = [cls._first_label(child) for child in node["children"]]
+            result.append(node)
+        return result
+
+    @classmethod
+    def _first_label(cls, component: Dict[str, Any]) -> str:
+        """Return the label of *component*, or the first one found among its children."""
+        label = component.get("label", component.get("text", ""))
+        for child in component.get("children", []):
+            label = label or cls._first_label(child)
+        return label
 
     def _map_component(self, component_dict: Dict[str, Any], target: str) -> str:
         """Map a UI component type to its platform widget name."""
