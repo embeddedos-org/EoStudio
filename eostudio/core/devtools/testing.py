@@ -249,8 +249,7 @@ class TestRunner:
         if fw in (TestFramework.PYTEST, TestFramework.JEST):
             cmd.append(file_path)
         elif fw == TestFramework.CARGO_TEST:
-            module = Path(file_path).stem
-            cmd.append(module)
+            cmd.extend(self._cargo_file_args(Path(file_path)))
         elif fw == TestFramework.GO_TEST:
             cmd.append(f"./{Path(file_path).parent}")
         elif fw == TestFramework.JUNIT:
@@ -261,6 +260,24 @@ class TestRunner:
         elif fw == TestFramework.SWIFT_TEST:
             cmd.append(Path(file_path).stem)
         return self._run_and_parse(cmd, suite_name=file_path)
+
+    def _cargo_file_args(self, path: Path) -> list[str]:
+        """Select the tests of one Rust file.
+
+        A plain argument filters by test name. Names have the module path in
+        them, but never the name of an integration test, "lib" or "main".
+        """
+        if path.is_absolute() and path.resolve().is_relative_to(self.workspace):
+            path = path.resolve().relative_to(self.workspace)
+        parts = path.parts
+        if "tests" in parts[:-1] and "src" not in parts:
+            # tests/api.rs and tests/api/main.rs are both the integration test "api".
+            return ["--test", Path(parts[parts.index("tests") + 1]).stem]
+        if path.name == "lib.rs":
+            return ["--lib"]
+        if path.name == "main.rs":
+            return ["--bins"]
+        return [path.parent.name if path.name == "mod.rs" else path.stem]
 
     def run_test(self, test_name: str) -> TestSuite:
         """Run a single test by name or pattern."""
