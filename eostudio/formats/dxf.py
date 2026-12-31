@@ -7,6 +7,7 @@ DXF R12-compatible format with HEADER and ENTITIES sections.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any, Dict, List
 
 
@@ -166,6 +167,23 @@ def export_dxf(entities: List[Dict[str, Any]], filepath: str) -> None:
         fh.write("\n".join(lines))
 
 
+def _decode_dxf(data: bytes) -> str:
+    """Decode a DXF file: UTF-8 if it is valid, else the drawing's code page.
+
+    Files older than AutoCAD 2007 store text in the Windows code page that the
+    ``$DWGCODEPAGE`` header variable names, for example ``ANSI_1252``.
+    """
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        pass
+    match = re.search(rb"\$DWGCODEPAGE\s+3\s+ANSI_(\d+)", data, re.IGNORECASE)
+    try:
+        return data.decode(f"cp{match.group(1).decode()}" if match else "cp1252", errors="replace")
+    except LookupError:
+        return data.decode("cp1252", errors="replace")
+
+
 def import_dxf(filepath: str) -> List[Dict[str, Any]]:
     """Import entities from a minimal DXF file.
 
@@ -178,8 +196,8 @@ def import_dxf(filepath: str) -> List[Dict[str, Any]]:
     Returns:
         A list of entity dictionaries.
     """
-    with open(filepath, "r", encoding="utf-8") as fh:
-        raw_lines = [line.strip() for line in fh.readlines()]
+    with open(filepath, "rb") as fh:
+        raw_lines = [line.strip() for line in re.split(r"\r\n|\r|\n", _decode_dxf(fh.read()))]
 
     entities: List[Dict[str, Any]] = []
     in_entities = False
