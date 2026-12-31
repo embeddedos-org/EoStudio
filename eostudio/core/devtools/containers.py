@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from dataclasses import dataclass, field
 from enum import Enum
@@ -62,7 +63,7 @@ class ContainerManager:
 
     def __init__(self, docker_host: str = "unix:///var/run/docker.sock") -> None:
         self.docker_host = docker_host
-        self._env = {"DOCKER_HOST": docker_host}
+        self._env = {**os.environ, "DOCKER_HOST": docker_host}
 
     def _run(self, args: List[str], capture: bool = True) -> subprocess.CompletedProcess:
         """Execute a docker CLI command."""
