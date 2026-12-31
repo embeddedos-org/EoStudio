@@ -119,6 +119,8 @@ class DesignSystem:
             "light_theme": self.light_theme.to_dict() if self.light_theme else None,
             "dark_theme": self.dark_theme.to_dict() if self.dark_theme else None,
             "component_variants": {k: v.to_dict() for k, v in self.component_variants.items()},
+            "global_responsive": self.global_responsive.to_dict(),
+            "custom_fonts": list(self.custom_fonts),
         }
 
     def save_json(self, path: str) -> None:
@@ -135,5 +137,14 @@ class DesignSystem:
             description=data.get("description", ""),
             active_theme=data.get("active_theme", "light"),
         )
-        # Tokens would be loaded from dicts — simplified here
+        # A part the file does not have keeps its default.
+        if data.get("light_theme"):
+            ds.light_theme = DesignTokenSet.from_dict(data["light_theme"])
+        if data.get("dark_theme"):
+            ds.dark_theme = DesignTokenSet.from_dict(data["dark_theme"])
+        if "component_variants" in data:
+            ds.component_variants = {k: VariantSet.from_dict(v) for k, v in data["component_variants"].items()}
+        if "global_responsive" in data:
+            ds.global_responsive = ResponsiveConfig.from_dict(data["global_responsive"])
+        ds.custom_fonts = list(data.get("custom_fonts", []))
         return ds

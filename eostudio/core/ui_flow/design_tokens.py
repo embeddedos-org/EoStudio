@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -19,6 +19,8 @@ class DesignToken:
 
     def to_dict(self) -> Dict[str, Any]:
         d: Dict[str, Any] = {"name": self.name, "value": self.value, "category": self.category}
+        # What a subclass adds, such as a color's opacity or a font's size.
+        d.update({f.name: getattr(self, f.name) for f in fields(self) if f.name not in _BASE_TOKEN_FIELDS})
         if self.description:
             d["description"] = self.description
         if self.alias_of:
@@ -32,6 +34,9 @@ class DesignToken:
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "DesignToken":
         return cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})
+
+
+_BASE_TOKEN_FIELDS = {f.name for f in fields(DesignToken)}
 
 
 @dataclass
@@ -147,6 +152,15 @@ class DesignTokenSet:
             "description": self.description,
             "tokens": [t.to_dict() for t in self.tokens],
         }
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "DesignTokenSet":
+        types = {t.category: t for t in (ColorToken, TypographyToken, SpacingToken, ShadowToken)}
+        return cls(
+            name=data.get("name", "Default"),
+            description=data.get("description", ""),
+            tokens=[types.get(t.get("category", ""), DesignToken).from_dict(t) for t in data.get("tokens", [])],
+        )
 
     def to_style_dictionary(self) -> Dict[str, Any]:
         """Export in Style Dictionary format for integration with external tools."""
