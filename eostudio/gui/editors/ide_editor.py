@@ -2201,12 +2201,17 @@ class IDEEditor(tk.Frame):
         self._bg = self._theme["bg"]
         self._fg = self._theme["fg"]
         self.config(bg=self._bg)
+        active = self._active_tab
+        if 0 <= active < len(self._tabs):
+            self._tabs[active].content = self._editor.get("1.0", tk.END)
+        # The rebuilt editor is empty: with no active tab, _switch_tab() does not store that emptiness.
+        self._active_tab = -1
         for widget in self.winfo_children():
             widget.destroy()
         self._build_ui()
         self._bind_shortcuts()
         if self._tabs:
-            self._switch_tab(self._active_tab)
+            self._switch_tab(active)
         else:
             self._show_welcome_tab()
 
