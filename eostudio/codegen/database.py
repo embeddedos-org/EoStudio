@@ -302,7 +302,11 @@ def generate_sql(schema: DatabaseSchema, dialect: str = "sqlite") -> str:
                 if col.unique:
                     parts.append("UNIQUE")
                 if col.default is not None:
-                    parts.append(f"DEFAULT {col.default}")
+                    default = str(col.default).strip()
+                    # SQLite takes a function call as a default only in parentheses.
+                    if dialect == "sqlite" and "(" in default and default[0] not in "('\"":
+                        default = f"({default})"
+                    parts.append(f"DEFAULT {default}")
 
             col_defs.append(" ".join(parts))
 
