@@ -914,6 +914,17 @@ function cleanDate(value, fallback) {
   return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : fallback;
 }
 
+// In code mode the blocks are what "Blocks" goes back to, so they are kept. They
+// do not run then: ones this version cannot read must not stop the file opening.
+function readBlocks(raw, mode) {
+  try {
+    return sanitizeBlocks(raw);
+  } catch (err) {
+    if (mode === "blocks") throw err;
+    return [];
+  }
+}
+
 // Reads a parsed .EoStudio object. Only files carrying launchpad metadata
 // are accepted; a desktop project without it is reported, not guessed at.
 export function fromEoStudio(data) {
@@ -943,7 +954,7 @@ export function fromEoStudio(data) {
     board: lp.board,
     profile,
     mode,
-    blocks: mode === "blocks" ? sanitizeBlocks(lp.blocks ?? []) : [],
+    blocks: readBlocks(lp.blocks ?? [], mode),
     hardware: sanitizeHardware(data.components ?? []),
     models: sanitizeModels(lp.models ?? []),
     code: mode === "code" ? code : "",
