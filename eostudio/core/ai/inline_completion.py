@@ -293,13 +293,20 @@ class InlineCompletionEngine:
     def _post_process(self, text: str, ctx: CompletionContext) -> str:
         """Clean up the raw model output."""
         # Strip markdown code fences
-        text = re.sub(r"^```[a-zA-Z]*\n?", "", text.strip())
-        text = re.sub(r"\n?```$", "", text.strip())
+        text = re.sub(r"^\s*```[a-zA-Z]*\n?", "", text)
+        text = re.sub(r"\n?```\s*$", "", text)
 
         # Remove any repetition of the prefix
         prefix_tail = ctx.prefix[-50:].strip()
-        if text.startswith(prefix_tail):
-            text = text[len(prefix_tail) :]
+        if text.lstrip().startswith(prefix_tail):
+            text = text.lstrip()[len(prefix_tail) :]
+
+        # Keep the whitespace the code needs, but not what is already before the cursor
+        current_line = ctx.prefix.rsplit("\n", 1)[-1]
+        if not current_line.strip():
+            text = text.lstrip("\r\n").removeprefix(current_line)
+        elif current_line[-1].isspace():
+            text = text.lstrip(" \t")
 
         # Trim to reasonable length
         lines = text.split("\n")
@@ -307,7 +314,7 @@ class InlineCompletionEngine:
             lines = lines[:20]
         text = "\n".join(lines)
 
-        return text.strip()
+        return text.rstrip()
 
 
 # ------------------------------------------------------------------
