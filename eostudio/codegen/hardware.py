@@ -138,17 +138,25 @@ class FirmwareGenerator:
         return "\n".join(L)
 
     def _gen_main_c(self, app_name: str) -> str:
-        return textwrap.dedent(f"""\
-            /* {app_name} — main entry  Board: {self.name}  Target: {self.target} */
-            #include "board.h"
-            #include <stdint.h>
-            int main(void) {{
-                SystemInit();
-                BSP_Init();
-                while (1) {{ /* application code */ }}
-                return 0;
-            }}
-        """)
+        # Functions the other generated sources of each target define.
+        startup = {
+            "eos": ("eos_app_init",),
+            "baremetal": ("SystemInit", "BSP_Init"),
+            "freertos": ("freertos_app_init",),
+        }.get(self.target, ())
+        lines = [
+            f"/* {app_name} — main entry  Board: {self.name}  Target: {self.target} */",
+            '#include "board.h"',
+            "#include <stdint.h>",
+            *(f"void {fn}(void);" for fn in startup),
+            "int main(void) {",
+            *(f"    {fn}();" for fn in startup),
+            "    while (1) { /* application code */ }",
+            "    return 0;",
+            "}",
+            "",
+        ]
+        return "\n".join(lines)
 
     def _gen_readme(self, app_name: str) -> str:
         return textwrap.dedent(f"""\
