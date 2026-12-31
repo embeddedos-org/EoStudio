@@ -517,6 +517,7 @@ class TerminalDashboard:
                 text=True,
                 cwd=str(self._workspace),
                 timeout=5,
+                check=True,
             )
             lines_raw = result.stdout.strip().splitlines()
             branch_line = lines_raw[0] if lines_raw else "## unknown"
@@ -725,6 +726,7 @@ class WebDashboard:
                 text=True,
                 cwd=workspace,
                 timeout=5,
+                check=True,
             )
             git_lines = result.stdout.strip().splitlines()
             branch = git_lines[0].replace("## ", "").split("...")[0] if git_lines else "unknown"
