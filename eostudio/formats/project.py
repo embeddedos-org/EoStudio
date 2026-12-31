@@ -127,9 +127,12 @@ class EoStudioProject:
             filepath: Destination path (will be created/overwritten).
         """
         self.modified = datetime.now(timezone.utc).isoformat()
+        # Serialise first: opening the file empties it, so data that cannot be
+        # written as JSON must fail before that.
+        text = json.dumps(self.to_dict(), indent=2, ensure_ascii=False)
         os.makedirs(os.path.dirname(filepath) or ".", exist_ok=True)
         with open(filepath, "w", encoding="utf-8") as fh:
-            json.dump(self.to_dict(), fh, indent=2, ensure_ascii=False)
+            fh.write(text)
 
     @classmethod
     def load(cls, filepath: str) -> EoStudioProject:
