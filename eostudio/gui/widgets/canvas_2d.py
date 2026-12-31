@@ -21,6 +21,8 @@ if not _TKINTER_OK:
 GUI_AVAILABLE = True
 
 
+import math
+
 try:
     import tkinter as tk
 except ImportError:
@@ -171,31 +173,43 @@ class Canvas2D(tk.Canvas):
     # Grid & rulers
     # ------------------------------------------------------------------
 
+    def _grid_lines(self, pan: float, length: int) -> List[Tuple[float, float, bool]]:
+        """Visible grid lines of one axis as (screen position, world position, has a ruler label)."""
+        step = float(self._grid_size)
+        while step * self._zoom < 5:
+            step *= 2  # keep lines at least 5 pixels apart, still on snap points
+        first = math.ceil(-pan / step)
+        last = math.ceil((length / self._zoom - pan) / step)
+        return [((i * step + pan) * self._zoom, i * step, i % 5 == 0) for i in range(first, last)]
+
     def _redraw_grid(self) -> None:
         self.delete("grid")
         self.delete("ruler")
         w = self.winfo_width() or 800
         h = self.winfo_height() or 600
-        step = max(5, int(self._grid_size * self._zoom))
+        columns = self._grid_lines(self._pan_x, w)
+        rows = self._grid_lines(self._pan_y, h)
 
-        for x in range(0, w, step):
+        for x, _, _ in columns:
             self.create_line(x, 0, x, h, fill="#313244", tags=("grid",))
-        for y in range(0, h, step):
+        for y, _, _ in rows:
             self.create_line(0, y, w, y, fill="#313244", tags=("grid",))
 
         ruler_h = 20
         self.create_rectangle(0, 0, w, ruler_h, fill="#181825", outline="", tags=("ruler",))
         self.create_rectangle(0, 0, ruler_h, h, fill="#181825", outline="", tags=("ruler",))
 
-        for x in range(0, w, step * 5):
-            world_x = x / self._zoom - self._pan_x
+        for x, world_x, labelled in columns:
+            if not labelled:
+                continue
             self.create_line(x, 0, x, ruler_h, fill="#585b70", tags=("ruler",))
             self.create_text(
                 x + 2, 10, text=f"{world_x:.0f}", fill="#585b70", font=("Consolas", 7), anchor=tk.W, tags=("ruler",)
             )
 
-        for y in range(0, h, step * 5):
-            world_y = y / self._zoom - self._pan_y
+        for y, world_y, labelled in rows:
+            if not labelled:
+                continue
             self.create_line(0, y, ruler_h, y, fill="#585b70", tags=("ruler",))
             self.create_text(
                 10, y + 2, text=f"{world_y:.0f}", fill="#585b70", font=("Consolas", 7), anchor=tk.N, tags=("ruler",)
