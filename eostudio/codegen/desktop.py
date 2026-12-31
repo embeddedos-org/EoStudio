@@ -149,6 +149,13 @@ class DesktopAppGenerator:
             "package.json": self._electron_package_json(app_name),
         }
 
+    # A 16x16 blue square. The generators return text, so the PNG cannot be a file of its own.
+    TRAY_ICON = (
+        "data:image/png;base64,"
+        "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAHUlEQVR42m"
+        "NgoAZQTX79nxw8asCoAaMGUNsASgAAmNjfWNREX9UAAAAASUVORK5CYII="
+    )
+
     def _electron_main_js(self, screens: List[Dict[str, Any]], app_name: str) -> str:
         menu = []
         for s in screens:
@@ -166,7 +173,7 @@ class DesktopAppGenerator:
                 "  });"
             )
         return (
-            "const { app, BrowserWindow, Menu, Tray, ipcMain } = require('electron');\n"
+            "const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage } = require('electron');\n"
             "const path = require('path');\n\n"
             "let mainWindow = null;\nlet tray = null;\n\n"
             "function createWindow() {\n"
@@ -192,7 +199,7 @@ class DesktopAppGenerator:
             "    ]},\n  ];\n"
             "  Menu.setApplicationMenu(Menu.buildFromTemplate(template));\n}\n\n"
             "function createTray() {\n"
-            "  tray = new Tray(path.join(__dirname, 'icon.png'));\n"
+            f"  tray = new Tray(nativeImage.createFromDataURL('{self.TRAY_ICON}'));\n"
             f"  tray.setToolTip('{app_name}');\n"
             "  tray.on('click', () => {\n"
             "    if (mainWindow) mainWindow.isVisible() ? mainWindow.hide() : mainWindow.show();\n"
