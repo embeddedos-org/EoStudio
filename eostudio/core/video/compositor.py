@@ -256,7 +256,11 @@ class VideoCompositor:
         for layer in self.layers:
             if not layer.visible:
                 continue
-            if time < layer.start_time or time > layer.end_time:
+            # end_time is exclusive, so a layer that starts there does not share
+            # a frame with this one. A layer that lasts to the end of the
+            # composition stays on at time == duration.
+            ends_with_composition = time == layer.end_time >= self.duration
+            if time < layer.start_time or (time >= layer.end_time and not ends_with_composition):
                 continue
             transform = layer.evaluate_transform(time - layer.start_time)
             frame_layers.append(
