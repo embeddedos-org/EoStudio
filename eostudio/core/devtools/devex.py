@@ -122,14 +122,16 @@ class GitSupercharger:
 
     def status(self) -> Dict[str, Any]:
         """Get comprehensive git status."""
-        result = self._run("status", "--porcelain=v2", "--branch")
+        # -z ends each record with NUL and leaves file names unquoted.
+        result = self._run("status", "--porcelain=v2", "--branch", "-z")
         staged: List[str] = []
         unstaged: List[str] = []
         untracked: List[str] = []
         branch = "unknown"
         ahead = behind = 0
 
-        for line in result.stdout.splitlines():
+        records = iter(result.stdout.split("\0"))
+        for line in records:
             if line.startswith("# branch.head"):
                 branch = line.split()[-1]
             elif line.startswith("# branch.ab"):
@@ -141,13 +143,22 @@ class GitSupercharger:
                         behind = int(p[1:])
             elif line.startswith("1 ") or line.startswith("2 "):
                 xy = line[2:4]
-                fname = line.split("\t")[-1]
+                if line.startswith("1 "):
+                    fname = line.split(" ", 8)[-1]
+                else:
+                    # A rename or copy has a score field before the new name;
+                    # the old name is the next record.
+                    fname = line.split(" ", 9)[-1]
+                    next(records, None)
                 if xy[0] != ".":
                     staged.append(fname)
                 if xy[1] != ".":
                     unstaged.append(fname)
-            elif line.startswith("?"):
-                untracked.append(line.split("\t")[-1])
+            elif line.startswith("u "):
+                # Unmerged: a conflict still to be resolved in the work tree.
+                unstaged.append(line.split(" ", 10)[-1])
+            elif line.startswith("? "):
+                untracked.append(line[2:])
 
         return {
             "branch": branch,
