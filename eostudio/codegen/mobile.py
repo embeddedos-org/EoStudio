@@ -279,7 +279,7 @@ class MobileAppGenerator:
                     f"{pad}  ),\n"
                     f"{pad}),\n"
                 )
-            elif ctype == "Container" and children:
+            elif children:
                 direction = comp.get("direction", "column")
                 widget = "Row" if direction == "row" else "Column"
                 child_body = self._flutter_widgets(children, indent + 2)
@@ -471,7 +471,7 @@ class MobileAppGenerator:
                 lines.append(f"{pad}<View style={{styles.card}}>\n{child_body}{pad}</View>\n")
             elif ctype == "Switch":
                 lines.append(f"{pad}<Switch value={{false}} onValueChange={{() => {{}}}} />\n")
-            elif ctype == "Container" and children:
+            elif children:
                 child_body = self._rn_components(children, indent + 2)
                 lines.append(f"{pad}<View>\n{child_body}{pad}</View>\n")
             else:
@@ -662,7 +662,7 @@ class MobileAppGenerator:
                     f'{pad}    android:scaleType="centerCrop"\n'
                     f'{pad}    android:layout_marginBottom="12dp" />\n\n'
                 )
-            elif ctype == "Card" or (ctype == "Container" and children):
+            elif ctype == "Card" or children:
                 child_body = self._kotlin_xml_widgets(children, indent + 4)
                 lines.append(
                     f"{pad}<LinearLayout\n"
@@ -827,7 +827,7 @@ class MobileAppGenerator:
                 lines.append(f"{pad}GroupBox {{\n{child_body}{pad}}}\n")
             elif ctype == "Switch":
                 lines.append(f'{pad}Toggle("{label}", isOn: .constant(false))\n')
-            elif ctype == "Container" and children:
+            elif children:
                 direction = comp.get("direction", "column")
                 stack = "HStack" if direction == "row" else "VStack"
                 child_body = self._swift_views(children, indent + 4)

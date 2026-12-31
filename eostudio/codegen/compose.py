@@ -187,7 +187,7 @@ class ComposeGenerator:
                     f"{pad}    }}\n"
                     f"{pad}}}\n"
                 )
-            elif ctype == "Container" and children:
+            elif children:
                 direction = comp.get("direction", "column")
                 wrapper = "Row" if direction == "row" else "Column"
                 arr = "horizontalArrangement" if direction == "row" else "verticalArrangement"

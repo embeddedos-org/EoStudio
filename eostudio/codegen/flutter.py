@@ -188,7 +188,7 @@ class FlutterGenerator:
                     f"{pad}  ),\n"
                     f"{pad}),\n"
                 )
-            elif ctype == "Container" and children:
+            elif children:
                 direction = comp.get("direction", "column")
                 widget = "Row" if direction == "row" else "Column"
                 child_body = self._render_widgets(children, indent + 2)
