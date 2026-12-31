@@ -402,6 +402,37 @@ export function checkHardware(hardware, profile, extraPins = new Map()) {
   return errors;
 }
 
+// RP2040 and RP2350: GPIO 0-31 share eight PWM slices, and the pins of a slice
+// have one frequency. Null for other chips and pins.
+function pwmSlice(profile, pin) {
+  const id = profile.pins[pin]?.id;
+  return /^RP2(040|350)/.test(profile.chip) && Number.isInteger(id) && id < 32 ? (id >> 1) & 7 : null;
+}
+
+// The PWM frequency the generated program sets for a part's pin, or null if it
+// uses none. A buzzer changes its frequency with every tone.
+function pwmFreq(type, role, profile, pin) {
+  if (type === "servo") return 50;
+  if (type === "buzzer") return "tone";
+  if (type === "pwm_out" || (type === "motor" && role === "speed")) return 1000;
+  return type === "led" && pinHas(profile, pin, "pwm") ? 1000 : null;
+}
+
+// Whether `pin` can run PWM for this part next to the parts already placed.
+// Pins 16 apart are the same output of a slice, so they never can.
+function pwmFits(type, role, profile, pin, hardware) {
+  const freq = pwmFreq(type, role, profile, pin);
+  const slice = pwmSlice(profile, pin);
+  if (freq === null || slice === null) return true;
+  return !hardware.some((p) =>
+    PART_TYPES[p.type].pins.some(({ role: r }) => {
+      const f = pwmFreq(p.type, r, profile, p.pins[r]);
+      if (f === null || pwmSlice(profile, p.pins[r]) !== slice) return false;
+      return f !== freq || f === "tone" || (profile.pins[p.pins[r]].id - profile.pins[pin].id) % 2 === 0;
+    }),
+  );
+}
+
 // Suggests free pins for a new part, or null when the board has none left.
 export function autoPins(type, profile, hardware, extraUsed = []) {
   if (PART_TYPES[type].bus?.kind === "i2c") return autoI2cPins(profile, hardware, extraUsed);
@@ -413,7 +444,10 @@ export function autoPins(type, profile, hardware, extraUsed = []) {
     // Prefer, in order: pins that do only what is needed (so ADC pins stay
     // free for sensors) and are not strapping pins; then either; then any.
     const avoid = new Set(profile.avoid || []);
-    const free = pinsWith(profile, cap).filter((p) => !used.has(p) && p !== profile.led && !(type === "button" && profile.pins[p].noPull));
+    const able = pinsWith(profile, cap).filter((p) => !used.has(p) && p !== profile.led && !(type === "button" && profile.pins[p].noPull));
+    // A pin whose PWM would disturb another part is the last resort.
+    const fits = able.filter((p) => pwmFits(type, role, profile, p, hardware));
+    const free = fits.length ? fits : able;
     const plain = free.filter((p) => !(cap !== "adc" && pinHas(profile, p, "adc")));
     const pick = plain.find((p) => !avoid.has(p)) ?? free.find((p) => !avoid.has(p)) ?? plain[0] ?? free[0];
     if (!pick) return null;
