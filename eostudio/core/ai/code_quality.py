@@ -326,8 +326,8 @@ class CodeQualityChecker:
     def _fix_implicit_any_returns(self, code: str) -> str:
         """Add explicit return type annotations to exported functions missing them."""
         # Fix: export function foo(args) { -> export function foo(args): JSX.Element {
-        # Only for simple React component cases
-        pattern = r"(export\s+(?:default\s+)?function\s+\w+\([^)]*\))\s*\{"
+        # Only for simple React component cases: a component's name starts with a capital letter
+        pattern = r"(export\s+(?:default\s+)?function\s+[A-Z]\w*\([^)]*\))\s*\{"
 
         def add_return_type(m: re.Match) -> str:
             sig = m.group(1)
