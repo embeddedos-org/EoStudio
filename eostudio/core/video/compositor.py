@@ -279,13 +279,9 @@ class VideoCompositor:
 
     def render_all_frames(self) -> List[Dict[str, Any]]:
         """Render all frames for the composition."""
-        frames = []
-        dt = 1.0 / self.fps
-        t = 0.0
-        while t <= self.duration:
-            frames.append(self.render_frame(t))
-            t += dt
-        return frames
+        # Each time comes from the frame number: adding 1/fps up drifts, and
+        # the frame at t == duration would already belong to the next second.
+        return [self.render_frame(i / self.fps) for i in range(round(self.duration * self.fps))]
 
     def generate_ffmpeg_command(self, output_path: str, frame_dir: str = "./frames") -> str:
         """Generate ffmpeg command for rendering frames to video."""
