@@ -496,6 +496,8 @@ def lint(path: str, fix: bool):
 @click.option("--auth", default=None, help="Bearer token for Authorization header.")
 def api(method: str, url: str, data: str, header: tuple, auth: str):
     """Send an HTTP request (REST API client)."""
+    import json
+
     from eostudio.core.devtools.api_client import (
         APIClient,
         APIRequest,
@@ -511,7 +513,7 @@ def api(method: str, url: str, data: str, header: tuple, auth: str):
 
     auth_config = None
     if auth:
-        auth_config = AuthConfig(type=AuthType.BEARER, token=auth)
+        auth_config = AuthConfig(auth_type=AuthType.BEARER, token=auth)
 
     request = APIRequest(
         method=HTTPMethod[method],
@@ -522,11 +524,14 @@ def api(method: str, url: str, data: str, header: tuple, auth: str):
     )
 
     client = APIClient()
-    response = client.send(request)
+    response = client.request(request)
 
     click.echo(f"Status : {response.status_code}")
     click.echo(f"Time   : {response.elapsed_ms:.0f} ms")
-    click.echo(f"Body   :\n{response.text}")
+    body = response.body
+    if not isinstance(body, str):
+        body = json.dumps(body, indent=2, ensure_ascii=False)
+    click.echo(f"Body   :\n{body}")
 
 
 @cli.command()
