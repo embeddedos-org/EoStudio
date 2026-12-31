@@ -319,7 +319,7 @@ class DesktopAppGenerator:
                 did = self._kebab(lb or "dialog")
                 inner = self._render_html_components(ch, indent + 1) if ch else f"{pad}  <p>{lb}</p>\n"
                 lines.append(
-                    f'{pad}<dialog id="{did}">\n{inner}{pad}  <button class="btn" onclick="this.closest(\'dialog\').close()">Close</button>\n{pad}</dialog>\n'
+                    f'{pad}<button class="btn" data-opens-dialog="true">Open {lb}</button>\n{pad}<dialog id="{did}">\n{inner}{pad}  <button class="btn" onclick="this.closest(\'dialog\').close()">Close</button>\n{pad}</dialog>\n'
                 )
             elif ct == "TabBar":
                 tabs = c.get("tabs", ch)
@@ -367,6 +367,9 @@ class DesktopAppGenerator:
             "      const panel = parent.querySelector(`#tab-${btn.dataset.tab}`);\n"
             "      if (panel) panel.style.display = 'block';\n"
             "    });\n  });\n\n"
+            "  document.querySelectorAll('[data-opens-dialog]').forEach(btn => {\n"
+            "    btn.addEventListener('click', () => btn.nextElementSibling.showModal());\n"
+            "  });\n\n"
             "  if (window.electronAPI) {\n"
             "    window.electronAPI.on('navigate', id => showScreen(id));\n"
             "  }\n\n"
@@ -564,9 +567,13 @@ class DesktopAppGenerator:
                 f"        {{activeScreen === {i} && (\n          <section>\n            <h2>{n}</h2>\n{body}          </section>\n        )}}"
             )
         return (
-            "import { useState } from 'react';\nimport { invoke } from '@tauri-apps/api/tauri';\nimport './App.css';\n\n"
+            "import React, { useState } from 'react';\nimport { invoke } from '@tauri-apps/api/tauri';\nimport './App.css';\n\n"
             "function App() {\n" + state + "\n" + "\n\n".join(fetchers) + "\n\n"
-            '  return (\n    <div className="app">\n'
+            "  function openDialog(e: React.MouseEvent) {\n"
+            "    const button = (e.target as HTMLElement).closest('[data-opens-dialog]');\n"
+            "    (button?.nextElementSibling as HTMLDialogElement | undefined)?.showModal();\n"
+            "  }\n\n"
+            '  return (\n    <div className="app" onClick={openDialog}>\n'
             f'      <header className="app-bar"><h1>{app_name}</h1>\n        <nav>\n'
             + "\n".join(nav)
             + "\n        </nav>\n      </header>\n"
