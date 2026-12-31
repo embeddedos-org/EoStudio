@@ -603,8 +603,7 @@ class HardwareEditor(tk.Frame):
         self._cl.config(text=f"Total: ${total:.2f}")
 
     def _ecsv(self) -> None:
-        if not self._bom:
-            self._rbom()
+        self._rbom()
         path = filedialog.asksaveasfilename(defaultextension=".csv", filetypes=[("CSV", "*.csv")], parent=self)
         if not path:
             return
