@@ -370,8 +370,10 @@ class ProjectManager:
         meta_dir = project_dir / ".eostudio"
         meta_dir.mkdir(exist_ok=True)
 
-        config = WorkspaceConfig(folders=[str(project_dir)])
-        self.save_workspace_config(str(project_dir), config)
+        # The folder may already be a workspace; its settings are the user's.
+        if not (meta_dir / "workspace.json").exists():
+            config = WorkspaceConfig(folders=[str(project_dir)])
+            self.save_workspace_config(str(project_dir), config)
 
         project: Dict[str, Any] = {"name": name, "path": str(project_dir)}
         self._projects[name] = project
