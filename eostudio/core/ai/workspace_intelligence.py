@@ -18,6 +18,7 @@ import hashlib
 import json
 import logging
 import os
+import posixpath
 import re
 import time
 from dataclasses import dataclass, field
@@ -179,17 +180,52 @@ class SymbolIndex:
 
     def dependency_graph(self) -> Dict[str, List[str]]:
         """Build a file-level dependency graph from imports."""
+        files = {path.replace("\\", "/"): path for path in self._by_file}
         graph: Dict[str, List[str]] = {}
         for path, idx in self._by_file.items():
+            resolve = self._resolve_python if idx.language == "python" else self._resolve_ts_js
             deps: List[str] = []
             for imp in idx.imports:
-                # Resolve relative imports
-                for other_path in self._by_file:
-                    if imp in other_path:
-                        deps.append(other_path)
-                        break
+                target = resolve(path.replace("\\", "/"), imp, files)
+                if target and target != path and target not in deps:
+                    deps.append(target)
             graph[path] = deps
         return graph
+
+    @staticmethod
+    def _resolve_python(importer: str, module: str, files: Dict[str, str]) -> Optional[str]:
+        """Find the indexed file of a Python module; leading dots mark a relative import."""
+        name = module.lstrip(".")
+        level = len(module) - len(name)
+        parts = name.split(".") if name else []
+        if level:
+            base = importer.split("/")[:-level]
+            stem = "/".join(base + parts)
+            return files.get(f"{stem}.py") or files.get(f"{stem}/__init__.py")
+
+        stem = "/".join(parts)
+        for suffix in (f"{stem}.py", f"{stem}/__init__.py"):
+            for candidate, path in files.items():
+                if candidate != suffix and not candidate.endswith(f"/{suffix}"):
+                    continue
+                # An absolute import starts at a source root, never inside a package
+                if f"{candidate[: -len(suffix)]}__init__.py" not in files:
+                    return path
+        return None
+
+    @staticmethod
+    def _resolve_ts_js(importer: str, module: str, files: Dict[str, str]) -> Optional[str]:
+        """Find the indexed file of a relative import; bare names are npm packages."""
+        if not module.startswith("."):
+            return None
+        stem = posixpath.normpath(posixpath.join(posixpath.dirname(importer), module))
+        stems = [stem, f"{stem}/index"]
+        if stem.endswith((".js", ".jsx")):  # TypeScript ESM names the compiled file
+            stems.append(stem.rsplit(".", 1)[0])
+        for candidate in [stem] + [s + ext for s in stems for ext in (".ts", ".tsx", ".js", ".jsx")]:
+            if candidate in files:
+                return files[candidate]
+        return None
 
     # ------------------------------------------------------------------
     # Language parsers
@@ -237,7 +273,7 @@ class SymbolIndex:
                     imports.append(alias.name)
             elif isinstance(node, ast.ImportFrom):
                 if node.module:
-                    imports.append(node.module)
+                    imports.append("." * node.level + node.module)
 
         return symbols, imports, exports
 
