@@ -231,6 +231,7 @@ class SimulationEditor(tk.Frame):
                 )
                 self._sel = len(self._blocks) - 1
                 self._tool = None
+                self._doff = (0, 0)
                 self._sim_data[self._sel] = []
                 self._redraw()
                 self._show_props()
