@@ -553,15 +553,23 @@ def db(db_type: str, database: str, host: str, port: int, user: str, password: s
 
     config = DatabaseConfig(
         db_type=DatabaseType[db_type.upper()],
-        database=database,
+        database=database or "",
         host=host,
-        port=port,
-        user=user,
-        password=password,
+        port=port or 0,
+        username=user or "",
+        password=password or "",
     )
 
-    client = DatabaseClient(config)
-    result = client.execute(query)
+    with DatabaseClient(config) as client:
+        result = client.execute(query)
+        if db_type == "sqlite" and not result.is_error:
+            # The client leaves SQLite's implicit transaction open; without a
+            # commit the write would be dropped when the connection closes.
+            client.execute("COMMIT")
+
+    if result.is_error:
+        click.echo(f"Error: {result.error}", err=True)
+        raise SystemExit(1)
 
     if result.columns:
         # Print header
