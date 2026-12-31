@@ -648,13 +648,19 @@ class WebDashboard:
         workspace: str = ".",
         port: int = DEFAULT_PORT,
         router: Optional[Any] = None,
+        host: str = "",
     ) -> None:
         self._workspace = workspace
         self._port = port
+        self._host = host  # "" listens on every network interface
         self._router = router
 
     def start(self, open_browser: bool = True) -> None:
-        """Start the web dashboard server."""
+        """Start the web dashboard server in a background thread.
+
+        The thread ends with the program, so the caller has to stay alive.
+        """
+        import socketserver
         import threading
         import webbrowser
         from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -703,7 +709,14 @@ class WebDashboard:
                     self.send_response(404)
                     self.end_headers()
 
-        server = HTTPServer(("", port), Handler)
+        class Server(HTTPServer):
+            def server_bind(self) -> None:
+                # HTTPServer looks up the machine's own name here, before it starts to
+                # listen. Where that lookup is slow (macOS), nothing answers until it ends.
+                socketserver.TCPServer.server_bind(self)
+                self.server_name, self.server_port = self.server_address[:2]
+
+        server = Server((self._host, port), Handler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
 
