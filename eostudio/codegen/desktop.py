@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from typing import Any, Dict, List
@@ -124,7 +125,29 @@ class DesktopAppGenerator:
             "qt": self._generate_qt,
             "compose_desktop": self._generate_compose_desktop,
         }
-        return dispatch[self._target](screens, app_name)
+        return dispatch[self._target](self._with_list_items(screens), app_name)
+
+    @classmethod
+    def _with_list_items(cls, nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Copy a tree of screens or components, taking the ``items`` of a List from its children."""
+        result = []
+        for node in nodes:
+            node = {
+                k: cls._with_list_items(v) if k in ("components", "children", "tabs") and isinstance(v, list) else v
+                for k, v in node.items()
+            }
+            if node.get("type") == "List" and "items" not in node and node.get("children"):
+                node["items"] = [cls._first_label(child) for child in node["children"]]
+            result.append(node)
+        return result
+
+    @classmethod
+    def _first_label(cls, component: Dict[str, Any]) -> str:
+        """Return the label of *component*, or the first one found among its children."""
+        label = component.get("label", component.get("text", ""))
+        for child in component.get("children", []):
+            label = label or cls._first_label(child)
+        return label
 
     def _map_component(self, component_dict: Dict[str, Any], target: str) -> str:
         """Map a UI component type to its platform widget name."""
@@ -148,16 +171,24 @@ class DesktopAppGenerator:
             "package.json": self._electron_package_json(app_name),
         }
 
+    # A 16x16 blue square. The generators return text, so the PNG cannot be a file of its own.
+    TRAY_ICON = (
+        "data:image/png;base64,"
+        "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAHUlEQVR42m"
+        "NgoAZQTX79nxw8asCoAaMGUNsASgAAmNjfWNREX9UAAAAASUVORK5CYII="
+    )
+
     def _electron_main_js(self, screens: List[Dict[str, Any]], app_name: str) -> str:
+        app_name = self._js_text(app_name)
         menu = []
         for s in screens:
-            n = s.get("name", "Home")
+            n = self._js_text(s.get("name", "Home"))
             menu.append(
                 f"        {{ label: '{n}', click: () => mainWindow.webContents.send('navigate', '{self._kebab(n)}') }}"
             )
         ipc = []
         for s in screens:
-            n = s.get("name", "Home")
+            n = self._js_text(s.get("name", "Home"))
             h = self._kebab(n)
             ipc.append(
                 f"  ipcMain.handle('get-{h}-data', async () => {{\n"
@@ -165,7 +196,7 @@ class DesktopAppGenerator:
                 "  });"
             )
         return (
-            "const { app, BrowserWindow, Menu, Tray, ipcMain } = require('electron');\n"
+            "const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage } = require('electron');\n"
             "const path = require('path');\n\n"
             "let mainWindow = null;\nlet tray = null;\n\n"
             "function createWindow() {\n"
@@ -191,7 +222,7 @@ class DesktopAppGenerator:
             "    ]},\n  ];\n"
             "  Menu.setApplicationMenu(Menu.buildFromTemplate(template));\n}\n\n"
             "function createTray() {\n"
-            "  tray = new Tray(path.join(__dirname, 'icon.png'));\n"
+            f"  tray = new Tray(nativeImage.createFromDataURL('{self.TRAY_ICON}'));\n"
             f"  tray.setToolTip('{app_name}');\n"
             "  tray.on('click', () => {\n"
             "    if (mainWindow) mainWindow.isVisible() ? mainWindow.hide() : mainWindow.show();\n"
@@ -219,11 +250,12 @@ class DesktopAppGenerator:
         )
 
     def _electron_index_html(self, screens: List[Dict[str, Any]], app_name: str) -> str:
+        app_name = self._html_text(app_name)
         nav = []
         secs = []
         for i, s in enumerate(screens):
-            n = s.get("name", "Home")
-            sid = self._kebab(n)
+            n = self._html_text(s.get("name", "Home"))
+            sid = self._html_text(self._kebab(s.get("name", "Home")))
             ac = ' class="active"' if i == 0 else ""
             nav.append(f'      <button data-screen="{sid}"{ac}>{n}</button>')
             disp = "block" if i == 0 else "none"
@@ -249,15 +281,15 @@ class DesktopAppGenerator:
         pad = "  " * indent
         for c in components:
             ct = c.get("type", "Container")
-            lb = c.get("label", c.get("text", ""))
+            lb = self._html_text(c.get("label", c.get("text", "")))
             ch = c.get("children", [])
-            src = c.get("src", "")
+            src = self._html_text(c.get("src", ""))
             if ct == "Button":
                 lines.append(f'{pad}<button class="btn">{lb}</button>\n')
             elif ct == "Text":
                 lines.append(f"{pad}<p>{lb}</p>\n")
             elif ct == "Input":
-                ph = c.get("placeholder", lb)
+                ph = self._html_text(c["placeholder"]) if "placeholder" in c else lb
                 lines.append(f'{pad}<input type="text" class="input" placeholder="{ph}" />\n')
             elif ct == "Container":
                 d = c.get("direction", "column")
@@ -273,7 +305,7 @@ class DesktopAppGenerator:
                     f'{pad}<nav class="bottom-nav">\n{self._render_html_components(ch, indent + 1)}{pad}</nav>\n'
                 )
             elif ct == "List":
-                items = c.get("items", [lb] if lb else ["Item"])
+                items = [self._html_text(it) for it in c["items"]] if "items" in c else [lb or "Item"]
                 li = "".join(f"{pad}  <li>{it}</li>\n" for it in items)
                 lines.append(f"{pad}<ul>\n{li}{pad}</ul>\n")
             elif ct == "Grid":
@@ -287,14 +319,14 @@ class DesktopAppGenerator:
                 did = self._kebab(lb or "dialog")
                 inner = self._render_html_components(ch, indent + 1) if ch else f"{pad}  <p>{lb}</p>\n"
                 lines.append(
-                    f'{pad}<dialog id="{did}">\n{inner}{pad}  <button class="btn" onclick="this.closest(\'dialog\').close()">Close</button>\n{pad}</dialog>\n'
+                    f'{pad}<button class="btn" data-opens-dialog="true">Open {lb}</button>\n{pad}<dialog id="{did}">\n{inner}{pad}  <button class="btn" onclick="this.closest(\'dialog\').close()">Close</button>\n{pad}</dialog>\n'
                 )
             elif ct == "TabBar":
                 tabs = c.get("tabs", ch)
                 btns = ""
                 panels = ""
                 for ti, t in enumerate(tabs):
-                    tn = t.get("label", t.get("name", f"Tab {ti + 1}"))
+                    tn = self._html_text(t.get("label", t.get("name", f"Tab {ti + 1}")))
                     tid = self._kebab(tn)
                     ac = " active" if ti == 0 else ""
                     btns += f'{pad}    <button class="tab-btn{ac}" data-tab="{tid}">{tn}</button>\n'
@@ -312,8 +344,13 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}<p>{lb}</p>\n")
         return "".join(lines)
 
+    @staticmethod
+    def _html_text(value: Any) -> str:
+        """Escape *value* for HTML text and attributes. Braces are escaped too, for the Tauri JSX."""
+        return html.escape(str(value)).replace("{", "&#123;").replace("}", "&#125;")
+
     def _electron_renderer_js(self, screens: List[Dict[str, Any]]) -> str:
-        ids = [self._kebab(s.get("name", "home")) for s in screens]
+        ids = [self._js_text(self._kebab(s.get("name", "home"))) for s in screens]
         arr = ", ".join(f"'{s}'" for s in ids)
         return (
             "document.addEventListener('DOMContentLoaded', () => {\n"
@@ -330,6 +367,9 @@ class DesktopAppGenerator:
             "      const panel = parent.querySelector(`#tab-${btn.dataset.tab}`);\n"
             "      if (panel) panel.style.display = 'block';\n"
             "    });\n  });\n\n"
+            "  document.querySelectorAll('[data-opens-dialog]').forEach(btn => {\n"
+            "    btn.addEventListener('click', () => btn.nextElementSibling.showModal());\n"
+            "  });\n\n"
             "  if (window.electronAPI) {\n"
             "    window.electronAPI.on('navigate', id => showScreen(id));\n"
             "  }\n\n"
@@ -409,6 +449,12 @@ class DesktopAppGenerator:
             + "\n"
         )
 
+    @staticmethod
+    def _js_text(value: Any) -> str:
+        """Escape *value* for use between single quotes in JavaScript source."""
+        text = str(value).replace("\\", "\\\\").replace("'", "\\'")
+        return text.replace("\r", "\\r").replace("\n", "\\n")
+
     # ------------------------------------------------------------------
     # Tauri
     # ------------------------------------------------------------------
@@ -422,6 +468,11 @@ class DesktopAppGenerator:
             "src-tauri/tauri.conf.json": self._tauri_conf_json(app_name),
             "src/App.tsx": self._tauri_app_tsx(screens, app_name),
             "src/main.tsx": self._tauri_main_tsx(),
+            "src/App.css": self._electron_styles_css(),
+            "src-tauri/build.rs": "fn main() {\n    tauri_build::build()\n}\n",
+            "index.html": self._tauri_index_html(app_name),
+            "vite.config.ts": self._tauri_vite_config(),
+            "tsconfig.json": self._tauri_tsconfig(),
             "package.json": self._tauri_package_json(app_name),
         }
 
@@ -434,7 +485,7 @@ class DesktopAppGenerator:
             cmds.append(
                 "#[tauri::command]\n"
                 f"fn get_{fn}_data() -> String {{\n"
-                f'    format!("{{\\"screen\\": \\"{n}\\", \\"ts\\": {{}}}}", '
+                f'    format!("{{{{\\"screen\\": \\"{n}\\", \\"ts\\": {{}}}}}}", '
                 "std::time::SystemTime::now()\n"
                 "        .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis())\n}"
             )
@@ -505,8 +556,9 @@ class DesktopAppGenerator:
             )
         nav = []
         panels = []
+        app_name = self._html_text(app_name)
         for i, s in enumerate(screens):
-            n = s.get("name", "Home")
+            n = self._html_text(s.get("name", "Home"))
             nav.append(
                 f'          <button className={{activeScreen === {i} ? "active" : ""}} onClick={{() => setActiveScreen({i})}}>{n}</button>'
             )
@@ -515,9 +567,13 @@ class DesktopAppGenerator:
                 f"        {{activeScreen === {i} && (\n          <section>\n            <h2>{n}</h2>\n{body}          </section>\n        )}}"
             )
         return (
-            "import { useState } from 'react';\nimport { invoke } from '@tauri-apps/api/tauri';\nimport './App.css';\n\n"
+            "import React, { useState } from 'react';\nimport { invoke } from '@tauri-apps/api/tauri';\nimport './App.css';\n\n"
             "function App() {\n" + state + "\n" + "\n\n".join(fetchers) + "\n\n"
-            '  return (\n    <div className="app">\n'
+            "  function openDialog(e: React.MouseEvent) {\n"
+            "    const button = (e.target as HTMLElement).closest('[data-opens-dialog]');\n"
+            "    (button?.nextElementSibling as HTMLDialogElement | undefined)?.showModal();\n"
+            "  }\n\n"
+            '  return (\n    <div className="app" onClick={openDialog}>\n'
             f'      <header className="app-bar"><h1>{app_name}</h1>\n        <nav>\n'
             + "\n".join(nav)
             + "\n        </nav>\n      </header>\n"
@@ -530,6 +586,49 @@ class DesktopAppGenerator:
             "import React from 'react';\nimport ReactDOM from 'react-dom/client';\nimport App from './App';\n\n"
             "ReactDOM.createRoot(document.getElementById('root')!).render(\n"
             "  <React.StrictMode><App /></React.StrictMode>\n);\n"
+        )
+
+    def _tauri_index_html(self, app_name: str) -> str:
+        return (
+            '<!DOCTYPE html>\n<html lang="en">\n<head>\n'
+            '  <meta charset="UTF-8" />\n'
+            '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n'
+            f"  <title>{html.escape(app_name)}</title>\n"
+            "</head>\n<body>\n"
+            '  <div id="root"></div>\n'
+            '  <script type="module" src="/src/main.tsx"></script>\n'
+            "</body>\n</html>\n"
+        )
+
+    def _tauri_vite_config(self) -> str:
+        # Tauri opens devPath from tauri.conf.json, so Vite must not move to another port.
+        return (
+            "import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\n\n"
+            "export default defineConfig({\n"
+            "  plugins: [react()],\n"
+            "  server: { port: 5173, strictPort: true },\n"
+            "});\n"
+        )
+
+    def _tauri_tsconfig(self) -> str:
+        return (
+            json.dumps(
+                {
+                    "compilerOptions": {
+                        "target": "ES2020",
+                        "lib": ["ES2020", "DOM", "DOM.Iterable"],
+                        "module": "ESNext",
+                        "moduleResolution": "bundler",
+                        "jsx": "react-jsx",
+                        "strict": True,
+                        "skipLibCheck": True,
+                        "noEmit": True,
+                    },
+                    "include": ["src"],
+                },
+                indent=2,
+            )
+            + "\n"
         )
 
     def _tauri_package_json(self, app_name: str) -> str:
@@ -682,6 +781,9 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}{fname} = ttk.Frame({parent})\n")
                 lines.append(f"{pad}{fname}.grid(row={row}, column=0, columnspan=2, sticky='ew', pady=4)\n")
                 lines.append(self._tkinter_render_components(ch, fname, indent))
+                if c.get("direction") == "row":
+                    lines.append(f"{pad}for col, child in enumerate({fname}.winfo_children()):\n")
+                    lines.append(f"{pad}    child.grid(row=0, column=col, columnspan=1, padx=4)\n")
             elif ct == "Card":
                 fname = f"card_{row}"
                 lines.append(f"{pad}{fname} = ttk.LabelFrame({parent}, text='{lb}', padding=10)\n")
@@ -985,7 +1087,14 @@ class DesktopAppGenerator:
             "build.gradle.kts": self._compose_build_gradle(app_name),
         }
 
+    @staticmethod
+    def _kt_text(value: Any) -> str:
+        """Escape *value* for use between double quotes in Kotlin source."""
+        text = str(value).replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
+        return text.replace("\r", "\\r").replace("\n", "\\n")
+
     def _compose_main_kt(self, screens: List[Dict[str, Any]], app_name: str) -> str:
+        app_name = self._kt_text(app_name)
         screen_fns: List[str] = []
         for s in screens:
             fname = self._pascal(s.get("name", "Home"))
@@ -1003,7 +1112,7 @@ class DesktopAppGenerator:
 
         nav_items: List[str] = []
         for i, s in enumerate(screens):
-            n = s.get("name", "Home")
+            n = self._kt_text(s.get("name", "Home"))
             idx = str(i)
             nav_items.append(
                 f"                NavigationBarItem(\n"
@@ -1063,17 +1172,18 @@ class DesktopAppGenerator:
         for c in components:
             ct = c.get("type", "Container")
             lb = c.get("label", c.get("text", ""))
+            tx = self._kt_text(lb)
             ch = c.get("children", [])
             if ct == "Button":
-                lines.append(f'{pad}Button(onClick = {{ }}) {{ Text("{lb}") }}\n')
+                lines.append(f'{pad}Button(onClick = {{ }}) {{ Text("{tx}") }}\n')
             elif ct == "Text":
-                lines.append(f'{pad}Text("{lb}")\n')
+                lines.append(f'{pad}Text("{tx}")\n')
             elif ct == "Input":
                 var = self._camel(lb or "field")
                 lines.append(f'{pad}var {var} by remember {{ mutableStateOf("") }}\n')
                 lines.append(
                     f"{pad}OutlinedTextField(value = {var}, onValueChange = {{ {var} = it }},\n"
-                    f'{pad}    label = {{ Text("{lb}") }}, modifier = Modifier.fillMaxWidth())\n'
+                    f'{pad}    label = {{ Text("{tx}") }}, modifier = Modifier.fillMaxWidth())\n'
                 )
             elif ct == "Container":
                 d = c.get("direction", "column")
@@ -1082,7 +1192,7 @@ class DesktopAppGenerator:
                 inner = self._compose_render_components(ch, indent + 1)
                 lines.append(f"{pad}{wrapper}({arr} = Arrangement.spacedBy(8.dp)) {{\n{inner}{pad}}}\n")
             elif ct == "Card":
-                inner = self._compose_render_components(ch, indent + 2) if ch else f'{pad}        Text("{lb}")\n'
+                inner = self._compose_render_components(ch, indent + 2) if ch else f'{pad}        Text("{tx}")\n'
                 lines.append(
                     f"{pad}Card(modifier = Modifier.fillMaxWidth()) {{\n"
                     f"{pad}    Column(modifier = Modifier.padding(16.dp)) {{\n"
@@ -1090,11 +1200,11 @@ class DesktopAppGenerator:
                     f"{pad}    }}\n{pad}}}\n"
                 )
             elif ct == "AppBar":
-                lines.append(f'{pad}Text("{lb}", style = MaterialTheme.typography.headlineMedium)\n')
+                lines.append(f'{pad}Text("{tx}", style = MaterialTheme.typography.headlineMedium)\n')
             elif ct == "BottomNav":
                 lines.append(f"{pad}NavigationBar {{\n")
                 for bi, bc in enumerate(ch):
-                    bl = bc.get("label", bc.get("text", f"Nav{bi}"))
+                    bl = self._kt_text(bc.get("label", bc.get("text", f"Nav{bi}")))
                     lines.append(
                         f"{pad}    NavigationBarItem(selected = false, onClick = {{ }},\n"
                         f'{pad}        icon = {{ Icon(Icons.Default.Home, "{bl}") }},\n'
@@ -1106,7 +1216,7 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}Column {{\n")
                 for it in items:
                     lines.append(
-                        f'{pad}    Text("{it}", modifier = Modifier.fillMaxWidth()\n'
+                        f'{pad}    Text("{self._kt_text(it)}", modifier = Modifier.fillMaxWidth()\n'
                         f"{pad}        .padding(vertical = 8.dp))\n"
                         f"{pad}    Divider()\n"
                     )
@@ -1118,7 +1228,7 @@ class DesktopAppGenerator:
                 for gi in range(0, len(ch), cols):
                     lines.append(f"{pad}    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {{\n")
                     for gc in ch[gi : gi + cols]:
-                        gl = gc.get("label", gc.get("text", "Cell"))
+                        gl = self._kt_text(gc.get("label", gc.get("text", "Cell")))
                         lines.append(
                             f"{pad}        Card(modifier = Modifier.weight(1f)) {{\n"
                             f'{pad}            Text("{gl}", modifier = Modifier.padding(8.dp))\n'
@@ -1131,18 +1241,18 @@ class DesktopAppGenerator:
                     f"{pad}Box(modifier = Modifier.fillMaxWidth().height(200.dp)\n"
                     f"{pad}    .background(MaterialTheme.colorScheme.surfaceVariant),\n"
                     f"{pad}    contentAlignment = Alignment.Center) {{\n"
-                    f'{pad}    Text("[Image: {lb}]")\n{pad}}}\n'
+                    f'{pad}    Text("[Image: {tx}]")\n{pad}}}\n'
                 )
             elif ct == "Dialog":
                 var = f"show{self._pascal(lb or 'Dialog')}"
                 lines.append(
                     f"{pad}var {var} by remember {{ mutableStateOf(false) }}\n"
-                    f'{pad}Button(onClick = {{ {var} = true }}) {{ Text("Open {lb}") }}\n'
+                    f'{pad}Button(onClick = {{ {var} = true }}) {{ Text("Open {tx}") }}\n'
                     f"{pad}if ({var}) {{\n"
                     f"{pad}    AlertDialog(\n"
                     f"{pad}        onDismissRequest = {{ {var} = false }},\n"
-                    f'{pad}        title = {{ Text("{lb}") }},\n'
-                    f'{pad}        text = {{ Text("{lb} content") }},\n'
+                    f'{pad}        title = {{ Text("{tx}") }},\n'
+                    f'{pad}        text = {{ Text("{tx} content") }},\n'
                     f'{pad}        confirmButton = {{ TextButton(onClick = {{ {var} = false }}) {{ Text("OK") }} }},\n'
                     f'{pad}        dismissButton = {{ TextButton(onClick = {{ {var} = false }}) {{ Text("Cancel") }} }}\n'
                     f"{pad}    )\n{pad}}}\n"
@@ -1152,7 +1262,7 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}var selectedTab by remember {{ mutableStateOf(0) }}\n")
                 lines.append(f"{pad}TabRow(selectedTabIndex = selectedTab) {{\n")
                 for ti, t in enumerate(tabs):
-                    tn = t.get("label", t.get("name", f"Tab {ti + 1}"))
+                    tn = self._kt_text(t.get("label", t.get("name", f"Tab {ti + 1}")))
                     lines.append(
                         f"{pad}    Tab(selected = selectedTab == {ti},\n"
                         f"{pad}        onClick = {{ selectedTab = {ti} }},\n"
@@ -1160,14 +1270,14 @@ class DesktopAppGenerator:
                     )
                 lines.append(f"{pad}}}\n")
                 for ti, t in enumerate(tabs):
-                    tn = t.get("label", t.get("name", f"Tab {ti + 1}"))
+                    tn = self._kt_text(t.get("label", t.get("name", f"Tab {ti + 1}")))
                     tc = t.get("children", t.get("components", []))
                     inner = (
                         self._compose_render_components(tc, indent + 1) if tc else f'{pad}    Text("{tn} content")\n'
                     )
                     lines.append(f"{pad}if (selectedTab == {ti}) {{\n{inner}{pad}}}\n")
             else:
-                lines.append(f'{pad}Text("{lb}")\n')
+                lines.append(f'{pad}Text("{tx}")\n')
         return "".join(lines)
 
     def _compose_build_gradle(self, app_name: str) -> str:
@@ -1175,9 +1285,9 @@ class DesktopAppGenerator:
         return (
             "import org.jetbrains.compose.desktop.application.dsl.TargetFormat\n\n"
             "plugins {\n"
-            '    kotlin("jvm")\n'
-            '    id("org.jetbrains.compose")\n'
-            '    id("org.jetbrains.kotlin.plugin.compose")\n'
+            '    kotlin("jvm") version "2.0.0"\n'
+            '    id("org.jetbrains.compose") version "1.6.11"\n'
+            '    id("org.jetbrains.kotlin.plugin.compose") version "2.0.0"\n'
             "}\n\n"
             'group = "com.EoStudio"\nversion = "1.0.0"\n\n'
             "repositories {\n    mavenCentral()\n"
@@ -1205,22 +1315,24 @@ class DesktopAppGenerator:
     @staticmethod
     def _pascal(name: str) -> str:
         """Convert *name* to PascalCase."""
-        return "".join(w.capitalize() for w in re.split(r"[\s_\-]+", name) if w)
+        result = "".join(w.capitalize() for w in re.split(r"[\W_]+", name) if w)
+        return f"_{result}" if result[:1].isdigit() else result
 
     @staticmethod
     def _snake(name: str) -> str:
         """Convert *name* to snake_case."""
-        return re.sub(r"[\s\-]+", "_", name).lower()
+        return re.sub(r"\W+", "_", name).lower()
 
     @staticmethod
     def _kebab(name: str) -> str:
         """Convert *name* to kebab-case."""
-        return re.sub(r"[\s_]+", "-", name).lower()
+        return re.sub(r"[\W_]+", "-", name).strip("-").lower()
 
     @staticmethod
     def _camel(name: str) -> str:
         """Convert *name* to camelCase."""
-        parts = re.split(r"[\s_\-]+", name)
+        parts = [w for w in re.split(r"[\W_]+", name) if w]
         if not parts:
             return "field"
-        return parts[0].lower() + "".join(w.capitalize() for w in parts[1:])
+        result = parts[0].lower() + "".join(w.capitalize() for w in parts[1:])
+        return f"_{result}" if result[0].isdigit() else result

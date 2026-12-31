@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 from typing import Any, Dict, List, Optional
 
@@ -332,8 +333,47 @@ class WebAppGenerator:
             },
         }
         files["frontend/package.json"] = json.dumps(pkg, indent=2) + "\n"
+        files.update(self._vite_project_files(app_name, "react", root_id="root", entry="main.tsx"))
 
         return files
+
+    @staticmethod
+    def _vite_project_files(app_name: str, plugin: str, root_id: str, entry: str) -> Dict[str, str]:
+        """Generate the page and config files that Vite and the TypeScript compiler start from."""
+        compiler_options: Dict[str, Any] = {
+            "target": "ES2020",
+            "lib": ["ES2020", "DOM", "DOM.Iterable"],
+            "module": "ESNext",
+            "moduleResolution": "bundler",
+            "strict": True,
+            "noEmit": True,
+            "skipLibCheck": True,
+            "jsx": "react-jsx" if plugin == "react" else "preserve",
+        }
+        tsconfig = {"compilerOptions": compiler_options, "include": ["src"]}
+        return {
+            "frontend/index.html": (
+                "<!DOCTYPE html>\n"
+                '<html lang="en">\n'
+                "  <head>\n"
+                '    <meta charset="UTF-8" />\n'
+                '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n'
+                f"    <title>{html.escape(app_name)}</title>\n"
+                "  </head>\n"
+                "  <body>\n"
+                f'    <div id="{root_id}"></div>\n'
+                f'    <script type="module" src="/src/{entry}"></script>\n'
+                "  </body>\n"
+                "</html>\n"
+            ),
+            "frontend/vite.config.ts": (
+                "import { defineConfig } from 'vite';\n"
+                f"import {plugin} from '@vitejs/plugin-{plugin}';\n\n"
+                f"export default defineConfig({{ plugins: [{plugin}()] }});\n"
+            ),
+            "frontend/tsconfig.json": json.dumps(tsconfig, indent=2) + "\n",
+            "frontend/src/vite-env.d.ts": '/// <reference types="vite/client" />\n',
+        }
 
     def _render_react_jsx(self, components: List[Dict[str, Any]], indent: int) -> str:
         """Render a list of EoStudio components as React JSX."""
@@ -545,10 +585,11 @@ class WebAppGenerator:
                 "@vitejs/plugin-vue": "^5.0.0",
                 "typescript": "^5.3.0",
                 "vite": "^5.0.0",
-                "vue-tsc": "^1.8.0",
+                "vue-tsc": "^2.0.0",
             },
         }
         files["frontend/package.json"] = json.dumps(pkg, indent=2) + "\n"
+        files.update(self._vite_project_files(app_name, "vue", root_id="app", entry="main.ts"))
 
         return files
 
