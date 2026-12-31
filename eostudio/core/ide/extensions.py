@@ -222,6 +222,11 @@ class ExtensionManager:
             state=ExtensionState.INSTALLED.value,
             path=str(ext_dir),
         )
+        previous = self._extensions.get(name)
+        if previous is not None:
+            ext.config = previous.config
+            if previous.state == ExtensionState.DISABLED.value:
+                ext.state = previous.state
         self._extensions[name] = ext
         self._persist_state()
         return True
