@@ -25,6 +25,13 @@ def test_each_built_service_has_a_dockerfile_that_copies_existing_files(frontend
         assert copied and all(f"{context}/{name}" in files for name in copied)
 
 
+def test_node_images_use_a_supported_release():
+    """Node 24 gets security fixes until April 2028. Node 20 has had none since April 2026."""
+    files = WebAppGenerator("react", "express").generate([], "Shop")
+    for service in ("frontend", "backend"):
+        assert files[f"{service}/Dockerfile"].startswith("FROM node:24-alpine\n")
+
+
 @pytest.mark.parametrize("frontend", sorted(WebAppGenerator.SUPPORTED_FRONTENDS))
 def test_frontend_listens_on_the_published_port(frontend):
     files = WebAppGenerator(frontend).generate([], "Shop")

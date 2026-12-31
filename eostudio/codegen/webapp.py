@@ -1351,7 +1351,7 @@ class WebAppGenerator:
 
     def _generate_dockerfiles(self) -> Dict[str, str]:
         """Generate the images ``docker-compose.yml`` builds, on the ports it publishes."""
-        node = "FROM node:20-alpine\nWORKDIR /app\nCOPY package.json ./\nRUN npm install\nCOPY . .\n"
+        node = "FROM node:24-alpine\nWORKDIR /app\nCOPY package.json ./\nRUN npm install\nCOPY . .\n"
         python = (
             "FROM python:3.12-slim\nWORKDIR /app\n"
             "COPY requirements.txt ./\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY . .\n"
