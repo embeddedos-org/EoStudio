@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from typing import Any, Dict, List
@@ -422,6 +423,11 @@ class DesktopAppGenerator:
             "src-tauri/tauri.conf.json": self._tauri_conf_json(app_name),
             "src/App.tsx": self._tauri_app_tsx(screens, app_name),
             "src/main.tsx": self._tauri_main_tsx(),
+            "src/App.css": self._electron_styles_css(),
+            "src-tauri/build.rs": "fn main() {\n    tauri_build::build()\n}\n",
+            "index.html": self._tauri_index_html(app_name),
+            "vite.config.ts": self._tauri_vite_config(),
+            "tsconfig.json": self._tauri_tsconfig(),
             "package.json": self._tauri_package_json(app_name),
         }
 
@@ -530,6 +536,49 @@ class DesktopAppGenerator:
             "import React from 'react';\nimport ReactDOM from 'react-dom/client';\nimport App from './App';\n\n"
             "ReactDOM.createRoot(document.getElementById('root')!).render(\n"
             "  <React.StrictMode><App /></React.StrictMode>\n);\n"
+        )
+
+    def _tauri_index_html(self, app_name: str) -> str:
+        return (
+            '<!DOCTYPE html>\n<html lang="en">\n<head>\n'
+            '  <meta charset="UTF-8" />\n'
+            '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n'
+            f"  <title>{html.escape(app_name)}</title>\n"
+            "</head>\n<body>\n"
+            '  <div id="root"></div>\n'
+            '  <script type="module" src="/src/main.tsx"></script>\n'
+            "</body>\n</html>\n"
+        )
+
+    def _tauri_vite_config(self) -> str:
+        # Tauri opens devPath from tauri.conf.json, so Vite must not move to another port.
+        return (
+            "import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\n\n"
+            "export default defineConfig({\n"
+            "  plugins: [react()],\n"
+            "  server: { port: 5173, strictPort: true },\n"
+            "});\n"
+        )
+
+    def _tauri_tsconfig(self) -> str:
+        return (
+            json.dumps(
+                {
+                    "compilerOptions": {
+                        "target": "ES2020",
+                        "lib": ["ES2020", "DOM", "DOM.Iterable"],
+                        "module": "ESNext",
+                        "moduleResolution": "bundler",
+                        "jsx": "react-jsx",
+                        "strict": True,
+                        "skipLibCheck": True,
+                        "noEmit": True,
+                    },
+                    "include": ["src"],
+                },
+                indent=2,
+            )
+            + "\n"
         )
 
     def _tauri_package_json(self, app_name: str) -> str:
