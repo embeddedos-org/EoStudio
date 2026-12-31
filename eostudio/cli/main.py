@@ -395,17 +395,18 @@ def init(path: str, name: str):
     """Initialize a workspace with automatic project detection."""
     import os
 
+    from eostudio.core.devtools.build_system import BuildSystemManager
     from eostudio.core.ide.project_manager import ProjectManager
 
     pm = ProjectManager()
     info = pm.detect_project_type(path)
-    click.echo(f"Detected language : {info.language}")
-    click.echo(f"Detected framework: {info.framework}")
-    click.echo(f"Detected build    : {info.build_system}")
+    click.echo(f"Detected language : {info['language']}")
+    click.echo(f"Detected framework: {info['framework']}")
+    click.echo(f"Detected build    : {BuildSystemManager(path).detect().value}")
 
     project_name = name or os.path.basename(os.path.abspath(path))
-    project = pm.create(path, name=project_name)
-    click.echo(f"Workspace '{project.name}' initialised at {project.path}")
+    project = pm.create(name=project_name, path=path)
+    click.echo(f"Workspace '{project['name']}' initialised at {project['path']}")
 
 
 @cli.command()
