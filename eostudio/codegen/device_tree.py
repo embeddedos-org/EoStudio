@@ -263,7 +263,12 @@ class DeviceTreeGenerator:
                 props["interrupts"] = [irq]
             if periph.get("clock"):
                 props["clock-frequency"] = periph["clock"]
-            props.update({k: v for k, v in periph.items() if k not in ("type", "name", "base", "size", "irq", "clock")})
+            # compatible and status are fields of the node; a list of pin
+            # dicts is the table that board.h is generated from.
+            handled = {"type", "name", "base", "size", "irq", "clock", "compatible", "status"}
+            if any(isinstance(pin, dict) for pin in periph.get("pins") or ()):
+                handled.add("pins")
+            props.update({k: v for k, v in periph.items() if k not in handled})
             soc.add_child(
                 DeviceTreeNode(
                     name=f"{pname}@{base:x}",
@@ -341,7 +346,7 @@ class DeviceTreeGenerator:
 
         # compatible
         if node.compatible:
-            lines.append(f'{inner}compatible = "{node.compatible}";')
+            lines.append(f"{inner}compatible = {cls._format_value(node.compatible)};")
 
         # reg
         if node.reg:
