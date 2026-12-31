@@ -19,6 +19,12 @@ class ComposeGenerator:
     - ``Card``      -> ``Card``
     """
 
+    # Hard keywords of Kotlin, which cannot be used as a variable name.
+    KOTLIN_KEYWORDS = frozenset(
+        "as break class continue do else false for fun if in interface is null object package "
+        "return super this throw true try typealias typeof val var when while".split()
+    )
+
     def generate(
         self,
         components: List[Dict[str, Any]],
@@ -105,8 +111,9 @@ class ComposeGenerator:
         )
 
     def _generate_screen(self, class_name: str, components: List[Dict[str, Any]]) -> str:
-        body = self._render_composables(components, indent=4)
-        state_vars = self._collect_state_vars(components)
+        names: Dict[int, str] = {}
+        state_vars = self._collect_state_vars(components, names)
+        body = self._render_composables(components, 4, names)
 
         return (
             "package com.example.eostudio.screens\n\n"
@@ -130,7 +137,7 @@ class ComposeGenerator:
             "}\n"
         )
 
-    def _render_composables(self, components: List[Dict[str, Any]], indent: int) -> str:
+    def _render_composables(self, components: List[Dict[str, Any]], indent: int, names: Dict[int, str]) -> str:
         lines: List[str] = []
         pad = " " * indent
 
@@ -150,7 +157,7 @@ class ComposeGenerator:
             elif ctype == "Text":
                 lines.append(f'{pad}Text("{self._kotlin_escape(label)}")\n')
             elif ctype == "Input":
-                var_name = self._var_name(label)
+                var_name = names[id(comp)]
                 placeholder = comp.get("placeholder", label)
                 lines.append(
                     f"{pad}OutlinedTextField(\n"
@@ -161,7 +168,7 @@ class ComposeGenerator:
                     f"{pad})\n"
                 )
             elif ctype == "TextArea":
-                var_name = self._var_name(label)
+                var_name = names[id(comp)]
                 lines.append(
                     f"{pad}OutlinedTextField(\n"
                     f"{pad}    value = {var_name},\n"
@@ -176,7 +183,7 @@ class ComposeGenerator:
                 lines.append(f"{pad}// Image: {src}\n")
             elif ctype == "Card":
                 child_body = (
-                    self._render_composables(children, indent + 4)
+                    self._render_composables(children, indent + 4, names)
                     if children
                     else f'{pad}    Text("{self._kotlin_escape(label)}")\n'
                 )
@@ -191,7 +198,7 @@ class ComposeGenerator:
                 direction = comp.get("direction", "column")
                 wrapper = "Row" if direction == "row" else "Column"
                 arr = "horizontalArrangement" if direction == "row" else "verticalArrangement"
-                child_body = self._render_composables(children, indent + 4)
+                child_body = self._render_composables(children, indent + 4, names)
                 lines.append(
                     f"{pad}{wrapper}(\n{pad}    {arr} = Arrangement.spacedBy(8.dp)\n{pad}) {{\n{child_body}{pad}}}\n"
                 )
@@ -200,16 +207,20 @@ class ComposeGenerator:
 
         return "".join(lines)
 
-    def _collect_state_vars(self, components: List[Dict[str, Any]]) -> str:
+    def _collect_state_vars(self, components: List[Dict[str, Any]], names: Dict[int, str]) -> str:
+        """Declare one variable per input and record its name in *names* under the component's id()."""
         lines: List[str] = []
         for comp in components:
             ctype = comp.get("type", "")
-            if ctype in ("Input", "TextArea"):
-                label = comp.get("label", comp.get("text", ""))
-                var_name = self._var_name(label)
+            if ctype in ("Input", "TextArea") and id(comp) not in names:
+                base = self._var_name(comp.get("label", comp.get("text", "")))
+                var_name, n = base, 2
+                while var_name in names.values() or var_name in self.KOTLIN_KEYWORDS:
+                    var_name, n = f"{base}{n}", n + 1
+                names[id(comp)] = var_name
                 lines.append(f'    var {var_name} by remember {{ mutableStateOf("") }}\n')
             for child in comp.get("children", []):
-                lines.append(self._collect_state_vars([child]))
+                lines.append(self._collect_state_vars([child], names))
         return "".join(lines)
 
     @staticmethod
@@ -244,4 +255,6 @@ class ComposeGenerator:
         parts = clean.split("_")
         if not parts or not parts[0]:
             return "field"
+        if parts[0][0].isdigit():
+            parts[0] = "field" + parts[0]
         return parts[0].lower() + "".join(w.capitalize() for w in parts[1:] if w)
