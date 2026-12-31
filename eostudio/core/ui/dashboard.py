@@ -524,7 +524,7 @@ class TerminalDashboard:
             changes = lines_raw[1:]
 
             staged = sum(1 for l in changes if l[0] != " " and l[0] != "?")
-            unstaged = sum(1 for l in changes if l[1] != " ")
+            unstaged = sum(1 for l in changes if l[1] not in " ?")
             untracked = sum(1 for l in changes if l.startswith("?"))
 
             status_color = p.success if not changes else p.warning
