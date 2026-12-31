@@ -252,6 +252,7 @@ class CollabSession:
         self._history: List[ChangeSet] = []
         self._pending: List[ChangeSet] = []  # Unacknowledged local changes
         self._applied_remote_ids: set[str] = set()  # Remote change_ids already applied
+        self._undone_ids: set[str] = set()  # change_ids of undone changes and of their inverses
         self._users: Dict[str, UserPresence] = {}
         self._lock = threading.RLock()
         self._on_change = on_change
@@ -412,12 +413,19 @@ class CollabSession:
     def undo(self, user_id: str) -> bool:
         """Undo the last change by this user."""
         with self._lock:
-            for cs in reversed(self._history):
-                if cs.author_id == user_id:
-                    # Apply inverse operations
-                    inverse_ops = self._invert_ops(cs.ops)
-                    self.apply_local(user_id, inverse_ops)
-                    self._history.remove(cs)
+            for index in range(len(self._history) - 1, -1, -1):
+                cs = self._history[index]
+                if cs.author_id == user_id and cs.change_id not in self._undone_ids:
+                    # Move the inverse past everything applied since the change
+                    later_ops = [op for later in self._history[index + 1 :] for op in later.ops]
+                    inverse_ops: List[Operation] = []
+                    for inverse_op in self._invert_ops(cs.ops):
+                        for i, later_op in enumerate(later_ops):
+                            inverse_op, later_ops[i] = OTEngine.transform(inverse_op, later_op)
+                        inverse_ops.append(inverse_op)
+                    # The change stays in the history: later positions depend on it
+                    inverse = self.apply_local(user_id, inverse_ops)
+                    self._undone_ids.update((cs.change_id, inverse.change_id))
                     return True
         return False
 
