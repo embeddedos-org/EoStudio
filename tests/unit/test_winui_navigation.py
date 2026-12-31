@@ -20,6 +20,15 @@ def test_selection_handler_exists():
     assert view.get("IsSettingsVisible") == "False"
 
 
+def test_the_first_page_is_selected_only_if_there_is_one():
+    """MenuItems[0] throws when the menu is empty, and the app would not start."""
+    guarded = r"if \(Navigation\.MenuItems\.Count > 0\)\s+Navigation\.SelectedItem = Navigation\.MenuItems\[0\];"
+    for screens in ([], SCREENS):
+        code = DotNetAppGenerator("winui").generate(screens, "My Shop")["MainWindow.xaml.cs"]
+        assert re.search(guarded, code)
+        assert code.count("MenuItems[0]") == 1
+
+
 def test_every_item_leads_to_a_page():
     frame = WINDOW.find(f".//{UI}Frame").get(f"{X}Name")
     pattern = re.search(frame + r'\.Navigate\(System\.Type\.GetType\(\$"(.+)"\)\);', CODE).group(1)
