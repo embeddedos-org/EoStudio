@@ -1293,22 +1293,24 @@ class DesktopAppGenerator:
     @staticmethod
     def _pascal(name: str) -> str:
         """Convert *name* to PascalCase."""
-        return "".join(w.capitalize() for w in re.split(r"[\s_\-]+", name) if w)
+        result = "".join(w.capitalize() for w in re.split(r"[\W_]+", name) if w)
+        return f"_{result}" if result[:1].isdigit() else result
 
     @staticmethod
     def _snake(name: str) -> str:
         """Convert *name* to snake_case."""
-        return re.sub(r"[\s\-]+", "_", name).lower()
+        return re.sub(r"\W+", "_", name).lower()
 
     @staticmethod
     def _kebab(name: str) -> str:
         """Convert *name* to kebab-case."""
-        return re.sub(r"[\s_]+", "-", name).lower()
+        return re.sub(r"[\W_]+", "-", name).strip("-").lower()
 
     @staticmethod
     def _camel(name: str) -> str:
         """Convert *name* to camelCase."""
-        parts = re.split(r"[\s_\-]+", name)
+        parts = [w for w in re.split(r"[\W_]+", name) if w]
         if not parts:
             return "field"
-        return parts[0].lower() + "".join(w.capitalize() for w in parts[1:])
+        result = parts[0].lower() + "".join(w.capitalize() for w in parts[1:])
+        return f"_{result}" if result[0].isdigit() else result
