@@ -217,6 +217,7 @@ class Canvas2D(tk.Canvas):
         dy = (event.y - self._last_mouse[1]) / self._zoom
         self._pan_x += dx
         self._pan_y += dy
+        self.move("all", event.x - self._last_mouse[0], event.y - self._last_mouse[1])
         self._last_mouse = (event.x, event.y)
         self._redraw_grid()
 
@@ -226,6 +227,8 @@ class Canvas2D(tk.Canvas):
 
     def _on_scroll(self, event: tk.Event) -> None:
         factor = 1.1 if event.delta > 0 else 0.9
-        self._zoom *= factor
-        self._zoom = max(0.1, min(20.0, self._zoom))
+        zoom = max(0.1, min(20.0, self._zoom * factor))
+        # world_to_screen() scales about the canvas origin, so the items drawn earlier do too.
+        self.scale("all", 0, 0, zoom / self._zoom, zoom / self._zoom)
+        self._zoom = zoom
         self._redraw_grid()
