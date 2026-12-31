@@ -91,7 +91,6 @@ class FlutterGenerator:
 
         imports_str = "\n".join(imports)
         routes_str = "\n".join(routes)
-        home = self._dart_class(screens[0].get("name", "Home"))
 
         return (
             "import 'package:flutter/material.dart';\n"
@@ -108,7 +107,6 @@ class FlutterGenerator:
             "        colorSchemeSeed: Colors.blue,\n"
             "        useMaterial3: true,\n"
             "      ),\n"
-            f"      home: const {home}Screen(),\n"
             "      routes: {\n"
             f"{routes_str}\n"
             "      },\n"
