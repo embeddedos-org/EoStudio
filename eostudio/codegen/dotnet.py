@@ -74,6 +74,19 @@ class DotNetAppGenerator:
         files: Dict[str, str] = {}
         files[f"{app_name}.csproj"] = self._maui_csproj(app_name)
         files["MauiProgram.cs"] = self._maui_program(app_name)
+        files["App.xaml"] = (
+            f'<?xml version="1.0" encoding="utf-8" ?>\n'
+            f'<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"\n'
+            f'             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"\n'
+            f'             x:Class="{self._ns(app_name)}.App" />\n'
+        )
+        files["App.xaml.cs"] = (
+            f"namespace {self._ns(app_name)};\n\n"
+            "public partial class App : Application\n{\n"
+            "    public App()\n    {\n"
+            "        InitializeComponent();\n"
+            "        MainPage = new AppShell();\n    }\n}\n"
+        )
         files["AppShell.xaml"] = self._maui_shell_xaml(screens, app_name)
         files["AppShell.xaml.cs"] = (
             f"namespace {self._ns(app_name)};\n\n"
@@ -127,7 +140,7 @@ class DotNetAppGenerator:
             elif ct == "Image":
                 src = self._xml(c.get("src", "dotnet_bot.png"))
                 lines.append(f'{pad}<Image Source="{src}" HeightRequest="200" />\n')
-            elif ct == "Container" and ch:
+            elif ch:
                 d = c.get("direction", "column")
                 tag = "HorizontalStackLayout" if d == "row" else "VerticalStackLayout"
                 inner = self._maui_xaml_components(ch, indent + 1)
@@ -162,8 +175,12 @@ class DotNetAppGenerator:
             "    <OutputType>Exe</OutputType>\n"
             "    <UseMaui>true</UseMaui>\n"
             "    <SingleProject>true</SingleProject>\n"
+            "    <ImplicitUsings>enable</ImplicitUsings>\n"
             f"    <RootNamespace>{self._ns(app_name)}</RootNamespace>\n"
-            "  </PropertyGroup>\n</Project>\n"
+            "  </PropertyGroup>\n"
+            "  <ItemGroup>\n"
+            '    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />\n'
+            "  </ItemGroup>\n</Project>\n"
         )
 
     def _maui_program(self, app_name: str) -> str:
@@ -188,6 +205,18 @@ class DotNetAppGenerator:
             "    <UseWPF>true</UseWPF>\n"
             f"    <RootNamespace>{self._ns(app_name)}</RootNamespace>\n"
             "  </PropertyGroup>\n</Project>\n"
+        )
+
+        files["App.xaml"] = (
+            f'<Application x:Class="{self._ns(app_name)}.App"\n'
+            f'             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"\n'
+            f'             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n'
+            f'             StartupUri="MainWindow.xaml" />\n'
+        )
+        files["App.xaml.cs"] = (
+            "using System.Windows;\n\n"
+            f"namespace {self._ns(app_name)}\n{{\n"
+            "    public partial class App : Application\n    {\n    }\n}\n"
         )
 
         tab_items = ""
@@ -242,14 +271,25 @@ class DotNetAppGenerator:
             elif ct == "Text":
                 lines.append(f'{pad}<TextBlock Text="{lb}" Margin="0,4" />\n')
             elif ct == "Input":
-                lines.append(f'{pad}<TextBox Margin="0,4" />\n')
+                ph = self._xml(c.get("placeholder", ""))
+                if self._target == "winui":
+                    attrs = (f' Header="{lb}"' if lb else "") + (f' PlaceholderText="{ph}"' if ph else "")
+                    lines.append(f'{pad}<TextBox{attrs} Margin="0,4" />\n')
+                else:
+                    # A WPF TextBox has no placeholder, so the text goes above it.
+                    if lb or ph:
+                        lines.append(f'{pad}<TextBlock Text="{lb or ph}" Margin="0,4,0,0" />\n')
+                    lines.append(f'{pad}<TextBox Margin="0,4" />\n')
             elif ct == "Card":
                 inner = self._wpf_xaml_components(ch, indent + 1) if ch else f'{pad}    <TextBlock Text="{lb}" />\n'
+                tag = self.COMPONENT_MAPS[self._target]["Card"]
+                # An Expander is closed by default, which would hide the card's content.
+                extra = ' IsExpanded="True"' if tag == "Expander" else ""
                 lines.append(
-                    f'{pad}<GroupBox Header="{lb}" Padding="8" Margin="0,4">\n'
-                    f"{pad}    <StackPanel>\n{inner}{pad}    </StackPanel>\n{pad}</GroupBox>\n"
+                    f'{pad}<{tag} Header="{lb}"{extra} Padding="8" Margin="0,4">\n'
+                    f"{pad}    <StackPanel>\n{inner}{pad}    </StackPanel>\n{pad}</{tag}>\n"
                 )
-            elif ct == "Container" and ch:
+            elif ch:
                 d = c.get("direction", "column")
                 orient = ' Orientation="Horizontal"' if d == "row" else ""
                 inner = self._wpf_xaml_components(ch, indent + 1)
@@ -269,7 +309,28 @@ class DotNetAppGenerator:
             "    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>\n"
             "    <UseWinUI>true</UseWinUI>\n"
             f"    <RootNamespace>{self._ns(app_name)}</RootNamespace>\n"
-            "  </PropertyGroup>\n</Project>\n"
+            "  </PropertyGroup>\n"
+            "  <ItemGroup>\n"
+            '    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.5.240311000" />\n'
+            "  </ItemGroup>\n</Project>\n"
+        )
+
+        files["App.xaml"] = (
+            f'<Application x:Class="{self._ns(app_name)}.App"\n'
+            f'             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"\n'
+            f'             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">\n'
+            f"    <Application.Resources>\n"
+            f'        <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />\n'
+            f"    </Application.Resources>\n</Application>\n"
+        )
+        files["App.xaml.cs"] = (
+            f"namespace {self._ns(app_name)};\n\n"
+            "public partial class App : Microsoft.UI.Xaml.Application\n{\n"
+            "    private Microsoft.UI.Xaml.Window _window;\n\n"
+            "    public App() => this.InitializeComponent();\n\n"
+            "    protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)\n    {\n"
+            "        _window = new MainWindow();\n"
+            "        _window.Activate();\n    }\n}\n"
         )
 
         nav_items = ""

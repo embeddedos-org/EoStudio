@@ -17,7 +17,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import click
 
@@ -94,7 +94,7 @@ def agent_cmd(task: str, workspace: str, dry_run: bool, auto_commit: bool, model
 
 @click.command("complete")
 @click.argument("file")
-@click.option("--line", "-l", default=None, type=int, help="Line number (1-indexed).")
+@click.option("--line", "-l", default=None, type=click.IntRange(min=1), help="Line number (1-indexed).")
 @click.option("--multiline", "-m", is_flag=True, help="Request multi-line completion.")
 @click.option("--language", default=None, help="Override language detection.")
 def complete_cmd(file: str, line: Optional[int], multiline: bool, language: Optional[str]) -> None:
@@ -127,8 +127,12 @@ def complete_cmd(file: str, line: Optional[int], multiline: bool, language: Opti
     lang = language or ext_lang.get(path.suffix, "text")
 
     # Determine cursor offset
-    if line:
+    if line is not None:
         lines = content.split("\n")
+        if line > len(lines):
+            raise click.BadParameter(
+                f"{line} is past the end of {file}, which ends at line {len(lines)}.", param_hint="'--line' / '-l'"
+            )
         cursor_offset = sum(len(l) + 1 for l in lines[: line - 1]) + len(lines[line - 1])
     else:
         cursor_offset = len(content)
@@ -173,14 +177,23 @@ def workspace_index(path: str) -> None:
 @workspace_group.command("search")
 @click.argument("query")
 @click.option("--path", "-p", default=".", help="Workspace path.")
-@click.option("--kind", default=None, help="Symbol kind: function|class|variable")
+@click.option(
+    "--kind",
+    default=None,
+    # The kinds the symbol index records.
+    type=click.Choice(["function", "class"], case_sensitive=False),
+    help="List only symbols of this kind.",
+)
 def workspace_search(query: str, path: str, kind: Optional[str]) -> None:
     """Search the workspace by symbol name or text."""
     from eostudio.core.ai.workspace_intelligence import WorkspaceIntelligence
 
     wi = WorkspaceIntelligence(path)
     wi.index()
-    results = wi.semantic_search(query)
+    if kind:
+        results = [vars(symbol) for symbol in wi.search_symbols(query, kind)]
+    else:
+        results = wi.semantic_search(query)
     if not results:
         click.echo("No results found.")
         return
@@ -264,6 +277,13 @@ def workspace_docs(file: str, output: Optional[str]) -> None:
 # ---------------------------------------------------------------------------
 
 
+class _OptionalChoice(click.Choice):
+    """A choice that takes an empty value as "not given", as ``--category "$VAR"`` passes for an unset variable."""
+
+    def convert(self, value: Any, param: Optional[click.Parameter], ctx: Optional[click.Context]) -> Any:
+        return None if value == "" else super().convert(value, param, ctx)
+
+
 @click.group("plugin")
 def plugin_group() -> None:
     """Plugin marketplace commands."""
@@ -272,7 +292,28 @@ def plugin_group() -> None:
 
 @plugin_group.command("search")
 @click.argument("query", default="")
-@click.option("--category", "-c", default=None, help="Category filter.")
+@click.option(
+    "--category",
+    "-c",
+    default=None,
+    # The values of PluginCategory. Listed here so that starting the CLI does not import the plugin package.
+    type=_OptionalChoice(
+        [
+            "ai",
+            "codegen",
+            "design",
+            "devtools",
+            "language",
+            "theme",
+            "integration",
+            "simulation",
+            "hardware",
+            "productivity",
+        ],
+        case_sensitive=False,
+    ),
+    help="Category filter.",
+)
 @click.option("--verified", is_flag=True, help="Verified plugins only.")
 def plugin_search(query: str, category: Optional[str], verified: bool) -> None:
     """Search the plugin marketplace."""

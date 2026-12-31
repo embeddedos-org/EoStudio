@@ -98,7 +98,9 @@ uvicorn main:app --reload
 ```bash
 EoStudio codegen design.eostudio --framework desktop-tauri -o ./output
 cd output
-cargo tauri dev
+npm install
+npm run tauri icon path/to/icon.png   # Create src-tauri/icons (not generated)
+npm run tauri dev
 ```
 
 ### CMake (for firmware/hardware projects)
