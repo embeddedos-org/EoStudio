@@ -536,6 +536,10 @@ class PluginManager:
                 shutil.rmtree(dest)
             shutil.copytree(path, dest)
         self._manifests[manifest.id] = manifest
+        # load() imports the plugin's module by name, as after discover().
+        if dest not in sys.path:
+            sys.path.insert(0, dest)
+        importlib.invalidate_caches()
         security_log.info("Installed plugin %s from %s -> %s", manifest.id, path, dest)
         return manifest
 
