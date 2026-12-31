@@ -112,9 +112,9 @@ export function wiringSvg(project, profile) {
   const used = new Map();
   for (const p of hw) for (const [role, pin] of Object.entries(p.pins)) used.set(pin, [...(used.get(pin) || []), `${p.id}.${role}`]);
   const pinY = (i) => by + 30 + i * rowH;
-  const pinPos = new Map();
-  left.forEach((pin, i) => pinPos.set(pin, [bx, pinY(i), -1]));
-  right.forEach((pin, i) => pinPos.set(pin, [bx + boardW, pinY(i), 1]));
+  // Several pads can have one name (GND), so the pads are a list.
+  const pads = [...left.map((pin, i) => [pin, [bx, pinY(i), -1]]), ...right.map((pin, i) => [pin, [bx + boardW, pinY(i), 1]])];
+  const pinPos = new Map(pads);
   const colors = ["#f97316", "#22d3ee", "#34d399", "#a78bfa", "#f43f5e", "#facc15"];
   const out = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="monospace" font-size="12">`);
@@ -122,7 +122,7 @@ export function wiringSvg(project, profile) {
   out.push(`<text x="${W / 2}" y="30" fill="#f5f5f7" font-size="16" text-anchor="middle">${esc(project.name || "Design")} - ${esc(profile.name)}</text>`);
   out.push(`<rect x="${bx}" y="${by}" width="${boardW}" height="${rows * rowH + 30}" rx="10" fill="#141417" stroke="#3a3a40"/>`);
   out.push(`<text x="${W / 2}" y="${by + 18}" fill="#a1a1a6" text-anchor="middle">${esc(profile.chip)}</text>`);
-  for (const [pin, [x, y, side]] of pinPos) {
+  for (const [pin, [x, y, side]] of pads) {
     const on = used.has(pin);
     out.push(`<circle cx="${x}" cy="${y}" r="5" fill="${on ? "#f97316" : "#2e2e33"}"/>`);
     out.push(`<text x="${x - side * 10}" y="${y + 4}" fill="${on ? "#f5f5f7" : "#6b6b70"}" text-anchor="${side < 0 ? "start" : "end"}">${esc(pin)}</text>`);
