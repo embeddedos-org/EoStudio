@@ -17,6 +17,9 @@ class FirmwareGenerator:
 
     SUPPORTED_TARGETS = ("eos", "baremetal", "freertos", "zephyr", "linux")
 
+    # Peripheral types generate() has a driver for.
+    DRIVER_TYPES = ("uart", "spi", "i2c", "gpio", "adc", "pwm", "timer", "can", "ethernet")
+
     def __init__(self, board_config: dict, target_os: str = "eos") -> None:
         if target_os not in self.SUPPORTED_TARGETS:
             raise ValueError(f"Unsupported target OS {target_os!r}.")
@@ -43,7 +46,7 @@ class FirmwareGenerator:
         files: Dict[str, str] = {}
         active = self._resolve_peripherals(peripherals)
         tc = "arm-none-eabi-" if "arm" in self.arch else "riscv64-unknown-elf-"
-        srcs = self._collect_sources(app_name)
+        srcs = self._collect_sources(app_name, active)
 
         files["board.h"] = self._gen_board_h(app_name)
         files["main.c"] = self._gen_main_c(app_name)
@@ -85,7 +88,7 @@ class FirmwareGenerator:
             return list(self.peripherals)
         return [p for p in self.peripherals if p.get("type") in req or p.get("name") in req]
 
-    def _collect_sources(self, app_name: str) -> List[str]:
+    def _collect_sources(self, app_name: str, active: List[Dict[str, Any]]) -> List[str]:
         s = ["main.c"]
         if self.target == "eos":
             s.append("eos_app.c")
@@ -95,8 +98,9 @@ class FirmwareGenerator:
             s.append("main_freertos.c")
         elif self.target == "linux":
             s.append(f"{app_name}_module.c")
-        for p in self.peripherals:
-            s.append(f"drivers/{p.get('name', p.get('type', 'gpio') + '0')}.c")
+        for p in active:
+            if p.get("type", "gpio") in self.DRIVER_TYPES:
+                s.append(f"drivers/{p.get('name', p.get('type', 'gpio') + '0')}.c")
         return s
 
     # ------------------------------------------------------------------
