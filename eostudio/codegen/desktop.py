@@ -682,6 +682,9 @@ class DesktopAppGenerator:
                 lines.append(f"{pad}{fname} = ttk.Frame({parent})\n")
                 lines.append(f"{pad}{fname}.grid(row={row}, column=0, columnspan=2, sticky='ew', pady=4)\n")
                 lines.append(self._tkinter_render_components(ch, fname, indent))
+                if c.get("direction") == "row":
+                    lines.append(f"{pad}for col, child in enumerate({fname}.winfo_children()):\n")
+                    lines.append(f"{pad}    child.grid(row=0, column=col, columnspan=1, padx=4)\n")
             elif ct == "Card":
                 fname = f"card_{row}"
                 lines.append(f"{pad}{fname} = ttk.LabelFrame({parent}, text='{lb}', padding=10)\n")
