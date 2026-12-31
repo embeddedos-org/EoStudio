@@ -828,7 +828,12 @@ class UIDesigner(tk.Frame):
     def _on_prop_change(self, section: str, key: str, value: Any) -> None:
         if self._selected_idx is not None and self._selected_idx < len(self._placed):
             comp = self._placed[self._selected_idx]
-            if key in comp:
+            if key == "position":
+                axis, coordinate = value  # PropertiesPanel reports one axis of the vector at a time
+                if axis < 2:
+                    comp["xy"[axis]] = coordinate
+                    self._redraw_components()
+            elif key in comp:
                 comp[key] = value
                 self._redraw_components()
 
