@@ -227,22 +227,27 @@ class SecurityScanner:
         # pip audit
         if (self.workspace_path / "requirements.txt").exists() or (self.workspace_path / "setup.py").exists():
             scanned += 1
-            result = self._run_command(["pip", "audit", "--format", "json"])
+            cmd = ["pip-audit", "--format", "json"]
+            if (self.workspace_path / "requirements.txt").exists():
+                cmd += ["-r", "requirements.txt"]
+            result = self._run_command(cmd)
             if result.returncode != 0 and result.stdout:
                 try:
                     data = json.loads(result.stdout)
-                    for entry in data.get("vulnerabilities", []):
+                    findings = [(dep, entry) for dep in data.get("dependencies", []) for entry in dep.get("vulns", [])]
+                    for dep, entry in findings:
+                        name = dep.get("name", "unknown")
                         vulns.append(
                             Vulnerability(
                                 id=self._next_id(),
                                 type=VulnerabilityType.DEPENDENCY,
                                 severity=Severity.HIGH,
-                                title=f"Vulnerable dependency: {entry.get('name', 'unknown')}",
+                                title=f"Vulnerable dependency: {name}",
                                 description=entry.get("description", ""),
-                                file="requirements.txt",
+                                file="requirements.txt" if "-r" in cmd else "setup.py",
                                 line=0,
-                                cwe=entry.get("aliases", [None])[0] if entry.get("aliases") else None,
-                                fix_suggestion=f"Upgrade {entry.get('name')} to {entry.get('fix_versions', ['latest'])[0]}",
+                                cwe=(entry.get("aliases") or [entry.get("id")])[0],
+                                fix_suggestion=f"Upgrade {name} to {(entry.get('fix_versions') or ['latest'])[0]}",
                                 references=entry.get("references", []),
                             )
                         )
