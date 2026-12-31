@@ -238,8 +238,8 @@ _cli_click = ProjectTemplate(
     language="python",
     framework="click",
     files={
-        "{{project_slug}}/__init__.py": "",
-        "{{project_slug}}/cli.py": (
+        "{{project_module}}/__init__.py": "",
+        "{{project_module}}/cli.py": (
             "from __future__ import annotations\n\n"
             "import click\n\n\n"
             "@click.group()\n"
@@ -257,7 +257,7 @@ _cli_click = ProjectTemplate(
         "tests/__init__.py": "",
         "tests/test_cli.py": (
             "from click.testing import CliRunner\n"
-            "from {{project_slug}}.cli import cli\n\n\n"
+            "from {{project_module}}.cli import cli\n\n\n"
             "def test_hello():\n"
             "    runner = CliRunner()\n"
             '    result = runner.invoke(cli, ["hello"])\n'
@@ -267,7 +267,7 @@ _cli_click = ProjectTemplate(
         "pyproject.toml": (
             '[project]\nname = "{{project_slug}}"\nversion = "0.1.0"\n'
             'dependencies = ["click>=8.1"]\n\n'
-            '[project.scripts]\n{{project_slug}} = "{{project_slug}}.cli:cli"\n'
+            '[project.scripts]\n{{project_slug}} = "{{project_module}}.cli:cli"\n'
         ),
         "README.md": _readme("cli-click", "A Python CLI built with Click.", "{{project_slug}} hello"),
         ".gitignore": _gitignore("\n__pycache__/\n*.pyc\n.venv/\ndist/\n"),
@@ -281,8 +281,8 @@ _cli_typer = ProjectTemplate(
     language="python",
     framework="typer",
     files={
-        "{{project_slug}}/__init__.py": "",
-        "{{project_slug}}/main.py": (
+        "{{project_module}}/__init__.py": "",
+        "{{project_module}}/main.py": (
             "from __future__ import annotations\n\n"
             "import typer\n\n"
             'app = typer.Typer(help="{{project_name}} CLI")\n\n\n'
@@ -296,7 +296,7 @@ _cli_typer = ProjectTemplate(
         "tests/__init__.py": "",
         "tests/test_main.py": (
             "from typer.testing import CliRunner\n"
-            "from {{project_slug}}.main import app\n\n\n"
+            "from {{project_module}}.main import app\n\n\n"
             "runner = CliRunner()\n\n\n"
             "def test_hello():\n"
             '    result = runner.invoke(app, ["hello"])\n'
@@ -305,7 +305,7 @@ _cli_typer = ProjectTemplate(
         "pyproject.toml": (
             '[project]\nname = "{{project_slug}}"\nversion = "0.1.0"\n'
             'dependencies = ["typer>=0.12"]\n\n'
-            '[project.scripts]\n{{project_slug}} = "{{project_slug}}.main:app"\n'
+            '[project.scripts]\n{{project_slug}} = "{{project_module}}.main:app"\n'
         ),
         "README.md": _readme("cli-typer", "A Python CLI built with Typer.", "{{project_slug}} hello"),
         ".gitignore": _gitignore("\n__pycache__/\n*.pyc\n.venv/\ndist/\n"),
@@ -319,13 +319,13 @@ _library_setuptools = ProjectTemplate(
     language="python",
     framework="setuptools",
     files={
-        "src/{{project_slug}}/__init__.py": '__version__ = "0.1.0"\n',
-        "src/{{project_slug}}/core.py": (
+        "src/{{project_module}}/__init__.py": '__version__ = "0.1.0"\n',
+        "src/{{project_module}}/core.py": (
             'from __future__ import annotations\n\n\ndef greet(name: str) -> str:\n    return f"Hello, {name}!"\n'
         ),
         "tests/__init__.py": "",
         "tests/test_core.py": (
-            "from {{project_slug}}.core import greet\n\n\n"
+            "from {{project_module}}.core import greet\n\n\n"
             "def test_greet():\n"
             '    assert greet("World") == "Hello, World!"\n'
         ),
@@ -348,13 +348,13 @@ _library_poetry = ProjectTemplate(
     language="python",
     framework="poetry",
     files={
-        "{{project_slug}}/__init__.py": '__version__ = "0.1.0"\n',
-        "{{project_slug}}/core.py": (
+        "{{project_module}}/__init__.py": '__version__ = "0.1.0"\n',
+        "{{project_module}}/core.py": (
             'from __future__ import annotations\n\n\ndef greet(name: str) -> str:\n    return f"Hello, {name}!"\n'
         ),
         "tests/__init__.py": "",
         "tests/test_core.py": (
-            "from {{project_slug}}.core import greet\n\n\n"
+            "from {{project_module}}.core import greet\n\n\n"
             "def test_greet():\n"
             '    assert greet("World") == "Hello, World!"\n'
         ),
@@ -719,7 +719,7 @@ _rust_library = ProjectTemplate(
     framework="cargo",
     files={
         "src/lib.rs": '/// Greet someone by name.\npub fn greet(name: &str) -> String {\n    format!("Hello, {name}!")\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn test_greet() {\n        assert_eq!(greet("World"), "Hello, World!");\n    }\n}\n',
-        "Cargo.toml": '[package]\nname = "{{project_slug}}"\nversion = "0.1.0"\nedition = "2021"\n\n[lib]\nname = "{{project_slug}}"\npath = "src/lib.rs"\n',
+        "Cargo.toml": '[package]\nname = "{{project_slug}}"\nversion = "0.1.0"\nedition = "2021"\n\n[lib]\nname = "{{project_module}}"\npath = "src/lib.rs"\n',
         "README.md": _readme("rust-library", "A Rust library crate.", "cargo test"),
         ".gitignore": _gitignore(_rust_gitignore),
     },
@@ -885,7 +885,7 @@ _go_grpc = ProjectTemplate(
             "}\n"
         ),
         "main_test.go": 'package main\n\nimport "testing"\n\nfunc TestPlaceholder(t *testing.T) {\n\tif false {\n\t\tt.Fail()\n\t}\n}\n',
-        "proto/service.proto": 'syntax = "proto3";\npackage {{project_slug}};\n\nservice Greeter {\n  rpc SayHello (HelloRequest) returns (HelloReply);\n}\n\nmessage HelloRequest { string name = 1; }\nmessage HelloReply { string message = 1; }\n',
+        "proto/service.proto": 'syntax = "proto3";\npackage {{project_module}};\n\nservice Greeter {\n  rpc SayHello (HelloRequest) returns (HelloReply);\n}\n\nmessage HelloRequest { string name = 1; }\nmessage HelloReply { string message = 1; }\n',
         "go.mod": "module {{project_slug}}\n\ngo 1.22\n\nrequire google.golang.org/grpc v1.63.2\n",
         "README.md": _readme("go-grpc", "Go gRPC service.", "go run ."),
         ".gitignore": _gitignore(_go_gitignore),
@@ -1000,7 +1000,7 @@ _android_kotlin = ProjectTemplate(
         "app/build.gradle.kts": (
             'plugins {\n    id("com.android.application")\n    id("org.jetbrains.kotlin.android")\n}\n\n'
             'android {\n    namespace = "com.example.app"\n    compileSdk = 34\n'
-            '    defaultConfig {\n        applicationId = "com.example.{{project_slug}}"\n'
+            '    defaultConfig {\n        applicationId = "com.example.{{project_module}}"\n'
             "        minSdk = 26\n        targetSdk = 34\n    }\n}\n\n"
             "dependencies {\n"
             '    implementation("androidx.activity:activity-compose:1.9.0")\n'
@@ -1163,7 +1163,7 @@ _ios_swiftui = ProjectTemplate(
         ),
         "Tests/ContentViewTests.swift": (
             "import XCTest\n"
-            "@testable import {{project_slug}}\n\n"
+            "@testable import {{project_module}}\n\n"
             "final class ContentViewTests: XCTestCase {\n"
             "    func testPlaceholder() {\n"
             "        XCTAssertTrue(true)\n"
@@ -1386,7 +1386,7 @@ _flutter_app = ProjectTemplate(
         ),
         "test/widget_test.dart": (
             "import 'package:flutter_test/flutter_test.dart';\n"
-            "import 'package:{{project_slug}}/main.dart';\n\n"
+            "import 'package:{{project_module}}/main.dart';\n\n"
             "void main() {\n"
             "  testWidgets('app renders', (WidgetTester tester) async {\n"
             "    await tester.pumpWidget(const MyApp());\n"
@@ -1395,7 +1395,7 @@ _flutter_app = ProjectTemplate(
             "}\n"
         ),
         "pubspec.yaml": (
-            "name: {{project_slug}}\n"
+            "name: {{project_module}}\n"
             "description: {{project_name}}\n"
             "version: 0.1.0\n\n"
             'environment:\n  sdk: ">=3.3.0 <4.0.0"\n\n'
@@ -1414,21 +1414,21 @@ _dart_package = ProjectTemplate(
     language="dart",
     framework="dart",
     files={
-        "lib/{{project_slug}}.dart": (
+        "lib/{{project_module}}.dart": (
             "/// {{project_name}} library.\n"
-            "library {{project_slug}};\n\n"
+            "library {{project_module}};\n\n"
             "String greet(String name) => 'Hello, $name!';\n"
         ),
-        "test/{{project_slug}}_test.dart": (
+        "test/{{project_module}}_test.dart": (
             "import 'package:test/test.dart';\n"
-            "import 'package:{{project_slug}}/{{project_slug}}.dart';\n\n"
+            "import 'package:{{project_module}}/{{project_module}}.dart';\n\n"
             "void main() {\n"
             "  test('greet', () {\n"
             "    expect(greet('World'), equals('Hello, World!'));\n"
             "  });\n"
             "}\n"
         ),
-        "pubspec.yaml": 'name: {{project_slug}}\ndescription: {{project_name}}\nversion: 0.1.0\n\nenvironment:\n  sdk: ">=3.3.0 <4.0.0"\n\ndev_dependencies:\n  test: ^1.25.0\n',
+        "pubspec.yaml": 'name: {{project_module}}\ndescription: {{project_name}}\nversion: 0.1.0\n\nenvironment:\n  sdk: ">=3.3.0 <4.0.0"\n\ndev_dependencies:\n  test: ^1.25.0\n',
         "README.md": _readme("dart-package", "Dart library package.", "dart test"),
         ".gitignore": _gitignore("\n.dart_tool/\n.packages\nbuild/\npubspec.lock\n"),
     },
