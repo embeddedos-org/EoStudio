@@ -12,10 +12,10 @@ try:
     from eostudio.gui.widgets.color_picker import ColorPicker
     from eostudio.gui.widgets.properties import PropertiesPanel
     from eostudio.gui.widgets.timeline import TimelineWidget
-    from eostudio.gui.widgets.toolbar import Toolbar
+    from eostudio.gui.widgets.toolbar import ToolBar
 
     GUI_AVAILABLE = True
-    __all__ = ["Canvas2D", "ColorPicker", "PropertiesPanel", "TimelineWidget", "Toolbar", "GUI_AVAILABLE"]
+    __all__ = ["Canvas2D", "ColorPicker", "PropertiesPanel", "TimelineWidget", "ToolBar", "GUI_AVAILABLE"]
 except ImportError as _e:
     _log.debug("GUI widgets unavailable (no display/tkinter): %s", _e)
     __all__ = ["GUI_AVAILABLE"]
