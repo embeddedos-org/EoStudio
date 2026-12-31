@@ -200,8 +200,13 @@ class VideoExporter:
         elif fmt == ExportFormat.WEBM:
             return self.export_webm(frame_dir, output_path)
         elif fmt == ExportFormat.MOV:
+            # The config belongs to the caller: use ProRes for this file only.
+            codec = self.config.codec
             self.config.codec = "prores_ks"
-            return self.export_mp4(frame_dir, output_path, audio_path)
+            try:
+                return self.export_mp4(frame_dir, output_path, audio_path)
+            finally:
+                self.config.codec = codec
         else:
             return {"success": True, "format": "png_sequence", "path": frame_dir}
 
