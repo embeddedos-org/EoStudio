@@ -23,6 +23,13 @@
   parent sets none, as the Devicetree Specification says); Cortex-M and
   Xtensa memory and peripheral nodes are unchanged
   (`eostudio/codegen/device_tree.py`).
+- **`EoStudio workspace search --kind` filters the results**: the command
+  accepted `--kind` and ignored it, so `--kind class` listed functions and text
+  matches too, and a class behind ten better matches was not listed at all. It
+  now lists only the symbols of that kind. The kinds are `function` and
+  `class`; the help also named `variable`, which the index does not record, and
+  any other name is now a usage error (`eostudio/cli/enhanced_commands.py`,
+  `eostudio/core/ai/workspace_intelligence.py`).
 - **Dragging a timeline keyframe onto another one keeps hold of it**: while a
   keyframe was dragged, `TimelineWidget` found it again by its time. When
   another keyframe of the track was at that time, the widget could take that
