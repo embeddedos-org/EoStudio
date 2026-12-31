@@ -65,6 +65,20 @@ def check_pii(text: str) -> List[str]:
     return detected
 
 
+def parse_json_reply(raw: str) -> Any:
+    """Parse a model's JSON reply, which may be wrapped in a Markdown code fence.
+
+    Raises json.JSONDecodeError if the reply holds no JSON.
+    """
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        fenced = re.search(r"```\w*\s*(.*)```", raw, re.DOTALL)
+        if fenced is None:
+            raise
+        return json.loads(fenced.group(1))
+
+
 def _resolve_api_key(explicit_key: Optional[str] = None) -> Optional[str]:
     """Resolve an API key, preferring environment variables.
 
@@ -148,7 +162,7 @@ class LLMClient:
     def chat_json(self, messages: List[Dict[str, str]]) -> Dict[str, Any]:
         raw = self.chat(messages)
         try:
-            return json.loads(raw)
+            return parse_json_reply(raw)
         except json.JSONDecodeError:
             return {"error": "parse error", "raw": raw}
 

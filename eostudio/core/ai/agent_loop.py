@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Dict, List, Optional
 
-from eostudio.core.ai.llm_client import LLMClient, LLMConfig
+from eostudio.core.ai.llm_client import LLMClient, LLMConfig, parse_json_reply
 from eostudio.core.ai.code_quality import CodeQualityChecker
 
 
@@ -204,7 +204,7 @@ class AgenticAILoop:
 
         raw = self._client.chat(messages)
         try:
-            files = json.loads(raw)
+            files = parse_json_reply(raw)
             if isinstance(files, dict):
                 return files
         except (json.JSONDecodeError, TypeError):
@@ -232,7 +232,7 @@ class AgenticAILoop:
 
         raw = self._client.chat(messages)
         try:
-            fixes = json.loads(raw)
+            fixes = parse_json_reply(raw)
             if isinstance(fixes, dict):
                 return fixes
         except (json.JSONDecodeError, TypeError):

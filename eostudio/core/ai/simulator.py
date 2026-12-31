@@ -6,7 +6,7 @@ import json
 import math
 from typing import Any, Dict, List, Optional
 
-from eostudio.core.ai.llm_client import LLMClient, LLMConfig
+from eostudio.core.ai.llm_client import LLMClient, LLMConfig, parse_json_reply
 
 
 class AISimulator:
@@ -44,7 +44,7 @@ class AISimulator:
         ]
         try:
             raw = self._client.chat(messages)
-            result = json.loads(raw)
+            result = parse_json_reply(raw)
             if "controller_type" in result and "gains" in result:
                 return result
         except Exception:
@@ -67,7 +67,7 @@ class AISimulator:
         ]
         try:
             raw = self._client.chat(messages)
-            result = json.loads(raw)
+            result = parse_json_reply(raw)
             if "dt" in result:
                 return result
         except Exception:
