@@ -175,6 +175,15 @@ class AutoLayout:
         total = sum(sizes) + gap * max(0, n - 1)
         remaining = available - total
 
+        # With no space left to share out, CSS falls back to packing from the
+        # start with `gap` kept. A negative share would pull children together.
+        if remaining < 0 and distribution in (
+            LayoutDistribution.SPACE_BETWEEN,
+            LayoutDistribution.SPACE_AROUND,
+            LayoutDistribution.SPACE_EVENLY,
+        ):
+            distribution = LayoutDistribution.START
+
         if distribution == LayoutDistribution.START:
             pos, positions = 0.0, []
             for s in sizes:
