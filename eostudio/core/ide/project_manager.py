@@ -499,18 +499,33 @@ class ProjectManager:
             return WorkspaceConfig(folders=[path])
         try:
             data = json.loads(config_file.read_text(encoding="utf-8"))
-            return WorkspaceConfig(**data)
+            known = WorkspaceConfig.__dataclass_fields__
+            return WorkspaceConfig(**{k: v for k, v in data.items() if k in known})
         except Exception:
             return WorkspaceConfig(folders=[path])
 
     @staticmethod
     def save_workspace_config(path: str, config: WorkspaceConfig) -> None:
-        """Write ``.eostudio/workspace.json`` under *path*."""
+        """Write ``.eostudio/workspace.json`` under *path*.
+
+        Keys in the existing file that :class:`WorkspaceConfig` does not know
+        are kept.  Raises ``ValueError`` if that file is not a JSON object,
+        because writing would erase what the user has in it.
+        """
         meta_dir = Path(path) / ".eostudio"
         meta_dir.mkdir(parents=True, exist_ok=True)
         config_file = meta_dir / "workspace.json"
+        data: Dict[str, Any] = {}
+        if config_file.exists():
+            try:
+                data = json.loads(config_file.read_text(encoding="utf-8"))
+            except ValueError as exc:
+                raise ValueError(f"Cannot update {config_file}: {exc}") from exc
+            if not isinstance(data, dict):
+                raise ValueError(f"Cannot update {config_file}: expected a JSON object")
+        data.update(asdict(config))
         config_file.write_text(
-            json.dumps(asdict(config), indent=2),
+            json.dumps(data, indent=2),
             encoding="utf-8",
         )
 

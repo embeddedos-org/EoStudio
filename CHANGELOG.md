@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Fixed
+- **`EoStudio plugin search --category` names the categories it accepts**: the
+  option took any text and passed it to `PluginCategory`, so `--category AI`
+  or a category that does not exist ended in a `ValueError` traceback, and
+  `--help` did not say which names are valid. The option now lists the ten
+  categories in `--help`, ignores case, and answers any other name with a
+  usage error. An empty value still means no filter (`eostudio/cli/enhanced_commands.py`).
 - **Spring sampling includes the last frame**:
   `SpringSimulator.sample()`, `evaluate()` and `estimated_duration()` added
   `1 / fps` to a float clock and compared it with the requested time. The sum
@@ -23,6 +29,13 @@
   parent sets none, as the Devicetree Specification says); Cortex-M and
   Xtensa memory and peripheral nodes are unchanged
   (`eostudio/codegen/device_tree.py`).
+- **`EoStudio workspace search --kind` filters the results**: the command
+  accepted `--kind` and ignored it, so `--kind class` listed functions and text
+  matches too, and a class behind ten better matches was not listed at all. It
+  now lists only the symbols of that kind. The kinds are `function` and
+  `class`; the help also named `variable`, which the index does not record, and
+  any other name is now a usage error (`eostudio/cli/enhanced_commands.py`,
+  `eostudio/core/ai/workspace_intelligence.py`).
 - **Dragging a timeline keyframe onto another one keeps hold of it**: while a
   keyframe was dragged, `TimelineWidget` found it again by its time. When
   another keyframe of the track was at that time, the widget could take that
@@ -37,6 +50,10 @@
   has one statement per line, and runs the script as `__main__` so code under
   `if __name__ == "__main__":` is profiled too
   (`eostudio/core/devtools/profiler.py`).
+- **`EoStudio complete --line` reports a line that is not in the file**: a line
+  past the end stopped the command with an `IndexError` traceback, `--line 0`
+  completed at the end of the file, and a negative line counted from the end.
+  Each is now a usage error (`eostudio/cli/enhanced_commands.py`).
 - **Git blame names the author of every line**:
   `git blame --porcelain` prints a commit's `author` and `author-time` lines
   only the first time that commit appears in the output. `GitIntegration.blame()`

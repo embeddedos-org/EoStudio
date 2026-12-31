@@ -163,7 +163,9 @@ class TimelineWidget(tk.Frame):
         self._canvas.bind("<B1-Motion>", self._on_drag)
         self._canvas.bind("<ButtonRelease-1>", self._on_release)
         self._canvas.bind("<Configure>", lambda e: self._redraw())
-        self._canvas.bind("<MouseWheel>", self._on_scroll)
+        self._canvas.bind("<MouseWheel>", self._on_scroll)  # Windows / macOS
+        self._canvas.bind("<Button-4>", lambda e: self._zoom_in())  # X11 wheel up
+        self._canvas.bind("<Button-5>", lambda e: self._zoom_out())  # X11 wheel down
 
     def set_timeline(self, timeline: AnimationTimeline) -> None:
         self._timeline = timeline
