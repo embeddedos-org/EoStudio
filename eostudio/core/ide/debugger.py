@@ -145,6 +145,7 @@ class _DAPTransport:
         self._responses: Dict[int, DAPMessage] = {}
         self._reader_thread: Optional[threading.Thread] = None
         self._running = False
+        self._closed = False  # the adapter has closed its end of the connection
         self._event_handlers: Dict[str, List[Callable[[DAPMessage], None]]] = {}
         self._socket: Optional[socket.socket] = None
         self._socket_rfile: Optional[Any] = None
@@ -240,6 +241,8 @@ class _DAPTransport:
         msg = DAPMessage(seq=seq, type="request", command=command, arguments=arguments)
         event = threading.Event()
         self._pending[seq] = event
+        if self._closed:  # checked after registering, so the reader cannot miss it
+            event.set()
         self._write(msg.encode())
         return seq, event
 
@@ -255,6 +258,7 @@ class _DAPTransport:
                 command=command,
                 message="Request timed out",
             )
+        self._pending.pop(seq, None)
         return self._responses.pop(
             seq,
             DAPMessage(
@@ -289,6 +293,10 @@ class _DAPTransport:
                 if self._running:
                     continue
                 break
+        # No response can arrive any more: wake the requests that wait for one.
+        self._closed = True
+        for evt in list(self._pending.values()):
+            evt.set()
 
     def _read_message(self) -> Optional[DAPMessage]:
         stream = self._socket_rfile if self._socket_rfile else (self._process.stdout if self._process else None)
