@@ -47,6 +47,12 @@ class ScreenTransition:
     def get_css_animation(self) -> Dict[str, str]:
         """Generate CSS animation properties for this transition."""
         animations: Dict[TransitionType, Dict[str, str]] = {
+            TransitionType.NONE: {
+                "enter": "none",
+                "exit": "none",
+                "css_enter": "animation: none",
+                "css_exit": "animation: none",
+            },
             TransitionType.FADE: {
                 "enter": "opacity: 0 -> 1",
                 "exit": "opacity: 1 -> 0",
@@ -102,6 +108,9 @@ class ScreenTransition:
 
     def generate_framer_motion_props(self) -> Dict[str, Any]:
         """Generate Framer Motion transition props."""
+        if self.transition_type == TransitionType.NONE:
+            return {"initial": {}, "animate": {}, "exit": {}, "transition": {"duration": 0}}
+
         variants: Dict[TransitionType, Dict[str, Any]] = {
             TransitionType.FADE: {
                 "initial": {"opacity": 0},
