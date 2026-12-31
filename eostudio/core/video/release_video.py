@@ -132,8 +132,18 @@ class ChangelogParser:
         if not raw:
             return []
         tags = raw.splitlines()
-        tags.sort(key=self._semver_key)
+        tags.sort(key=self._tag_order)
         return tags
+
+    @classmethod
+    def _tag_order(cls, tag: str) -> tuple:
+        """Sort key for a tag: by version, with pre-releases before their release."""
+        m = re.match(r"v?(\d+(?:\.\d+)*)(?![\d.])-?([A-Za-z0-9].*)", tag.split("+")[0])
+        if not m:
+            return (cls._semver_key(tag.split("+")[0]), 1, ())
+        # Numbers sort below words, as in semver ("1.0.0-1" < "1.0.0-rc").
+        parts = re.findall(r"\d+|[A-Za-z]+", m.group(2))
+        return (cls._semver_key(m.group(1)), 0, tuple((0, int(p), "") if p.isdigit() else (1, 0, p) for p in parts))
 
     @staticmethod
     def _semver_key(tag: str) -> tuple:
