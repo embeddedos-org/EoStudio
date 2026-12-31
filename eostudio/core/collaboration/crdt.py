@@ -29,6 +29,9 @@ class CRDTDocument:
         self._text: list[str] = []
         self._history: list[CRDTOperation] = []
         self._vector_clock: dict[str, int] = {}
+        # The text and clock before the first operation in _history.
+        self._base: list[str] = []
+        self._base_clock: dict[str, int] = {}
 
     def insert(self, position: int, text: str, author: str) -> CRDTOperation:
         self._vector_clock[author] = self._vector_clock.get(author, 0) + 1
@@ -70,11 +73,54 @@ class CRDTDocument:
         self._history.append(op)
 
     def merge(self, remote_ops: list[CRDTOperation]) -> None:
-        for remote_op in remote_ops:
-            transformed = remote_op
-            for local_op in self._history:
-                transformed, _ = self.transform(transformed, local_op)
-            self.apply(transformed)
+        """Add remote operations; sites that hold the same operations get the same text.
+
+        An operation that is already part of the document is ignored.
+        """
+        seen = {self._op_id(op) for op in self._history}
+        for op in remote_ops:
+            author, number = op_id = self._op_id(op)
+            if number and (op_id in seen or number <= self._base_clock.get(author, 0)):
+                continue
+            seen.add(op_id)
+            self._history.append(op)
+            for user, count in op.vector_clock.items():
+                self._vector_clock[user] = max(count, self._vector_clock.get(user, 0))
+        self._text = self._replay()
+
+    @staticmethod
+    def _op_id(op: CRDTOperation) -> tuple[str, int]:
+        """The author and the author's own count; 0 for an operation without a clock."""
+        return op.author, op.vector_clock.get(op.author, 0)
+
+    def _replay(self) -> list[str]:
+        """Rebuild the text from every operation, in an order all sites agree on.
+
+        A position counts the characters its author could see: those from
+        operations in the operation's vector clock. Deleted characters stay in
+        the list, marked with the deletes, because a concurrent operation may
+        still count them.
+        """
+        chars: list[tuple[str, tuple[str, int] | None, list[tuple[str, int]]]] = [(ch, None, []) for ch in self._base]
+        # The sum of a clock is higher than that of every clock it includes.
+        ordered = sorted(self._history, key=lambda op: (sum(op.vector_clock.values()), *self._op_id(op)))
+        for op in ordered:
+            clock = op.vector_clock
+            visible = [
+                i
+                for i, (_, origin, deletes) in enumerate(chars)
+                if (origin is None or 0 < origin[1] <= clock.get(origin[0], 0))
+                and not any(0 < number <= clock.get(author, 0) for author, number in deletes)
+            ]
+            position = max(0, op.position)
+            if op.type == OperationType.INSERT:
+                before = visible[:position]
+                at = before[-1] + 1 if before else 0
+                chars[at:at] = [(ch, self._op_id(op), []) for ch in op.content]
+            elif op.type == OperationType.DELETE:
+                for i in visible[position : position + op.length]:
+                    chars[i][2].append(self._op_id(op))
+        return [ch for ch, _, deletes in chars if not deletes]
 
     def get_text(self) -> str:
         return "".join(self._text)
@@ -149,4 +195,6 @@ class CRDTDocument:
         doc = cls(data["doc_id"])
         doc._text = list(data["text"])
         doc._vector_clock = dict(data.get("vector_clock", {}))
+        doc._base = list(doc._text)
+        doc._base_clock = dict(doc._vector_clock)
         return doc
