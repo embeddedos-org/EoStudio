@@ -37,8 +37,9 @@ _ANSI_RE = re.compile(
     (?:\x1b          # ESC character
       (?:
         \[           # CSI - Control Sequence Introducer
-        [0-9;]*      # parameter bytes
-        [A-Za-z]     # final byte
+        [0-?]*       # parameter bytes, including the private markers <=>?
+        [ -/]*       # intermediate bytes
+        [@-~]        # final byte
       |
         \]           # OSC - Operating System Command
         .*?          # payload
@@ -46,7 +47,7 @@ _ANSI_RE = re.compile(
       |
         [()#][0-9A-Za-z]?  # Character set / line drawing
       |
-        [A-Za-z]     # Simple two-char sequence (e.g. ESC M)
+        [0-9A-Za-z<=>]  # Simple two-char sequence (e.g. ESC M, ESC 7, ESC =)
       )
     )
     """,
