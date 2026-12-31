@@ -56,6 +56,8 @@ def generate_code(
     components = scene_data.get("components", scene_data.get("objects", [])) or project.components
     screens = scene_data.get("screens", [])
     models = scene_data.get("models", [])
+    # These targets only read screens, so a design kept as plain components becomes one screen.
+    app_screens = screens or ([{"name": "Home", "components": components}] if components else [])
     app_name = getattr(project, "name", "MyApp") or "MyApp"
     package_name = getattr(project, "package_name", "com.example.app") or "com.example.app"
 
@@ -67,40 +69,40 @@ def generate_code(
         "react": lambda: _generate_react(components, screens),
         "openscad": lambda: _generate_openscad(components, screens),
         # Mobile generators
-        "mobile-flutter": lambda: _generate_mobile("flutter", screens, app_name, package_name),
-        "mobile-react-native": lambda: _generate_mobile("react_native", screens, app_name, package_name),
-        "mobile-kotlin": lambda: _generate_mobile("kotlin", screens, app_name, package_name),
-        "mobile-swift": lambda: _generate_mobile("swift", screens, app_name, package_name),
+        "mobile-flutter": lambda: _generate_mobile("flutter", app_screens, app_name, package_name),
+        "mobile-react-native": lambda: _generate_mobile("react_native", app_screens, app_name, package_name),
+        "mobile-kotlin": lambda: _generate_mobile("kotlin", app_screens, app_name, package_name),
+        "mobile-swift": lambda: _generate_mobile("swift", app_screens, app_name, package_name),
         # Desktop generators
-        "desktop-electron": lambda: _generate_desktop("electron", screens, app_name),
-        "desktop-tauri": lambda: _generate_desktop("tauri", screens, app_name),
-        "desktop-tkinter": lambda: _generate_desktop("tkinter", screens, app_name),
-        "desktop-qt": lambda: _generate_desktop("qt", screens, app_name),
-        "desktop-compose-desktop": lambda: _generate_desktop("compose_desktop", screens, app_name),
+        "desktop-electron": lambda: _generate_desktop("electron", app_screens, app_name),
+        "desktop-tauri": lambda: _generate_desktop("tauri", app_screens, app_name),
+        "desktop-tkinter": lambda: _generate_desktop("tkinter", app_screens, app_name),
+        "desktop-qt": lambda: _generate_desktop("qt", app_screens, app_name),
+        "desktop-compose-desktop": lambda: _generate_desktop("compose_desktop", app_screens, app_name),
         # Web-app generators
-        "webapp-react-fastapi": lambda: _generate_webapp("react", "fastapi", screens, app_name, models),
-        "webapp-react-flask": lambda: _generate_webapp("react", "flask", screens, app_name, models),
-        "webapp-vue-fastapi": lambda: _generate_webapp("vue", "fastapi", screens, app_name, models),
-        "webapp-vue-flask": lambda: _generate_webapp("vue", "flask", screens, app_name, models),
+        "webapp-react-fastapi": lambda: _generate_webapp("react", "fastapi", app_screens, app_name, models),
+        "webapp-react-flask": lambda: _generate_webapp("react", "flask", app_screens, app_name, models),
+        "webapp-vue-fastapi": lambda: _generate_webapp("vue", "fastapi", app_screens, app_name, models),
+        "webapp-vue-flask": lambda: _generate_webapp("vue", "flask", app_screens, app_name, models),
         # Database generators
         "database-sql": lambda: _generate_database("sql", scene_data, app_name),
         "database-sqlalchemy": lambda: _generate_database("sqlalchemy", scene_data, app_name),
         "database-prisma": lambda: _generate_database("prisma", scene_data, app_name),
         "database-django": lambda: _generate_database("django", scene_data, app_name),
         # .NET generators
-        "desktop-maui": lambda: _generate_dotnet("maui", screens, app_name),
-        "desktop-wpf": lambda: _generate_dotnet("wpf", screens, app_name),
-        "desktop-winui": lambda: _generate_dotnet("winui", screens, app_name),
+        "desktop-maui": lambda: _generate_dotnet("maui", app_screens, app_name),
+        "desktop-wpf": lambda: _generate_dotnet("wpf", app_screens, app_name),
+        "desktop-winui": lambda: _generate_dotnet("winui", app_screens, app_name),
         # GTK generators
-        "desktop-gtk-python": lambda: _generate_gtk("gtk-python", screens, app_name),
-        "desktop-gtk-c": lambda: _generate_gtk("gtk-c", screens, app_name),
+        "desktop-gtk-python": lambda: _generate_gtk("gtk-python", app_screens, app_name),
+        "desktop-gtk-c": lambda: _generate_gtk("gtk-c", app_screens, app_name),
         # Game engine generators
-        "game-godot": lambda: _generate_game_engine("godot", screens, app_name),
-        "game-unity": lambda: _generate_game_engine("unity", screens, app_name),
-        "game-unreal": lambda: _generate_game_engine("unreal", screens, app_name),
+        "game-godot": lambda: _generate_game_engine("godot", app_screens, app_name),
+        "game-unity": lambda: _generate_game_engine("unity", app_screens, app_name),
+        "game-unreal": lambda: _generate_game_engine("unreal", app_screens, app_name),
         # WASM generators
-        "wasm-rust": lambda: _generate_wasm("wasm-rust", screens, app_name),
-        "wasm-assemblyscript": lambda: _generate_wasm("wasm-assemblyscript", screens, app_name),
+        "wasm-rust": lambda: _generate_wasm("wasm-rust", app_screens, app_name),
+        "wasm-assemblyscript": lambda: _generate_wasm("wasm-assemblyscript", app_screens, app_name),
         # Firmware generators
         "firmware-eos": lambda: _generate_firmware("eos", scene_data, app_name),
         "firmware-baremetal": lambda: _generate_firmware("baremetal", scene_data, app_name),
