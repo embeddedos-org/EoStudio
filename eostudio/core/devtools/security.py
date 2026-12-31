@@ -127,7 +127,11 @@ _SECRET_PATTERNS = [
     (re.compile(r"""xoxb-[0-9]{10,13}-[0-9]{10,13}-[a-zA-Z0-9]{24}"""), "Slack Bot Token", Severity.CRITICAL),
     (re.compile(r"""xoxp-[0-9]{10,13}-[0-9]{10,13}-[a-zA-Z0-9]{24}"""), "Slack User Token", Severity.CRITICAL),
     (re.compile(r"""sk-[A-Za-z0-9]{48}"""), "OpenAI API Key", Severity.CRITICAL),
-    (re.compile(r"""-----BEGIN (?:RSA |EC |DSA )?PRIVATE KEY-----"""), "Private Key", Severity.CRITICAL),
+    (
+        re.compile(r"""-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----"""),
+        "Private Key",
+        Severity.CRITICAL,
+    ),
     (
         re.compile(r"""(?:api[_-]?key|apikey)\s*[:=]\s*['"]?[A-Za-z0-9_\-]{20,}""", re.IGNORECASE),
         "Generic API Key",
