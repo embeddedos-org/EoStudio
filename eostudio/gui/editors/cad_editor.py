@@ -110,6 +110,7 @@ class CADEditor(tk.Frame):
         self._sketch.bind("<ButtonPress-1>", self._on_sketch_press)
         self._sketch.bind("<ButtonRelease-1>", self._on_sketch_release)
         self._sketch.bind("<Motion>", self._on_sketch_motion)
+        self._sketch.bind("<B1-Motion>", self._on_sketch_drag)
 
         model_frame = tk.Frame(center, bg=self._bg)
         center.add(model_frame, stretch="always")
@@ -128,9 +129,18 @@ class CADEditor(tk.Frame):
         self._sketch_tool = tool_id
 
     def _on_sketch_press(self, event: tk.Event) -> None:
+        if self._sketch_tool == "pan":
+            self._sketch._on_pan_start(event)
+            return
         wx, wy = self._sketch.screen_to_world(event.x, event.y)
         wx, wy = self._sketch.snap_point(wx, wy)
         self._draw_start = (wx, wy)
+
+    def _on_sketch_drag(self, event: tk.Event) -> None:
+        if self._sketch_tool == "pan":
+            self._sketch._on_pan_move(event)
+        else:
+            self._on_sketch_motion(event)
 
     def _on_sketch_motion(self, event: tk.Event) -> None:
         if self._draw_start is None:
