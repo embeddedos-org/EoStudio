@@ -138,6 +138,8 @@ class MobileAppGenerator:
     ) -> Dict[str, str]:
         files: Dict[str, str] = {}
         snake_app = self._snake(app_name)
+        if snake_app[:1].isdigit():
+            snake_app = f"app_{snake_app}"
 
         route_entries: List[str] = []
         import_lines: List[str] = []
@@ -204,8 +206,21 @@ class MobileAppGenerator:
             fname = self._snake(screen.get("name", "home"))
             comps = screen.get("components", [])
             body = self._flutter_widgets(comps, indent=12)
+            nav_buttons = ""
+            for other in screens:
+                if other is screen:
+                    continue
+                # The same paths as in main.dart, where the first screen is "/".
+                path = "/" if other is screens[0] else f"/{self._snake(other.get('name', 'home'))}"
+                nav_buttons += (
+                    f"            TextButton(\n"
+                    f"              onPressed: () => context.push('{path}'),\n"
+                    f"              child: const Text('Go to {self._pascal(other.get('name', 'Home'))}'),\n"
+                    f"            ),\n"
+                )
+            router_import = "import 'package:go_router/go_router.dart';\n" if nav_buttons else ""
             files[f"lib/screens/{fname}_screen.dart"] = (
-                "import 'package:flutter/material.dart';\n\n"
+                f"import 'package:flutter/material.dart';\n{router_import}\n"
                 f"class {sname}Screen extends StatelessWidget {{\n"
                 f"  const {sname}Screen({{super.key}});\n\n"
                 "  @override\n"
@@ -218,6 +233,7 @@ class MobileAppGenerator:
                 "          crossAxisAlignment: CrossAxisAlignment.stretch,\n"
                 "          children: [\n"
                 f"{body}"
+                f"{nav_buttons}"
                 "          ],\n"
                 "        ),\n"
                 "      ),\n"
@@ -279,10 +295,13 @@ class MobileAppGenerator:
                     f"{pad}  ),\n"
                     f"{pad}),\n"
                 )
-            elif ctype == "Container" and children:
+            elif children:
                 direction = comp.get("direction", "column")
                 widget = "Row" if direction == "row" else "Column"
-                child_body = self._flutter_widgets(children, indent + 2)
+                if widget == "Row":
+                    child_body = self._row_children(children, indent + 2)
+                else:
+                    child_body = self._flutter_widgets(children, indent + 2)
                 lines.append(f"{pad}{widget}(\n{pad}  children: [\n{child_body}{pad}  ],\n{pad}),\n")
             elif ctype == "Switch":
                 lines.append(f"{pad}Switch(value: false, onChanged: (v) {{}}),\n")
@@ -292,9 +311,27 @@ class MobileAppGenerator:
             lines.append(f"{pad}const SizedBox(height: 12),\n")
         return "".join(lines)
 
+    def _row_children(self, children: List[Dict[str, Any]], indent: int) -> str:
+        """Render the children of a Row, giving a bounded width to those that cannot do without one."""
+        lines: List[str] = []
+        pad = " " * indent
+        for child in children:
+            if child.get("type", "Container") in ("Input", "TextArea", "Card", "Container"):
+                body = self._flutter_widgets([child], indent + 4)
+                lines.append(f"{pad}Expanded(\n{pad}  child: Column(children: [\n{body}{pad}  ]),\n{pad}),\n")
+            else:
+                lines.append(self._flutter_widgets([child], indent))
+        return "".join(lines)
+
     # ------------------------------------------------------------------
     # React Native
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _jsx_text(value: Any) -> str:
+        """Write *value* with character references, which JSX decodes in text and in attributes."""
+        text = str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        return text.replace('"', "&quot;").replace("{", "&#123;").replace("}", "&#125;")
 
     def _gen_react_native(
         self,
@@ -333,13 +370,14 @@ class MobileAppGenerator:
             "{\n"
             f'  "name": "{self._snake(app_name)}",\n'
             '  "version": "1.0.0",\n'
-            '  "main": "index.js",\n'
+            '  "main": "node_modules/expo/AppEntry.js",\n'
             '  "scripts": {\n'
             '    "start": "expo start",\n'
             '    "android": "expo start --android",\n'
             '    "ios": "expo start --ios"\n'
             "  },\n"
             '  "dependencies": {\n'
+            '    "expo": "~51.0.0",\n'
             '    "react": "18.2.0",\n'
             '    "react-native": "0.74.0",\n'
             '    "@react-navigation/native": "^6.1.0",\n'
@@ -438,7 +476,7 @@ class MobileAppGenerator:
         pad = " " * indent
         for comp in components:
             ctype = comp.get("type", "Container")
-            label = comp.get("label", comp.get("text", ""))
+            label = self._jsx_text(comp.get("label", comp.get("text", "")))
             children = comp.get("children", [])
 
             if ctype == "Button":
@@ -453,18 +491,18 @@ class MobileAppGenerator:
             elif ctype == "Text":
                 lines.append(f"{pad}<Text style={{styles.text}}>{label}</Text>\n")
             elif ctype in ("Input", "TextArea"):
-                ph = comp.get("placeholder", label)
+                ph = self._jsx_text(comp["placeholder"]) if "placeholder" in comp else label
                 multi = " multiline numberOfLines={5}" if ctype == "TextArea" else ""
                 lines.append(f'{pad}<TextInput style={{styles.input}} placeholder="{ph}"{multi} />\n')
             elif ctype == "Image":
-                src = comp.get("src", "https://via.placeholder.com/150")
+                src = str(comp.get("src", "https://via.placeholder.com/150")).replace("\\", "\\\\").replace("'", "\\'")
                 lines.append(f"{pad}<Image style={{styles.image}} source={{{{ uri: '{src}' }}}} />\n")
             elif ctype == "Card":
                 child_body = self._rn_components(children, indent + 2) if children else f"{pad}  <Text>{label}</Text>\n"
                 lines.append(f"{pad}<View style={{styles.card}}>\n{child_body}{pad}</View>\n")
             elif ctype == "Switch":
                 lines.append(f"{pad}<Switch value={{false}} onValueChange={{() => {{}}}} />\n")
-            elif ctype == "Container" and children:
+            elif children:
                 child_body = self._rn_components(children, indent + 2)
                 lines.append(f"{pad}<View>\n{child_body}{pad}</View>\n")
             else:
@@ -655,7 +693,7 @@ class MobileAppGenerator:
                     f'{pad}    android:scaleType="centerCrop"\n'
                     f'{pad}    android:layout_marginBottom="12dp" />\n\n'
                 )
-            elif ctype == "Card" or (ctype == "Container" and children):
+            elif ctype == "Card" or children:
                 child_body = self._kotlin_xml_widgets(children, indent + 4)
                 lines.append(
                     f"{pad}<LinearLayout\n"
@@ -775,12 +813,18 @@ class MobileAppGenerator:
 
         return files
 
+    @staticmethod
+    def _swift_text(value: Any) -> str:
+        """Escape *value* for use between double quotes in Swift source."""
+        text = str(value).replace("\\", "\\\\").replace('"', '\\"')
+        return text.replace("\r", "\\r").replace("\n", "\\n")
+
     def _swift_views(self, components: List[Dict[str, Any]], indent: int) -> str:
         lines: List[str] = []
         pad = " " * indent
         for comp in components:
             ctype = comp.get("type", "Container")
-            label = comp.get("label", comp.get("text", ""))
+            label = self._swift_text(comp.get("label", comp.get("text", "")))
             children = comp.get("children", [])
 
             if ctype == "Button":
@@ -792,7 +836,7 @@ class MobileAppGenerator:
             elif ctype == "Text":
                 lines.append(f'{pad}Text("{label}")\n')
             elif ctype == "Input":
-                ph = comp.get("placeholder", label)
+                ph = self._swift_text(comp["placeholder"]) if "placeholder" in comp else label
                 lines.append(f'{pad}TextField("{ph}", text: .constant(""))\n{pad}    .textFieldStyle(.roundedBorder)\n')
             elif ctype == "TextArea":
                 lines.append(
@@ -801,7 +845,7 @@ class MobileAppGenerator:
                     f"{pad}    .border(Color.gray.opacity(0.3))\n"
                 )
             elif ctype == "Image":
-                src = comp.get("src", "https://via.placeholder.com/150")
+                src = self._swift_text(comp.get("src", "https://via.placeholder.com/150"))
                 lines.append(
                     f'{pad}AsyncImage(url: URL(string: "{src}")) {{ image in\n'
                     f"{pad}    image.resizable().aspectRatio(contentMode: .fit)\n"
@@ -814,7 +858,7 @@ class MobileAppGenerator:
                 lines.append(f"{pad}GroupBox {{\n{child_body}{pad}}}\n")
             elif ctype == "Switch":
                 lines.append(f'{pad}Toggle("{label}", isOn: .constant(false))\n')
-            elif ctype == "Container" and children:
+            elif children:
                 direction = comp.get("direction", "column")
                 stack = "HStack" if direction == "row" else "VStack"
                 child_body = self._swift_views(children, indent + 4)
@@ -829,8 +873,11 @@ class MobileAppGenerator:
 
     @staticmethod
     def _pascal(name: str) -> str:
-        return "".join(w.capitalize() for w in name.replace("-", " ").replace("_", " ").split())
+        # Every other character ends a word, so the result can be used as an identifier.
+        words = "".join(c if c.isalnum() else " " for c in name).split()
+        result = "".join(w.capitalize() for w in words)
+        return f"X{result}" if result[:1].isdigit() else result
 
     @staticmethod
     def _snake(name: str) -> str:
-        return name.lower().replace(" ", "_").replace("-", "_")
+        return "".join(c if c.isalnum() else "_" for c in name.lower())

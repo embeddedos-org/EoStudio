@@ -361,6 +361,21 @@ class WorkspaceIntelligence:
 
         return results[:top_k]
 
+    def search_symbols(self, query: str, kind: str, top_k: int = 10) -> List[Symbol]:
+        """Search the symbols of one kind by name, without full-text matches.
+
+        Args:
+            query: Substring or regex pattern to match against symbol names.
+            kind: Symbol kind, "function" or "class".
+            top_k: Maximum number of results.
+
+        Returns:
+            Matching symbols sorted by relevance.
+        """
+        if not self._indexed:
+            self.index()
+        return self._index.search(query, kind=kind)[:top_k]
+
     def _text_search(self, query: str) -> List[Dict[str, Any]]:
         """Full-text search across all indexed files."""
         results: List[Dict[str, Any]] = []
