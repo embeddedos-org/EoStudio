@@ -582,9 +582,15 @@ class LanguageServer:
         """
         if uri is None:
             uri = self._path_to_uri(os.path.join(self.workspace_path, "__eostudio_tmp__.py"))
-            self.did_open(uri, self.language, source)
-        else:
+
+        # Forget the result for the previous text, so the loop below waits
+        # for the one that belongs to *source*.
+        with self._diagnostics_lock:
+            self._diagnostics.pop(uri, None)
+        if uri in self._document_versions:
             self.did_change(uri, source)
+        else:
+            self.did_open(uri, self.language, source)
 
         # Give the server a moment to publish diagnostics
         deadline = time.monotonic() + 5.0
