@@ -23,7 +23,6 @@ client = LLMClient(config)
 client = LLMClient.from_env()     # From environment variables
 client.is_available() -> bool
 client.chat(messages) -> str
-client.stream_chat(messages) -> Iterator[str]
 client.chat_json(messages) -> dict
 ```
 
@@ -42,8 +41,7 @@ agent = DesignAgent(
 
 agent.ask(prompt: str) -> str
 agent.suggest_improvements(design: dict) -> list[str]
-agent.explain_component(component_type: str) -> str
-agent.generate_design_brief(description: str) -> dict
+agent.generate_design_brief(prompt: str) -> dict
 agent.set_domain(domain: str) -> None
 agent.clear_history() -> None
 ```
@@ -64,12 +62,9 @@ ctx = EditorContext(
 
 response: ChatResponse = chat.send_message("Help me", context=ctx)
 # response.content: str
-# response.suggestions: list[str]
 # response.context_used: bool
 
-chat.get_suggestions(context=ctx) -> list[str]
-chat.get_sample_prompts(editor_type=None) -> list[str]
-chat.get_history() -> list[dict]
+chat.get_sample_prompts() -> list[str]
 chat.clear_history() -> None
 chat.message_count -> int
 ```
@@ -95,7 +90,6 @@ from eostudio.core.ai.simulator import AISimulator
 sim = AISimulator(llm_client=None)
 
 sim.suggest_parameters(model: dict) -> dict
-sim.analyze_results(signals: dict[str, list[float]]) -> str
 sim.detect_instability(signals: dict[str, list[float]]) -> list[str]
 sim.recommend_controller(plant_description: str) -> dict
 ```
@@ -205,7 +199,7 @@ loaded.export("stl", "output.stl")
 
 ```python
 from eostudio.formats.obj import OBJExporter
-from eostudio.formats.stl import STLExporter
+from eostudio.formats.stl import STLExporter, export_stl_binary
 from eostudio.formats.svg import SVGExporter
 from eostudio.formats.dxf import DXFExporter
 from eostudio.formats.gltf import GLTFExporter
@@ -213,7 +207,7 @@ from eostudio.formats.gltf import GLTFExporter
 exporter = STLExporter()
 ascii_str = exporter.export_ascii(mesh)
 binary_bytes = exporter.export_binary(mesh)
-exporter.export_to_file(mesh, "output.stl")
+export_stl_binary(mesh, "output.stl")  # or export_stl_ascii
 ```
 
 ---
