@@ -348,7 +348,7 @@ class PromoEditor(tk.Frame):
         self._time_label.config(text=f"{self._current_time:.1f}s / {self._compositor.duration:.1f}s")
 
     def _toggle_play(self) -> None:
-        self._playing = not self._playing
+        self._playing = self._compositor is not None and not self._playing
         if self._playing:
             self._animate()
 
