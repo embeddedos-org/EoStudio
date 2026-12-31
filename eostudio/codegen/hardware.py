@@ -12,6 +12,11 @@ import textwrap
 from typing import Any, Dict, List, Optional
 
 
+def _mhz_to_hz(mhz: float) -> int:
+    """Convert a clock in MHz, which may be fractional such as 62.5, to whole Hz."""
+    return round(mhz * 1_000_000)
+
+
 class FirmwareGenerator:
     """Generates a complete firmware project from a board configuration."""
 
@@ -111,8 +116,8 @@ class FirmwareGenerator:
             "",
             f"/* Board: {self.name}  CPU: {self.cpu}  Clock: {self.clock_mhz} MHz */",
             "",
-            f"#define SYSTEM_CLOCK_HZ   ({self.clock_mhz}000000UL)",
-            f"#define HSE_VALUE         ({self.board.get('hse_mhz', 8)}000000UL)",
+            f"#define SYSTEM_CLOCK_HZ   ({_mhz_to_hz(self.clock_mhz)}UL)",
+            f"#define HSE_VALUE         ({_mhz_to_hz(self.board.get('hse_mhz', 8))}UL)",
             f"#define HSI_VALUE         (16000000UL)",
             "",
         ]
@@ -180,7 +185,7 @@ class FirmwareGenerator:
                 #define EOS_PRODUCT_NAME       "{app_name}"
                 #define EOS_PRODUCT_BOARD      "{self.name}"
                 #define EOS_PRODUCT_ARCH       "{self.arch}"
-                #define EOS_PRODUCT_CLOCK_HZ   ({self.clock_mhz}000000UL)
+                #define EOS_PRODUCT_CLOCK_HZ   ({_mhz_to_hz(self.clock_mhz)}UL)
                 #define EOS_TICK_RATE_HZ       (1000U)
                 #define EOS_MAX_TASKS          (16U)
                 #define EOS_STACK_SIZE_DEFAULT  (1024U)
@@ -242,7 +247,7 @@ class FirmwareGenerator:
                 #ifndef FREERTOS_CONFIG_H
                 #define FREERTOS_CONFIG_H
                 #define configUSE_PREEMPTION              1
-                #define configCPU_CLOCK_HZ                ({self.clock_mhz}000000UL)
+                #define configCPU_CLOCK_HZ                ({_mhz_to_hz(self.clock_mhz)}UL)
                 #define configTICK_RATE_HZ                (1000)
                 #define configMAX_PRIORITIES              (8)
                 #define configMINIMAL_STACK_SIZE          (128)
