@@ -385,6 +385,8 @@ class AgenticCoder:
         )
         new_content = self._router.complete(prompt, task=TaskType.REFACTOR, complexity=6)
         new_content = self._strip_fences(new_content)
+        if not new_content:
+            raise ValueError(f"The model returned no content for {rel_path}; the file was left unchanged")
         full_path.write_text(new_content, encoding="utf-8")
         return f"Edited {rel_path}"
 
