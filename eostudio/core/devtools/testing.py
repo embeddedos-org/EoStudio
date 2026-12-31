@@ -497,11 +497,13 @@ class TestRunner:
     def _parse_swift(self, stdout: str, stderr: str, suite_name: str) -> TestSuite:
         suite = TestSuite(name=suite_name)
         pattern = re.compile(
-            r"^Test Case\s+'-\[(?P<name>[^\]]+)\]'\s+(?P<status>passed|failed)\s+\((?P<dur>[\d.]+)\s+seconds\)",
+            # macOS writes '-[Module.Class test]', Linux and Windows write 'Class.test'.
+            r"^Test Case\s+'(?:-\[)?(?P<name>[^\]']+)\]?'\s+(?P<status>passed|failed|skipped)"
+            r"\s+\((?P<dur>[\d.]+)\s+seconds\)",
             re.MULTILINE,
         )
         for m in pattern.finditer(stdout + "\n" + stderr):
-            status = TestStatus.PASSED if m.group("status") == "passed" else TestStatus.FAILED
+            status = TestStatus(m.group("status"))
             suite.add_result(TestResult(name=m.group("name"), status=status, duration=float(m.group("dur"))))
         if not suite.tests:
             self._fallback_summary(suite, stdout, stderr)
