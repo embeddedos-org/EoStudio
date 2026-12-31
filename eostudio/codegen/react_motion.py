@@ -65,8 +65,9 @@ class ReactMotionGenerator:
         screens_list = screens or [{"name": "Home", "components": components}]
         for screen in screens_list:
             name = self._component_name(screen.get("name", "Home"))
-            screen_clips = [c for c in timeline.clips if c.target_id.startswith(name.lower())]
-            files[f"src/screens/{name}.jsx"] = self._fm_screen(name, screen.get("components", components), screen_clips)
+            files[f"src/screens/{name}.jsx"] = self._fm_screen(
+                name, screen.get("components", components), timeline.clips
+            )
             files[f"src/screens/{name}.module.css"] = self._fm_screen_css(name)
 
         return files
