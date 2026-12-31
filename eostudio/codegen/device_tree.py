@@ -224,6 +224,7 @@ class DeviceTreeGenerator:
         )
 
         # interrupt controller
+        irq_cells = 1
         for ic_key in ("nvic", "gic", "plic", "intc"):
             ic = tmpl.get(ic_key)
             if ic:
@@ -231,8 +232,11 @@ class DeviceTreeGenerator:
                     name=ic_key,
                     compatible=ic["compatible"],
                     properties={k: v for k, v in ic.items() if k != "compatible"},
+                    label=ic_key,
                 )
                 soc.add_child(ic_node)
+                soc.properties["interrupt-parent"] = f"&{ic_key}"
+                irq_cells = ic["#interrupt-cells"]
                 break
 
         # peripherals
@@ -260,7 +264,7 @@ class DeviceTreeGenerator:
             irq = periph.get("irq")
             props: Dict[str, Any] = {}
             if irq is not None:
-                props["interrupts"] = [irq]
+                props["interrupts"] = DeviceTreeGenerator._interrupt_specifier(irq, irq_cells)
             if periph.get("clock"):
                 props["clock-frequency"] = periph["clock"]
             props.update({k: v for k, v in periph.items() if k not in ("type", "name", "base", "size", "irq", "clock")})
@@ -283,6 +287,20 @@ class DeviceTreeGenerator:
     def _label(name: str) -> str:
         """Turn a peripheral name into a label; labels allow only letters, digits and ``_``."""
         return re.sub(r"[^0-9A-Za-z_]", "_", name)
+
+    @staticmethod
+    def _interrupt_specifier(irq: Any, cells: int) -> List[int]:
+        """Return the cells that describe *irq* to a controller with *cells* ``#interrupt-cells``.
+
+        A list or tuple is taken as the finished specifier.
+        """
+        if isinstance(irq, (list, tuple)):
+            return list(irq)
+        if cells == 3:
+            return [0, irq, 4]  # GIC: shared peripheral interrupt, number, active high level
+        if cells == 2:
+            return [irq, 0]  # NVIC: number, priority
+        return [irq]
 
     @classmethod
     def _format_value(cls, val: Any) -> str:
@@ -358,6 +376,8 @@ class DeviceTreeGenerator:
                 lines.append(f"{inner}{key};")
             elif isinstance(val, bool) and not val:
                 continue
+            elif key == "interrupt-parent" and isinstance(val, str) and val.startswith("&"):
+                lines.append(f"{inner}{key} = <{val}>;")  # a phandle, not a path
             else:
                 formatted = cls._format_value(val)
                 lines.append(f"{inner}{key} = {formatted};")
