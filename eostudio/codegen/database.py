@@ -296,6 +296,8 @@ def generate_sql(schema: DatabaseSchema, dialect: str = "sqlite") -> str:
                     parts = [f"    {col.name} INT AUTO_INCREMENT PRIMARY KEY"]
                 else:
                     parts.append("PRIMARY KEY")
+                    if col.default is not None:
+                        parts.append(f"DEFAULT {col.default}")
             else:
                 if not col.nullable:
                     parts.append("NOT NULL")
