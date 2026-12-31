@@ -326,6 +326,7 @@ class PluginManager:
             os.path.expanduser("~/.EoStudio/plugins"),
         ]
         self._manifests: Dict[str, PluginManifest] = {}
+        self._locations: Dict[str, str] = {}
 
     def discover(self) -> List[PluginManifest]:
         """Scan plugin_dirs for manifest.json files."""
@@ -344,6 +345,7 @@ class PluginManager:
                     manifest = PluginManifest.from_dict(data)
                     manifest_dir = os.path.join(pdir, entry)
                     self._manifests[manifest.id] = manifest
+                    self._locations[manifest.id] = os.path.abspath(manifest_dir)
                     if manifest_dir not in sys.path:
                         sys.path.insert(0, manifest_dir)
                     discovered.append(manifest)
@@ -351,6 +353,27 @@ class PluginManager:
                 except Exception as exc:
                     log.warning("Failed to read manifest at %s: %s", manifest_path, exc)
         return discovered
+
+    def _import_entry_point(self, manifest: PluginManifest) -> Any:
+        """Import a plugin's module, from its own directory first.
+
+        Plugins may use the same module name, such as ``plugin``. Python keeps
+        the first one it imported and would return it for all of them.
+        """
+        own_dir = self._locations.get(manifest.id)
+        if own_dir is None:
+            return importlib.import_module(manifest.entry_point)
+        top = manifest.entry_point.partition(".")[0]
+        others = tuple(os.path.join(d, "") for pid, d in self._locations.items() if pid != manifest.id)
+        for name, module in list(sys.modules.items()):
+            path = getattr(module, "__file__", None)
+            if name.partition(".")[0] == top and path and os.path.abspath(path).startswith(others):
+                del sys.modules[name]
+        sys.path.insert(0, own_dir)
+        try:
+            return importlib.import_module(manifest.entry_point)
+        finally:
+            sys.path.remove(own_dir)
 
     def load(self, plugin_id: str) -> bool:
         """Import and instantiate a discovered plugin with security checks."""
@@ -365,7 +388,7 @@ class PluginManager:
 
         try:
             security_log.info("Loading plugin %s (entry_point=%s)", plugin_id, manifest.entry_point)
-            module = importlib.import_module(manifest.entry_point)
+            module = self._import_entry_point(manifest)
 
             # Security: scan module for restricted builtin usage
             warnings = PluginSandbox.validate_module(module)
