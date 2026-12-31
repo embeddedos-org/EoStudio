@@ -67,6 +67,15 @@ class ExportConfig:
             self.height = size.get("height", self.height)
 
 
+def even_size(width: int, height: int) -> str:
+    """Return ``WxH`` for ffmpeg's ``-s``, each side rounded down to an even number.
+
+    yuv420p stores one colour sample per 2x2 pixels, so libx264 refuses an odd
+    side such as the 675 of the Twitter preset.
+    """
+    return f"{width - width % 2}x{height - height % 2}"
+
+
 class VideoExporter:
     """Export compositions as video files using ffmpeg."""
 
@@ -118,7 +127,7 @@ class VideoExporter:
                 "-crf",
                 str(crf),
                 "-s",
-                f"{cfg.width}x{cfg.height}",
+                even_size(cfg.width, cfg.height),
                 output_path,
             ]
         )
@@ -214,7 +223,7 @@ class VideoExporter:
             f"-framerate {cfg.fps} "
             f'-i "{os.path.join(frame_dir, "frame_%06d.png")}" '
             f"-c:v {cfg.codec} -pix_fmt yuv420p -crf {crf} "
-            f"-s {cfg.width}x{cfg.height} "
+            f"-s {even_size(cfg.width, cfg.height)} "
             f'"{output_path}"'
         )
 
