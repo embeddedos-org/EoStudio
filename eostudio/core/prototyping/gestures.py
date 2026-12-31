@@ -71,6 +71,7 @@ class GestureRecognizer:
         self._touch_start: Optional[Tuple[float, float]] = None
         self._touch_start_time: float = 0.0
         self._last_tap_time: float = 0.0
+        self._last_tap_target: str = ""
         self._is_pressing: bool = False
         self._long_press_timer: Optional[Any] = None
         self._active_gestures: List[GestureEvent] = []
@@ -123,6 +124,10 @@ class GestureRecognizer:
 
         velocity = (vx**2 + vy**2) ** 0.5
 
+        # A tap on another component starts a new count.
+        if target_id != self._last_tap_target:
+            self._last_tap_time = 0
+
         # Long press
         if duration >= self.config.long_press_duration and distance < self.config.swipe_threshold:
             self._emit(
@@ -167,6 +172,7 @@ class GestureRecognizer:
                 )
             )
             self._last_tap_time = now
+            self._last_tap_target = target_id
 
         self._touch_start = None
         self._is_pressing = False
