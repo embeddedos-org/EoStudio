@@ -102,13 +102,16 @@ class OTEngine:
     """Operational Transformation engine for text documents."""
 
     @staticmethod
-    def transform(op_a: Operation, op_b: Operation) -> Tuple[Operation, Operation]:
+    def transform(op_a: Operation, op_b: Operation, a_first: bool = True) -> Tuple[Operation, Operation]:
         """Transform op_a against op_b (and vice versa) so both can be applied.
+
+        ``a_first`` says whose text comes first when both insert at the same
+        position. All sites must pass the same order for the same two edits.
 
         Returns (op_a', op_b') — the transformed operations.
         """
         if op_a.op_type == OpType.INSERT and op_b.op_type == OpType.INSERT:
-            if op_a.position <= op_b.position:
+            if op_a.position < op_b.position or (op_a.position == op_b.position and a_first):
                 new_b = Operation(
                     op_type=OpType.INSERT,
                     position=op_b.position + len(op_a.content),
@@ -348,11 +351,13 @@ class CollabSession:
                 # that pending deletion and the sites diverged (issue #59).
                 transformed_ops: List[Operation] = list(transformed_cs.ops)
                 pending_ops: List[Operation] = list(pending.ops)
+                # "Remote first" would mean the other edit on each site.
+                remote_first = (cs.author_id, cs.change_id) < (pending.author_id, pending.change_id)
 
                 for i in range(len(transformed_ops)):
                     remote_op = transformed_ops[i]
                     for j in range(len(pending_ops)):
-                        remote_op, pending_ops[j] = OTEngine.transform(remote_op, pending_ops[j])
+                        remote_op, pending_ops[j] = OTEngine.transform(remote_op, pending_ops[j], remote_first)
                     transformed_ops[i] = remote_op
 
                 transformed_cs = ChangeSet(
