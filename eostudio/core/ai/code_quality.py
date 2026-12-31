@@ -312,7 +312,7 @@ class CodeQualityChecker:
         """Add key prop to .map() JSX patterns that are missing it."""
         # Pattern: .map((item) => (<tag ...> without key=
         # This is a best-effort fix for simple cases
-        pattern = r"\.map\(\((\w+)(?:,\s*(\w+))?\)\s*=>\s*\(\s*<(\w+)\s(?![^>]*\bkey=)"
+        pattern = r"\.map\(\((\w+)(?:,\s*(\w+))?\)\s*=>\s*\(\s*<(\w+)\s(?!(?:=>|[^>])*\bkey=)"
 
         def add_key(m: re.Match) -> str:
             item = m.group(1)
