@@ -113,7 +113,7 @@ class TestCLISmokeTests(unittest.TestCase):
         runner = CliRunner()
         result = runner.invoke(cli, ["codegen", "--help"])
         self.assertEqual(result.exit_code, 0)
-        self.assertIn("--lang", result.output)
+        self.assertIn("--framework", result.output)
 
 
 class TestCodegenEndToEnd(unittest.TestCase):
