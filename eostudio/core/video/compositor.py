@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -100,7 +100,8 @@ class Layer:
         return self.end_time - self.start_time
 
     def add_keyframe(self, time: float, **transform_props: Any) -> LayerKeyframe:
-        transform = LayerTransform(**transform_props)
+        # Properties the caller leaves out keep the layer's own values.
+        transform = replace(self.transform, **transform_props)
         kf = LayerKeyframe(time=time, transform=transform)
         self.keyframes.append(kf)
         self.keyframes.sort(key=lambda k: k.time)
