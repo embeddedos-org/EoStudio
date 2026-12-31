@@ -1050,10 +1050,12 @@ class WebAppGenerator:
             "import os\n\n"
             "from flask import Flask\n"
             "from flask_cors import CORS\n\n"
+            "from models import db\n"
             "from routes import bp as routes_bp\n\n\n"
             "def create_app():\n"
             f"    app = Flask(__name__)\n"
             f"    app.config.from_object('config.Config')\n"
+            "    db.init_app(app)\n"
             '    CORS(app, origins=["http://localhost:3000", "http://localhost:5173"])\n'
             '    app.register_blueprint(routes_bp, url_prefix="/api")\n\n'
             '    @app.route("/health")\n'
