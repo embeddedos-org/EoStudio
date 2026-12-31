@@ -376,6 +376,27 @@ class CIPipeline:
     logs: str = ""
 
 
+# Language -> how a workflow sets it up, installs dependencies and runs the tests.
+_WORKFLOW_STEPS: Dict[str, Tuple[str, str, str]] = {
+    "python": (
+        "uses: actions/setup-python@v5\n        with:\n          python-version: '3.11'",
+        'pip install -e ".[dev]"',
+        "pytest tests/ -v",
+    ),
+    "node": (
+        "uses: actions/setup-node@v4\n        with:\n          node-version: '20'",
+        "npm ci",
+        "npm test",
+    ),
+    "rust": ("run: rustup update stable", "cargo fetch", "cargo test"),
+    "go": (
+        "uses: actions/setup-go@v5\n        with:\n          go-version: 'stable'",
+        "go mod download",
+        "go test ./...",
+    ),
+}
+
+
 class CICDIntegration:
     """CI/CD integration for GitHub Actions, GitLab CI, and more.
 
@@ -521,6 +542,7 @@ class CICDIntegration:
 
     def _template_workflow(self, workflow_type: str, language: str) -> str:
         """Return a template workflow."""
+        setup, install, test = _WORKFLOW_STEPS.get(language, _WORKFLOW_STEPS["python"])
         return f"""name: {workflow_type.capitalize()}
 
 on:
@@ -535,13 +557,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Set up {language}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
+        {setup}
       - name: Install dependencies
-        run: pip install -e ".[dev]"
+        run: {install}
       - name: Run tests
-        run: pytest tests/ -v
+        run: {test}
 """
 
 
