@@ -73,7 +73,7 @@ class Scaffolder:
 
         for rel_path, content_template in template.files.items():
             rendered = self.render_template(content_template, variables)
-            dest = os.path.join(project_dir, rel_path)
+            dest = os.path.join(project_dir, self.render_template(rel_path, variables))
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             with open(dest, "w", encoding="utf-8") as fh:
                 fh.write(rendered)
