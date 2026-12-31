@@ -242,7 +242,15 @@ class DotNetAppGenerator:
             elif ct == "Text":
                 lines.append(f'{pad}<TextBlock Text="{lb}" Margin="0,4" />\n')
             elif ct == "Input":
-                lines.append(f'{pad}<TextBox Margin="0,4" />\n')
+                ph = self._xml(c.get("placeholder", ""))
+                if self._target == "winui":
+                    attrs = (f' Header="{lb}"' if lb else "") + (f' PlaceholderText="{ph}"' if ph else "")
+                    lines.append(f'{pad}<TextBox{attrs} Margin="0,4" />\n')
+                else:
+                    # A WPF TextBox has no placeholder, so the text goes above it.
+                    if lb or ph:
+                        lines.append(f'{pad}<TextBlock Text="{lb or ph}" Margin="0,4,0,0" />\n')
+                    lines.append(f'{pad}<TextBox Margin="0,4" />\n')
             elif ct == "Card":
                 inner = self._wpf_xaml_components(ch, indent + 1) if ch else f'{pad}    <TextBlock Text="{lb}" />\n'
                 lines.append(
