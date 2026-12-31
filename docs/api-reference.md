@@ -25,6 +25,7 @@ client.is_available() -> bool
 client.chat(messages) -> str
 client.stream_chat(messages) -> Iterator[str]
 client.chat_json(messages) -> dict
+client.complete(prompt) -> str
 ```
 
 ### `DesignAgent`

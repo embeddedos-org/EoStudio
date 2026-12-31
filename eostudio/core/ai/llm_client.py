@@ -152,6 +152,11 @@ class LLMClient:
         except json.JSONDecodeError:
             return {"error": "parse error", "raw": raw}
 
+    def complete(self, prompt: str) -> str:
+        """Send a single user prompt through chat() and return the reply."""
+        messages = self._sanitize_messages([{"role": "user", "content": prompt}])
+        return self.chat(self._prepend_system(messages))
+
     def is_available(self) -> bool:
         return False
 
