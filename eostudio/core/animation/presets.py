@@ -40,8 +40,19 @@ class AnimationPreset:
             "category": self.category,
             "duration": self.duration,
             "description": self.description,
-            "tracks": self.tracks_config,
+            "tracks": _plain(self.tracks_config),
         }
+
+
+def _plain(value: Any) -> Any:
+    """Copy a track config with each easing as its name, as ``KeyframeTrack.to_dict()`` writes it."""
+    if isinstance(value, EasingFunction):
+        return value.value
+    if isinstance(value, dict):
+        return {key: _plain(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_plain(item) for item in value]
+    return value
 
 
 # ---------------------------------------------------------------------------
