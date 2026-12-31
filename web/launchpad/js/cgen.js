@@ -56,7 +56,7 @@ const cNum = (n) => {
 };
 
 const OLED_C = `/* SSD1306 128x64 over EoS I2C: init sequence as in micropython-lib's driver. */
-static uint8_t oled_fb[1 + 1024];
+static uint8_t oled_fb[OLED_PORTS][1 + 1024];
 static void oled_cmd(uint8_t port, uint8_t c)
 {
     uint8_t b[2] = { 0x80, c };
@@ -66,8 +66,8 @@ static void oled_flush(uint8_t port)
 {
     static const uint8_t win[] = { 0x21, 0, 127, 0x22, 0, 7 };
     for (size_t i = 0; i < sizeof win; i++) oled_cmd(port, win[i]);
-    oled_fb[0] = 0x40;
-    eos_i2c_write(port, 0x3C, oled_fb, sizeof oled_fb);
+    oled_fb[port][0] = 0x40;
+    eos_i2c_write(port, 0x3C, oled_fb[port], sizeof oled_fb[port]);
 }
 static void oled_init(uint8_t port)
 {
@@ -75,12 +75,12 @@ static void oled_init(uint8_t port)
                                     0xD5, 0x80, 0xD9, 0xF1, 0xDB, 0x30, 0x81, 0xFF, 0xA4, 0xA6, 0xAD, 0x30,
                                     0x8D, 0x14, 0xAF };
     for (size_t i = 0; i < sizeof init; i++) oled_cmd(port, init[i]);
-    memset(oled_fb, 0, sizeof oled_fb);
+    memset(oled_fb[port], 0, sizeof oled_fb[port]);
     oled_flush(port);
 }
 static void oled_line(uint8_t port, int row, const char *text)
 {
-    uint8_t *line = &oled_fb[1 + row * 128];
+    uint8_t *line = &oled_fb[port][1 + row * 128];
     memset(line, 0, 128);
     for (int i = 0; i < 16 && text[i]; i++) {
         unsigned char ch = (unsigned char)text[i];
@@ -92,7 +92,7 @@ static void oled_line(uint8_t port, int row, const char *text)
 
 const OLED_CLEAR_C = `static void oled_clear(uint8_t port)
 {
-    memset(oled_fb, 0, sizeof oled_fb);
+    memset(oled_fb[port], 0, sizeof oled_fb[port]);
     oled_flush(port);
 }`;
 
@@ -538,7 +538,7 @@ export function generateEosC(blocks, board, { hardware = [], models = [], profil
   if (helpers.has("distance")) H.push("#include <board_esp32.h>");
   if (helpers.has("imu")) H.push("#ifndef M_PI", "#define M_PI 3.14159265358979323846", "#endif");
   H.push("");
-  if (helpers.has("oled")) H.push(FONT8X8_H.replace(/^\/\*[\s\S]*?\*\/\s*/, "/* font_petme128_8x8: MicroPython, MIT licence, (c) 2013, 2014 Damien P. George */\n").trim(), "", OLED_C, "");
+  if (helpers.has("oled")) H.push(FONT8X8_H.replace(/^\/\*[\s\S]*?\*\/\s*/, "/* font_petme128_8x8: MicroPython, MIT licence, (c) 2013, 2014 Damien P. George */\n").trim(), "", `#define OLED_PORTS ${i2cPorts.size}`, OLED_C, "");
   if (helpers.has("oled_clear")) H.push(OLED_CLEAR_C, "");
   if (helpers.has("imu")) H.push(IMU_C, "");
   if (helpers.has("pct")) H.push("static uint16_t pct_x10(double v)\n{\n    return (uint16_t)(v < 0.0 ? 0.0 : v > 100.0 ? 1000.0 : v * 10.0);\n}", "");
