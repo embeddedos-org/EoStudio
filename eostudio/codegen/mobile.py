@@ -775,12 +775,18 @@ class MobileAppGenerator:
 
         return files
 
+    @staticmethod
+    def _swift_text(value: Any) -> str:
+        """Escape *value* for use between double quotes in Swift source."""
+        text = str(value).replace("\\", "\\\\").replace('"', '\\"')
+        return text.replace("\r", "\\r").replace("\n", "\\n")
+
     def _swift_views(self, components: List[Dict[str, Any]], indent: int) -> str:
         lines: List[str] = []
         pad = " " * indent
         for comp in components:
             ctype = comp.get("type", "Container")
-            label = comp.get("label", comp.get("text", ""))
+            label = self._swift_text(comp.get("label", comp.get("text", "")))
             children = comp.get("children", [])
 
             if ctype == "Button":
@@ -792,7 +798,7 @@ class MobileAppGenerator:
             elif ctype == "Text":
                 lines.append(f'{pad}Text("{label}")\n')
             elif ctype == "Input":
-                ph = comp.get("placeholder", label)
+                ph = self._swift_text(comp["placeholder"]) if "placeholder" in comp else label
                 lines.append(f'{pad}TextField("{ph}", text: .constant(""))\n{pad}    .textFieldStyle(.roundedBorder)\n')
             elif ctype == "TextArea":
                 lines.append(
@@ -801,7 +807,7 @@ class MobileAppGenerator:
                     f"{pad}    .border(Color.gray.opacity(0.3))\n"
                 )
             elif ctype == "Image":
-                src = comp.get("src", "https://via.placeholder.com/150")
+                src = self._swift_text(comp.get("src", "https://via.placeholder.com/150"))
                 lines.append(
                     f'{pad}AsyncImage(url: URL(string: "{src}")) {{ image in\n'
                     f"{pad}    image.resizable().aspectRatio(contentMode: .fit)\n"
