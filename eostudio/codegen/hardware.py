@@ -8,6 +8,7 @@ CMakeLists.txt, HAL peripheral drivers, device trees, and startup assembly.
 
 from __future__ import annotations
 
+import re
 import textwrap
 from typing import Any, Dict, List, Optional
 
@@ -40,6 +41,11 @@ class FirmwareGenerator:
     # ------------------------------------------------------------------
 
     def generate(self, app_name: str = "app", peripherals: Optional[List[str]] = None) -> Dict[str, str]:
+        if self.target in ("linux", "zephyr"):
+            # Here the name becomes part of C, Kconfig and CMake identifiers.
+            app_name = re.sub(r"\W", "_", app_name, flags=re.ASCII)
+            if app_name[:1].isdigit():
+                app_name = f"_{app_name}"
         files: Dict[str, str] = {}
         active = self._resolve_peripherals(peripherals)
         tc = "arm-none-eabi-" if "arm" in self.arch else "riscv64-unknown-elf-"
