@@ -215,7 +215,8 @@ _DEFAULT_CONFIGS: Dict[BuildSystem, BuildConfig] = {
     ),
     BuildSystem.CMAKE: BuildConfig(
         system=BuildSystem.CMAKE,
-        build_command="cmake --build build",
+        # The first command creates build/, which clean_command deletes.
+        build_command="cmake -S . -B build && cmake --build build",
         test_command="ctest --test-dir build",
         clean_command="rm -rf build",
         run_command="./build/main",
