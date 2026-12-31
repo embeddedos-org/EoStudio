@@ -421,6 +421,8 @@ class DeviceTreeGenerator:
 
         for change in changes:
             path = change.get("path", "")
+            if path.startswith("/") and path != "/":
+                path = f"&{{{path}}}"  # a node below the root is referenced by path as &{/soc/...}
             lines.append(f"{path} {{")
             if "status" in change:
                 lines.append(f'\tstatus = "{change["status"]}";')
