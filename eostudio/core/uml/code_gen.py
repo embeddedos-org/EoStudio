@@ -38,8 +38,10 @@ class UMLCodeGen:
     @staticmethod
     def generate_java(diagram: UMLDiagram) -> str:
         lines: List[str] = [f"// Auto-generated from UML diagram: {diagram.name}", ""]
+        # A Java source file can hold several classes, but only one public one.
+        modifier = "public " if len(diagram.classes) == 1 else ""
         for cls in diagram.classes:
-            lines.append(f"public class {cls.name} {{")
+            lines.append(f"{modifier}class {cls.name} {{")
             for attr in map(_member_name, cls.attributes):
                 lines.append(f"    private Object {attr};")
             for method in cls.methods:
