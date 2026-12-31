@@ -157,15 +157,16 @@ class DesktopAppGenerator:
     )
 
     def _electron_main_js(self, screens: List[Dict[str, Any]], app_name: str) -> str:
+        app_name = self._js_text(app_name)
         menu = []
         for s in screens:
-            n = s.get("name", "Home")
+            n = self._js_text(s.get("name", "Home"))
             menu.append(
                 f"        {{ label: '{n}', click: () => mainWindow.webContents.send('navigate', '{self._kebab(n)}') }}"
             )
         ipc = []
         for s in screens:
-            n = s.get("name", "Home")
+            n = self._js_text(s.get("name", "Home"))
             h = self._kebab(n)
             ipc.append(
                 f"  ipcMain.handle('get-{h}-data', async () => {{\n"
@@ -321,7 +322,7 @@ class DesktopAppGenerator:
         return "".join(lines)
 
     def _electron_renderer_js(self, screens: List[Dict[str, Any]]) -> str:
-        ids = [self._kebab(s.get("name", "home")) for s in screens]
+        ids = [self._js_text(self._kebab(s.get("name", "home"))) for s in screens]
         arr = ", ".join(f"'{s}'" for s in ids)
         return (
             "document.addEventListener('DOMContentLoaded', () => {\n"
@@ -416,6 +417,12 @@ class DesktopAppGenerator:
             )
             + "\n"
         )
+
+    @staticmethod
+    def _js_text(value: Any) -> str:
+        """Escape *value* for use between single quotes in JavaScript source."""
+        text = str(value).replace("\\", "\\\\").replace("'", "\\'")
+        return text.replace("\r", "\\r").replace("\n", "\\n")
 
     # ------------------------------------------------------------------
     # Tauri
