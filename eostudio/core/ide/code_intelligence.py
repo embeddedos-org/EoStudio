@@ -995,7 +995,8 @@ class CodeIntelligence:
                     if ast.get_docstring(node):
                         documented += 1
                     else:
-                        undocumented.append(f"{type(node).__name__[3:].lower()} '{node.name}' (line {node.lineno})")
+                        kind = "class" if isinstance(node, ast.ClassDef) else "function"
+                        undocumented.append(f"{kind} '{node.name}' (line {node.lineno})")
 
         coverage = (documented / total * 100) if total > 0 else 100.0
         return {
