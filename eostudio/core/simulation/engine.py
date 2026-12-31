@@ -158,7 +158,8 @@ class SimulationModel:
             in_map[tgt].append(src)
 
         outputs: Dict[str, float] = {bid: 0.0 for bid in self._blocks}
-        steps = int(self.duration / self.dt)
+        # The tolerance keeps a whole step that rounding puts just below: 0.3 / 0.1 is 2.999...
+        steps = int(self.duration / self.dt + 1e-9)
         for step in range(steps):
             t = step * self.dt
             for bid in order:
