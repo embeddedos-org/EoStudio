@@ -680,7 +680,7 @@ class DockerManager:
         args = ["build", "-t", tag, "-f", dockerfile]
         if no_cache:
             args.append("--no-cache")
-        args.append(context)
+        args.append(".")  # the command runs in the context folder
         result = subprocess.run(
             ["docker"] + args,
             capture_output=True,
