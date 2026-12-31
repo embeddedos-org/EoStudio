@@ -186,6 +186,9 @@ class _DAPTransport:
                 time.sleep(0.25)
         if sock is None:
             raise ConnectionError(f"Cannot connect to {host}:{port}")
+        # The timeout is for connecting.  An idle adapter is normal, and a
+        # timeout during a read would break the file object for good.
+        sock.settimeout(None)
         self._socket = sock
         self._socket_rfile = sock.makefile("rb")
         self._socket_wfile = sock.makefile("wb")
