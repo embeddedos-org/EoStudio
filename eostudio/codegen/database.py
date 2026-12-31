@@ -7,6 +7,7 @@ files, Django models, and ASCII-art ERDs.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
@@ -352,6 +353,41 @@ _SA_TYPE_MAP: Dict[str, str] = {
 }
 
 
+_SQL_NOW = ("CURRENT_TIMESTAMP", "CURRENT_TIMESTAMP()", "NOW()")
+
+
+def _python_default(default: Any, now: str) -> str:
+    """Translate a SQL default into a Python expression.
+
+    *now* is the expression for the current time.  Text that is not a SQL
+    string, boolean, ``NULL`` or current time is returned as it is.
+    """
+    text = str(default).strip()
+    upper = text.upper()
+    if upper in _SQL_NOW:
+        return now
+    if upper in ("TRUE", "FALSE"):
+        return upper.capitalize()
+    if upper == "NULL":
+        return "None"
+    if len(text) > 1 and text[0] == text[-1] == "'":
+        return repr(text[1:-1].replace("''", "'"))
+    return text
+
+
+def _prisma_default(default: Any) -> str:
+    """Translate a SQL default into a Prisma ``@default`` value."""
+    text = str(default).strip()
+    upper = text.upper()
+    if upper in _SQL_NOW:
+        return "now()"
+    if upper in ("TRUE", "FALSE"):
+        return upper.lower()
+    if len(text) > 1 and text[0] == text[-1] == "'":
+        return json.dumps(text[1:-1].replace("''", "'"), ensure_ascii=False)
+    return text
+
+
 def generate_sqlalchemy(schema: DatabaseSchema) -> str:
     """Generate SQLAlchemy ORM model classes.
 
@@ -368,7 +404,7 @@ def generate_sqlalchemy(schema: DatabaseSchema) -> str:
         "    Column, ForeignKey, Index,",
         "    BigInteger, Boolean, Date, DateTime, Float,",
         "    Integer, JSON, LargeBinary, Numeric,",
-        "    SmallInteger, String, Text,",
+        "    SmallInteger, String, Text, func,",
         ")",
         "from sqlalchemy.orm import DeclarativeBase, relationship",
         "",
@@ -399,7 +435,7 @@ def generate_sqlalchemy(schema: DatabaseSchema) -> str:
             if col.unique and not col.primary_key:
                 kw.append("unique=True")
             if col.default is not None:
-                kw.append(f"default={col.default}")
+                kw.append(f"default={_python_default(col.default, 'func.now()')}")
 
             all_args = ", ".join(args + kw)
             lines.append(f"    {col.name} = Column({all_args})")
@@ -497,8 +533,9 @@ def generate_prisma(schema: DatabaseSchema) -> str:
             else:
                 if col.unique:
                     attrs.append("@unique")
-                if col.default is not None:
-                    attrs.append(f"@default({col.default})")
+                # Prisma has no null default; an optional field is null already.
+                if col.default is not None and str(col.default).strip().upper() != "NULL":
+                    attrs.append(f"@default({_prisma_default(col.default)})")
 
             if col.foreign_key:
                 ref_table, ref_col = col.foreign_key.split(".")
@@ -581,6 +618,7 @@ def generate_django_models(schema: DatabaseSchema) -> str:
         f'"""Django models for {schema.name}."""',
         "",
         "from django.db import models",
+        "from django.utils import timezone",
         "",
     ]
 
@@ -624,7 +662,9 @@ def generate_django_models(schema: DatabaseSchema) -> str:
                 extras.append("null=True")
                 extras.append("blank=True")
             if col.default is not None and not col.primary_key:
-                extras.append(f"default={col.default}")
+                # The column's own default replaces the one in the type map.
+                dj_type = dj_type.replace("default=False", "").replace("default=dict", "")
+                extras.append(f"default={_python_default(col.default, 'timezone.now')}")
 
             if extras:
                 base = dj_type.rstrip(")")
