@@ -339,13 +339,14 @@ class MobileAppGenerator:
             "{\n"
             f'  "name": "{self._snake(app_name)}",\n'
             '  "version": "1.0.0",\n'
-            '  "main": "index.js",\n'
+            '  "main": "node_modules/expo/AppEntry.js",\n'
             '  "scripts": {\n'
             '    "start": "expo start",\n'
             '    "android": "expo start --android",\n'
             '    "ios": "expo start --ios"\n'
             "  },\n"
             '  "dependencies": {\n'
+            '    "expo": "~51.0.0",\n'
             '    "react": "18.2.0",\n'
             '    "react-native": "0.74.0",\n'
             '    "@react-navigation/native": "^6.1.0",\n'
