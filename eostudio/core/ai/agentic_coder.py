@@ -313,7 +313,8 @@ class AgenticCoder:
         if json_match:
             try:
                 data = json.loads(json_match.group())
-                subtasks = [SubTask(**st) for st in data.get("subtasks", [])]
+                known = SubTask.__dataclass_fields__
+                subtasks = [SubTask(**{k: v for k, v in st.items() if k in known}) for st in data.get("subtasks", [])]
                 return AgentPlan(
                     task=task,
                     subtasks=subtasks,
