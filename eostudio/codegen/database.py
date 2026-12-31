@@ -405,10 +405,17 @@ def generate_sqlalchemy(schema: DatabaseSchema) -> str:
             lines.append(f"    {col.name} = Column({all_args})")
 
         # relationships
-        for rel in schema.relations:
-            if rel.from_table == table.name:
-                target_cls = _pascal(rel.to_table)
+        own_relations = [r for r in schema.relations if r.from_table == table.name]
+        targets = [r.to_table for r in own_relations]
+        for rel in own_relations:
+            target_cls = _pascal(rel.to_table)
+            if targets.count(rel.to_table) == 1:
                 lines.append(f'    {rel.to_table} = relationship("{target_cls}")')
+            else:
+                # Two attributes cannot share the target's name, and SQLAlchemy
+                # has to be told which foreign key each of them follows.
+                attr = rel.from_column[:-3] if rel.from_column.endswith("_id") else f"{rel.from_column}_{rel.to_table}"
+                lines.append(f'    {attr} = relationship("{target_cls}", foreign_keys=[{rel.from_column}])')
 
         # indexes
         if table.indexes:
