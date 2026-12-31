@@ -67,6 +67,7 @@ class DatabaseSchema:
         """Return a list of validation error strings (empty if valid)."""
         errors: List[str] = []
         table_names = {t.name for t in self.tables}
+        columns_of = {t.name: {c.name for c in t.columns} for t in self.tables}
 
         for table in self.tables:
             if not table.columns:
@@ -91,12 +92,19 @@ class DatabaseSchema:
                         )
                     elif parts[0] not in table_names:
                         errors.append(f"Column '{table.name}.{col.name}' references unknown table '{parts[0]}'.")
+                    elif parts[1] not in columns_of[parts[0]]:
+                        errors.append(
+                            f"Column '{table.name}.{col.name}' references unknown column '{col.foreign_key}'."
+                        )
 
         for rel in self.relations:
             if rel.from_table not in table_names:
                 errors.append(f"Relation references unknown table '{rel.from_table}'.")
             if rel.to_table not in table_names:
                 errors.append(f"Relation references unknown table '{rel.to_table}'.")
+            for rel_table, rel_column in ((rel.from_table, rel.from_column), (rel.to_table, rel.to_column)):
+                if rel_table in table_names and rel_column not in columns_of[rel_table]:
+                    errors.append(f"Relation references unknown column '{rel_table}.{rel_column}'.")
 
         return errors
 
