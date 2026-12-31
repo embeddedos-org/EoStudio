@@ -386,6 +386,8 @@ class AIDesignGeneratorPro:
     def _generate_basic_palette(self, hex_color: str) -> Dict[str, Any]:
         """Generate a basic palette algorithmically."""
         hex_val = hex_color.lstrip("#")
+        if len(hex_val) in (3, 4):  # CSS shorthand: #abc is #aabbcc
+            hex_val = "".join(digit * 2 for digit in hex_val)
         r, g, b = int(hex_val[0:2], 16), int(hex_val[2:4], 16), int(hex_val[4:6], 16)
 
         def shade(factor: float) -> str:
@@ -401,7 +403,7 @@ class AIDesignGeneratorPro:
                 "200": shade(0.6),
                 "300": shade(0.4),
                 "400": shade(0.2),
-                "500": hex_color,
+                "500": f"#{hex_val}",
                 "600": shade(-0.15),
                 "700": shade(-0.3),
                 "800": shade(-0.45),
