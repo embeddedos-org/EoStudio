@@ -198,6 +198,7 @@ function renderScreen(screenId) {{
     el.style.cssText = `left:${{pos.x}}px;top:${{pos.y}}px;width:${{size.width}}px;height:${{size.height}}px;
       display:flex;align-items:center;justify-content:center;
       background:#f0f0f0;border-radius:8px;font-size:14px;`;
+    el.onclick = () => runInteractions(comp.id, 'click');
     div.appendChild(el);
   }});
   container.appendChild(div);
@@ -210,6 +211,47 @@ function navigateTo(screenId) {{
     currentScreen = screenId;
     renderScreen(screenId);
   }}
+}}
+
+// The rules of InteractionManager.dispatch(), for the actions this page can show.
+const variables = interactions.variables;
+
+function conditionHolds(condition) {{
+  if (!condition) return true;
+  const parts = condition.trim().split(/\\s+/);
+  const value = variables[parts[0]];
+  if (parts.length === 1) return Boolean(value);
+  if (parts.length !== 3) return false;
+  const [, op, expected] = parts;
+  const same = typeof value === 'boolean'
+    ? String(value) === expected.toLowerCase() : String(value) === expected;
+  const left = Number(value || 0), right = Number(expected);
+  switch (op) {{
+    case '==': return same;
+    case '!=': return !same;
+    case '>': return left > right;
+    case '<': return left < right;
+    case '>=': return left >= right;
+    case '<=': return left <= right;
+  }}
+  return false;
+}}
+
+function runInteractions(sourceId, trigger) {{
+  interactions.interactions.forEach(item => {{
+    if (!item.enabled || item.source_id !== sourceId || item.trigger !== trigger) return;
+    if (!conditionHolds(item.condition)) return;
+    const params = item.parameters;
+    const name = params.variable;
+    switch (item.action) {{
+      case 'navigate': navigateTo(params.screen || item.target_id); break;
+      case 'set_variable': variables[name] = params.value; break;
+      case 'toggle_variable': variables[name] = !variables[name]; break;
+      case 'increment_variable':
+        variables[name] = (variables[name] || 0) + (params.increment === undefined ? 1 : params.increment);
+        break;
+    }}
+  }});
 }}
 
 function updateNavDots(activeId) {{
