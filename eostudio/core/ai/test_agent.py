@@ -121,14 +121,13 @@ class AITestAgent:
 
         for root, _, files in os.walk(src_dir):
             for fname in files:
-                if fname.endswith((".tsx", ".ts", ".jsx", ".js")) and not fname.endswith((".test.", ".spec.")):
+                stem, ext = os.path.splitext(fname)
+                if ext in (".tsx", ".ts", ".jsx", ".js") and not stem.endswith((".test", ".spec")):
                     filepath = os.path.join(root, fname)
                     with open(filepath, "r") as f:
                         code = f.read()
                     if len(code) > 50:  # skip tiny files
-                        test_name = fname.replace(".tsx", ".test.tsx").replace(".ts", ".test.ts")
-                        test_name = test_name.replace(".jsx", ".test.jsx").replace(".js", ".test.js")
-                        test_path = os.path.join(root, "__tests__", test_name)
+                        test_path = os.path.join(root, "__tests__", f"{stem}.test{ext}")
                         test_code = self.generate_tests(fname, code)
                         test_files[test_path] = test_code
         return test_files
