@@ -2178,6 +2178,9 @@ class IDEEditor(tk.Frame):
 
     def _start_auto_save(self) -> None:
         def auto_save() -> None:
+            if 0 <= self._active_tab < len(self._tabs):
+                # The active tab's text is in the editor; tab.content is only its last stored copy.
+                self._tabs[self._active_tab].content = self._editor.get("1.0", tk.END).rstrip("\n") + "\n"
             for tab in self._tabs:
                 if tab.modified and tab.path:
                     try:
