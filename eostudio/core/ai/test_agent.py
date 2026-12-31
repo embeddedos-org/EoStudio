@@ -427,6 +427,12 @@ class AITestAgent:
         errors = [
             l for l in (result.stderr + result.stdout).split("\n") if "fail" in l.lower() or "error" in l.lower()
         ][:10]
+        failures = self._failures_by_file(result.stdout) if result.returncode != 0 else {}
+        if failures:
+            return [
+                TestResult(file=name, passed=False, total=len(messages), failures=len(messages), errors=messages)
+                for name, messages in failures.items()
+            ]
         return [
             TestResult(
                 file="all",
@@ -436,6 +442,25 @@ class AITestAgent:
                 errors=errors,
             )
         ]
+
+    def _failures_by_file(self, stdout: str) -> Dict[str, List[str]]:
+        """Map each failing test file to its messages, from the output of the run_tests() commands."""
+        failures: Dict[str, List[str]] = {}
+        if self.test_framework == "pytest":
+            for name, rest in re.findall(r"^(?:FAILED|ERROR) (.+?\.py)(?=::| - |$)(.*)$", stdout, re.MULTILINE):
+                failures.setdefault(name, []).append(f"{name}{rest}")
+            return failures
+
+        # vitest and jest print the same JSON report
+        try:
+            suites = json.loads(stdout[stdout.index("{") :]).get("testResults", [])
+        except ValueError:
+            return failures
+        for suite in suites:
+            if suite.get("status") == "failed":
+                messages = [m for test in suite.get("assertionResults", []) for m in test.get("failureMessages") or []]
+                failures[suite["name"]] = messages or [suite.get("message") or "Test file failed"]
+        return failures
 
     def _fallback_test(self, source_file: str, framework: str) -> str:
         name = source_file.replace(".tsx", "").replace(".ts", "").replace(".jsx", "").replace(".js", "")
