@@ -1296,7 +1296,24 @@ _dotnet_api = ProjectTemplate(
             '<Project Sdk="Microsoft.NET.Sdk.Web">\n'
             "  <PropertyGroup>\n"
             "    <TargetFramework>net8.0</TargetFramework>\n"
+            "    <ImplicitUsings>enable</ImplicitUsings>\n"
             "  </PropertyGroup>\n"
+            "  <ItemGroup>\n"
+            '    <Compile Remove="Tests/**" />\n'
+            "  </ItemGroup>\n"
+            "</Project>\n"
+        ),
+        "Tests/Tests.csproj": (
+            '<Project Sdk="Microsoft.NET.Sdk">\n'
+            "  <PropertyGroup>\n"
+            "    <TargetFramework>net8.0</TargetFramework>\n"
+            "    <IsPackable>false</IsPackable>\n"
+            "  </PropertyGroup>\n"
+            "  <ItemGroup>\n"
+            '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.10.0" />\n'
+            '    <PackageReference Include="xunit" Version="2.8.1" />\n'
+            '    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.1" />\n'
+            "  </ItemGroup>\n"
             "</Project>\n"
         ),
         "README.md": _readme("dotnet-api", ".NET 8 minimal API.", "dotnet run"),
