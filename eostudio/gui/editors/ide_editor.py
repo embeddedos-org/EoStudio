@@ -1705,7 +1705,7 @@ class IDEEditor(tk.Frame):
         if self._active_tab < 0:
             return
         lang = self._tabs[self._active_tab].language
-        prefix = COMMENT_PREFIXES.get(lang, "#")
+        prefix = COMMENT_PREFIXES.get(lang, "#").rstrip()
         if prefix in ("<!--", "/*"):
             return
         ln = self._editor.index(tk.INSERT).split(".")[0]
