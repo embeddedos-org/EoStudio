@@ -317,15 +317,16 @@ class GitIntegration:
         all:
             If *True*, include remote-tracking branches as well.
         """
-        cmd: list[str] = ["branch", "--list", "--no-color"]
+        # "git branch" marks some lines and adds others that are no branches.
+        cmd: list[str] = ["for-each-ref", "--format=%(refname) %(symref)", "refs/heads"]
         if all:
-            cmd.append("--all")
+            cmd.append("refs/remotes")
         result = self._run_git(*cmd)
         out: list[str] = []
         for line in result.stdout.splitlines():
-            name = line.lstrip("* ").strip()
-            if name:
-                out.append(name)
+            ref, _, target = line.partition(" ")
+            if not target:  # skip aliases such as origin/HEAD
+                out.append(ref.removeprefix("refs/heads/").removeprefix("refs/"))
         return out
 
     def checkout(self, branch: str, create: bool = False) -> bool:
