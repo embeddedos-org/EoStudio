@@ -179,6 +179,7 @@ class ExtensionManager:
 
     def __init__(self, *, registry_url: str = _DEFAULT_REGISTRY_URL) -> None:
         self._extensions: Dict[str, Extension] = {}
+        self._installing: set[str] = set()  # names whose dependencies are being installed
         self._registry = ExtensionRegistry(registry_url)
         self._extensions_dir = _EXTENSIONS_DIR
         self._extensions_dir.mkdir(parents=True, exist_ok=True)
@@ -202,9 +203,13 @@ class ExtensionManager:
             manifest = ExtensionManifest(id=name, name=name, version=version or "0.0.0")
 
         # Resolve and install dependencies first.
-        for dep in self.resolve_dependencies(manifest):
-            if dep not in self._extensions:
-                self.install(dep)
+        self._installing.add(name)
+        try:
+            for dep in self.resolve_dependencies(manifest):
+                if dep not in self._extensions and dep not in self._installing:
+                    self.install(dep)
+        finally:
+            self._installing.discard(name)
 
         target = version or manifest.version
         ext_dir = self._extensions_dir / name / target
