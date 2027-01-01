@@ -96,15 +96,16 @@ class SimulationEditor(tk.Frame):
             b.pack(fill=tk.X, padx=4, pady=0)
             b.bind("<ButtonPress-1>", lambda e, t=bid: self._set_tool(t))
         ttk.Separator(left, orient=tk.HORIZONTAL).pack(fill=tk.X, padx=4, pady=4)
-        tk.Button(
+        self._connect_btn = tk.Button(
             left,
             text="Connect Mode",
             bg="#f9e2af",
             fg="#1e1e2e",
             relief=tk.FLAT,
             font=("Segoe UI", 8),
-            command=lambda: self._set_tool("__connect__"),
-        ).pack(fill=tk.X, padx=8, pady=2)
+            command=lambda: self._set_tool(None if self._tool == "__connect__" else "__connect__"),
+        )
+        self._connect_btn.pack(fill=tk.X, padx=8, pady=2)
 
         # right props
         right = tk.Frame(self, bg=self._bg, width=210)
@@ -197,8 +198,9 @@ class SimulationEditor(tk.Frame):
         self._status.pack(side=tk.BOTTOM, fill=tk.X)
         self._update_status()
 
-    def _set_tool(self, t: str) -> None:
+    def _set_tool(self, t: Optional[str]) -> None:
         self._tool = t
+        self._connect_btn.config(text="Leave Connect Mode" if t == "__connect__" else "Connect Mode")
         self._conn0 = None
 
     # -- mouse --
