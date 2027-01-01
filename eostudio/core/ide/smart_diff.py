@@ -184,14 +184,15 @@ class SmartDiff:
             old_start = hunk.old_start - 1 if old_count == 0 else hunk.old_start
             new_start = hunk.new_start - 1 if new_count == 0 else hunk.new_start
             lines.append(f"@@ -{old_start},{old_count} +{new_start},{new_count} @@")
+            # Only the newline goes: other trailing whitespace is part of the line.
             for line in hunk.context_before:
-                lines.append(f" {line.rstrip()}")
+                lines.append(f" {line.removesuffix(chr(10))}")
             for line in hunk.old_lines:
-                lines.append(f"-{line.rstrip()}")
+                lines.append(f"-{line.removesuffix(chr(10))}")
             for line in hunk.new_lines:
-                lines.append(f"+{line.rstrip()}")
+                lines.append(f"+{line.removesuffix(chr(10))}")
             for line in hunk.context_after:
-                lines.append(f" {line.rstrip()}")
+                lines.append(f" {line.removesuffix(chr(10))}")
         return "\n".join(lines)
 
     def _compute_hunks(self, old_lines: List[str], new_lines: List[str]) -> List[DiffHunk]:
