@@ -38,13 +38,17 @@ def parse_sexp(text):
     return root
 
 
-def find_symbols(node, out):
-    if isinstance(node, list):
-        if node and node[0] == 'symbol':
-            out.append(node)
-        for child in node:
-            find_symbols(child, out)
-    return out
+def placed_symbols(root):
+    """The symbols on the sheet; lib_symbols only holds their definitions."""
+    return [child for sheet in root if sheet[:1] == ['kicad_sch']
+            for child in sheet if isinstance(child, list) and child[:1] == ['symbol']]
+
+
+def unit_of(symbol):
+    for child in symbol:
+        if isinstance(child, list) and child[:1] == ['unit']:
+            return child[1]
+    return "1"
 
 
 def prop(symbol, name):
@@ -73,14 +77,22 @@ def main():
     except ValueError as e:
         print(f"error: cannot parse {path}: {e}", file=sys.stderr)
         return 2
-    symbols = find_symbols(sexp, [])
+    symbols = placed_symbols(sexp)
     rows = []
+    units = {}
     for sym in symbols:
-        # Skip unit variants (symbol instances); keep the library symbols
-        # that carry Reference/Value/Footprint properties.
         ref = prop(sym, "Reference")
         if not ref or ref.startswith("#"):
             continue
+        # Each unit of a part (the gates of one IC) is its own symbol with the
+        # same reference. Two symbols with the same unit are two parts, and so
+        # are parts that have no number yet ("R?").
+        seen = units.setdefault(ref, set())
+        unit = unit_of(sym)
+        if seen and unit not in seen and not ref.endswith("?"):
+            seen.add(unit)
+            continue
+        seen.add(unit)
         rows.append({
             "reference": ref,
             "value": prop(sym, "Value"),
