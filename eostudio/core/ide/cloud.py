@@ -108,10 +108,22 @@ class SecureStorage:
         if not _SECURE_STORAGE_FILE.exists():
             return {}
         try:
-            blob = json.loads(_SECURE_STORAGE_FILE.read_text(encoding="utf-8"))
-            return {k: self._xor_bytes(base64.b64decode(v), self._derive_key()).decode() for k, v in blob.items()}
+            return self._decode_store()
         except Exception:
             return {}
+
+    def _decode_store(self) -> Dict[str, str]:
+        blob = json.loads(_SECURE_STORAGE_FILE.read_text(encoding="utf-8"))
+        return {k: self._xor_bytes(base64.b64decode(v), self._derive_key()).decode() for k, v in blob.items()}
+
+    def _keep_unreadable_store(self) -> None:
+        """Move a file that cannot be decoded aside, so that saving does not erase it."""
+        if not _SECURE_STORAGE_FILE.exists():
+            return
+        try:
+            self._decode_store()
+        except ValueError:
+            _SECURE_STORAGE_FILE.replace(_SECURE_STORAGE_FILE.with_suffix(f".{time.time_ns()}.bak"))
 
     def _save_store(self, store: Dict[str, str]) -> None:
         _EOSTUDIO_DIR.mkdir(parents=True, exist_ok=True)
@@ -120,6 +132,7 @@ class SecureStorage:
         _SECURE_STORAGE_FILE.write_text(json.dumps(blob, indent=2), encoding="utf-8")
 
     def _file_store(self, key: str, value: str) -> None:
+        self._keep_unreadable_store()
         store = self._load_store()
         store[key] = value
         self._save_store(store)
