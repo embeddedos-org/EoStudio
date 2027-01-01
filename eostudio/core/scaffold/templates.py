@@ -415,7 +415,9 @@ _react = ProjectTemplate(
             "</body>\n</html>\n"
         ),
         "src/__tests__/App.test.tsx": (
+            'import "@testing-library/jest-dom/vitest";\n'
             'import { render, screen } from "@testing-library/react";\n'
+            'import { expect, test } from "vitest";\n'
             'import App from "../App";\n\n'
             'test("renders heading", () => {\n'
             "  render(<App />);\n"
@@ -428,7 +430,9 @@ _react = ProjectTemplate(
             '  "scripts": {\n    "dev": "vite",\n    "build": "tsc && vite build",\n'
             '    "test": "vitest"\n  },\n'
             '  "dependencies": {\n    "react": "^18.3",\n    "react-dom": "^18.3"\n  },\n'
-            '  "devDependencies": {\n    "@types/react": "^18.3",\n'
+            '  "devDependencies": {\n    "@testing-library/dom": "^10.1",\n'
+            '    "@testing-library/jest-dom": "^6.4",\n    "@testing-library/react": "^16.0",\n'
+            '    "@types/node": "^20.0",\n    "@types/react": "^18.3",\n    "@types/react-dom": "^18.3",\n    "jsdom": "^24.0",\n'
             '    "typescript": "^5.4",\n    "vite": "^5.4",\n'
             '    "@vitejs/plugin-react": "^4.3",\n    "vitest": "^1.6"\n  }\n}\n'
         ),
@@ -439,9 +443,9 @@ _react = ProjectTemplate(
             '  "include": ["src"]\n}\n'
         ),
         "vite.config.ts": (
-            'import { defineConfig } from "vite";\n'
+            'import { defineConfig } from "vitest/config";\n'
             'import react from "@vitejs/plugin-react";\n\n'
-            "export default defineConfig({ plugins: [react()] });\n"
+            'export default defineConfig({ plugins: [react()], test: { environment: "jsdom" } });\n'
         ),
         "README.md": _readme("react", "React + TypeScript + Vite.", "npm run dev"),
         ".gitignore": _gitignore(_js_gitignore),
@@ -465,7 +469,9 @@ _nextjs = ProjectTemplate(
             "}\n"
         ),
         "__tests__/page.test.tsx": (
+            'import "@testing-library/jest-dom/vitest";\n'
             'import { render, screen } from "@testing-library/react";\n'
+            'import { expect, test } from "vitest";\n'
             'import Home from "../app/page";\n\n'
             'test("renders heading", () => {\n'
             "  render(<Home />);\n"
@@ -474,9 +480,16 @@ _nextjs = ProjectTemplate(
         ),
         "package.json": (
             '{\n  "name": "{{project_slug}}",\n  "version": "0.1.0",\n  "private": true,\n'
-            '  "scripts": {"dev": "next dev", "build": "next build", "start": "next start"},\n'
+            '  "scripts": {"dev": "next dev", "build": "next build", "start": "next start", "test": "vitest run"},\n'
             '  "dependencies": {"next": "^14.2", "react": "^18.3", "react-dom": "^18.3"},\n'
-            '  "devDependencies": {"typescript": "^5.4", "@types/react": "^18.3"}\n}\n'
+            '  "devDependencies": {"typescript": "^5.4", "@types/node": "^20.0", "@types/react": "^18.3", "vite": "^5.4", "vitest": "^1.6",\n'
+            '    "@vitejs/plugin-react": "^4.3", "@testing-library/dom": "^10.1", "@testing-library/jest-dom": "^6.4",\n'
+            '    "@testing-library/react": "^16.0", "jsdom": "^24.0"}\n}\n'
+        ),
+        "vitest.config.ts": (
+            'import { defineConfig } from "vitest/config";\n'
+            'import react from "@vitejs/plugin-react";\n\n'
+            'export default defineConfig({ plugins: [react()], test: { environment: "jsdom" } });\n'
         ),
         "tsconfig.json": '{\n  "compilerOptions": {"target": "ES2017", "jsx": "preserve", "strict": true,\n    "moduleResolution": "bundler", "plugins": [{"name": "next"}]},\n  "include": ["**/*.ts", "**/*.tsx"]\n}\n',
         "README.md": _readme("nextjs", "Next.js 14 App Router.", "npm run dev"),
@@ -525,7 +538,7 @@ _nuxt = ProjectTemplate(
         "pages/index.vue": "<template>\n  <h1>{{project_name}}</h1>\n</template>\n",
         "tests/index.spec.ts": 'import { describe, it, expect } from "vitest";\n\ndescribe("app", () => {\n  it("exists", () => {\n    expect(true).toBe(true);\n  });\n});\n',
         "nuxt.config.ts": "export default defineNuxtConfig({ devtools: { enabled: true } });\n",
-        "package.json": '{\n  "name": "{{project_slug}}",\n  "private": true,\n  "scripts": {"dev": "nuxt dev", "build": "nuxt build"},\n  "devDependencies": {"nuxt": "^3.11"}\n}\n',
+        "package.json": '{\n  "name": "{{project_slug}}",\n  "private": true,\n  "scripts": {"dev": "nuxt dev", "build": "nuxt build", "postinstall": "nuxt prepare", "test": "vitest run"},\n  "devDependencies": {"nuxt": "^3.11", "vitest": "^1.6"}\n}\n',
         "tsconfig.json": '{"extends": "./.nuxt/tsconfig.json"}\n',
         "README.md": _readme("nuxt", "Nuxt 3 fullstack app.", "npm run dev"),
         ".gitignore": _gitignore(_js_gitignore + ".nuxt/\n.output/\n"),
@@ -682,8 +695,9 @@ _react_native = ProjectTemplate(
             '  title: { fontSize: 24, fontWeight: "bold" },\n'
             "});\n"
         ),
+        "babel.config.js": 'module.exports = { presets: ["module:@react-native/babel-preset"] };\n',
         "__tests__/App.test.tsx": 'import React from "react";\nimport { render } from "@testing-library/react-native";\nimport App from "../App";\n\ntest("renders title", () => {\n  const { getByText } = render(<App />);\n  expect(getByText("{{project_name}}")).toBeTruthy();\n});\n',
-        "package.json": '{\n  "name": "{{project_slug}}",\n  "version": "0.1.0",\n  "scripts": {"start": "react-native start", "test": "jest"},\n  "dependencies": {"react": "^18.3", "react-native": "^0.74"},\n  "devDependencies": {"@types/react": "^18.3", "typescript": "^5.4", "jest": "^29.7"}\n}\n',
+        "package.json": '{\n  "name": "{{project_slug}}",\n  "version": "0.1.0",\n  "scripts": {"start": "react-native start", "test": "jest"},\n  "dependencies": {"react": "18.2.0", "react-native": "^0.74"},\n  "devDependencies": {"@types/react": "^18.2", "typescript": "^5.4", "jest": "^29.7", "@react-native/babel-preset": "^0.74", "@testing-library/react-native": "^12.5", "react-test-renderer": "18.2.0"},\n  "jest": {"preset": "react-native"}\n}\n',
         "tsconfig.json": '{\n  "compilerOptions": {"target": "ESNext", "module": "commonjs", "jsx": "react-native", "strict": true}\n}\n',
         "README.md": _readme("react-native", "React Native mobile app.", "npx react-native start"),
         ".gitignore": _gitignore(_js_gitignore + "ios/\nandroid/\n"),
