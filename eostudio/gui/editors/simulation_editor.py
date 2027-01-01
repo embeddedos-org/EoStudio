@@ -509,7 +509,9 @@ class SimulationEditor(tk.Frame):
             rng = mx - mn if mx != mn else 1.0
             pts: List[int] = []
             for j, v in enumerate(data):
-                px = pad + int(j / max(1, len(data) - 1) * plot_w)
+                px = pad + int(j * self._sim_dt / self._sim_dur * plot_w)
+                if px > pad + plot_w:
+                    break  # stepped past the end of the time axis
                 py = ch - 20 - int((v - mn) / rng * plot_h)
                 pts.extend([px, py])
             if len(pts) >= 4:
