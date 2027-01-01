@@ -164,7 +164,7 @@ class DiagnosticEngine:
         if not file_path.exists():
             return []
 
-        content = file_path.read_text(encoding="utf-8", errors="ignore")
+        content = file_path.read_text(encoding="utf-8-sig", errors="ignore")
         ext = file_path.suffix.lower()
 
         diagnostics: List[Diagnostic] = []
@@ -521,7 +521,7 @@ class TestGenerator:
             TestSuite with generated test code.
         """
         path = Path(file_path)
-        content = path.read_text(encoding="utf-8")
+        content = path.read_text(encoding="utf-8-sig")
         ext = path.suffix.lower()
 
         lang_map = {
@@ -949,7 +949,7 @@ class CodeIntelligence:
 
         metrics: List[ComplexityMetrics] = []
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
+            tree = ast.parse(path.read_text(encoding="utf-8-sig"))
         except SyntaxError:
             return []
 
@@ -980,7 +980,7 @@ class CodeIntelligence:
             return {}
 
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
+            tree = ast.parse(path.read_text(encoding="utf-8-sig"))
         except SyntaxError:
             return {}
 
