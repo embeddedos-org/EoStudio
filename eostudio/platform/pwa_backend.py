@@ -104,11 +104,14 @@ def generate_service_worker(config: Optional[PWAConfig] = None) -> str:
 // EoStudio Service Worker — auto-generated
 const CACHE_NAME = "{cfg.cache_name}";
 const PRECACHE_URLS = {precache};
+const OFFLINE_URL = {json.dumps(cfg.offline_fallback)};
 
-// Install: precache core assets
+// Install: precache core assets, and the offline page if the site has one
 self.addEventListener("install", (event) => {{
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(PRECACHE_URLS).then(() => cache.add(OFFLINE_URL).catch(() => {{}}))
+    )
   );
   self.skipWaiting();
 }});
@@ -142,7 +145,7 @@ self.addEventListener("fetch", (event) => {{
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           return response;
         }})
-        .catch(() => caches.match("{cfg.offline_fallback}"));
+        .catch(() => caches.match(OFFLINE_URL));
     }})
   );
 }});
