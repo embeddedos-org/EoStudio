@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, List
 
 
@@ -49,6 +50,8 @@ class ReactGenerator:
         files["src/App.jsx"] = self._generate_app(screens)
         files["src/index.jsx"] = self._generate_index()
         files["src/index.css"] = self._generate_css()
+        files["public/index.html"] = self._generate_html()
+        files["package.json"] = self._generate_package_json()
 
         for screen in screens:
             cname = self._component_name(screen.get("name", "Home"))
@@ -58,6 +61,37 @@ class ReactGenerator:
             files[f"src/screens/{cname}.module.css"] = self._generate_screen_css(cname)
 
         return files
+
+    def _generate_package_json(self) -> str:
+        package = {
+            "name": "eostudio-generated-app",
+            "version": "1.0.0",
+            "private": True,
+            "dependencies": {
+                "react": "^18.2.0",
+                "react-dom": "^18.2.0",
+                "react-router-dom": "^6.20.0",
+                "react-scripts": "^5.0.1",
+            },
+            "scripts": {"start": "react-scripts start", "build": "react-scripts build"},
+            "browserslist": [">0.2%", "not dead", "not op_mini all"],
+        }
+        return json.dumps(package, indent=2) + "\n"
+
+    def _generate_html(self) -> str:
+        return (
+            "<!DOCTYPE html>\n"
+            '<html lang="en">\n'
+            "  <head>\n"
+            '    <meta charset="utf-8" />\n'
+            '    <meta name="viewport" content="width=device-width, initial-scale=1" />\n'
+            "    <title>EoStudio App</title>\n"
+            "  </head>\n"
+            "  <body>\n"
+            '    <div id="root"></div>\n'
+            "  </body>\n"
+            "</html>\n"
+        )
 
     def _generate_index(self) -> str:
         return (
