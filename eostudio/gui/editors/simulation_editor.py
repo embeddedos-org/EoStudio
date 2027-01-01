@@ -21,6 +21,7 @@ if not _TKINTER_OK:
 GUI_AVAILABLE = True
 
 import math
+import operator
 import tkinter as tk
 import tkinter.ttk as ttk
 from typing import Any, Dict, List, Optional, Tuple
@@ -51,6 +52,34 @@ BLOCK_CATALOG = [
     ("lookup", "Lookup Table", "Misc", "#b4befe", {"x": "0 1 2", "y": "0 1 4"}),
 ]
 _CAT_ORDER = ["Source", "Math", "Logic", "Limit", "Sink", "Misc"]
+_COMPARISONS = {
+    ">": operator.gt,
+    ">=": operator.ge,
+    "<": operator.lt,
+    "<=": operator.le,
+    "==": operator.eq,
+    "!=": operator.ne,
+}
+
+
+def _numbers(text: Any) -> List[float]:
+    """Numbers of a space or comma separated parameter, empty if it is not a list of numbers."""
+    try:
+        return [float(part) for part in str(text).replace(",", " ").split()]
+    except ValueError:
+        return []
+
+
+def _interpolate(table: List[Tuple[float, ...]], x: float) -> float:
+    """Linear interpolation in sorted (x, y) points; the end values continue outside the table."""
+    if not table:
+        return 0.0
+    if x <= table[0][0]:
+        return table[0][1]
+    for (x0, y0), (x1, y1) in zip(table, table[1:]):
+        if x < x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return table[-1][1]
 
 
 class SimulationEditor(tk.Frame):
@@ -417,9 +446,105 @@ class SimulationEditor(tk.Frame):
             return float(p.get("amp", 0.5)) * (2.0 * (hash((t * 10000) % 9999) % 1000) / 1000.0 - 1.0)
         if bt == "constant":
             return float(p.get("value", 1.0))
-        if bt == "gain":
-            return float(p.get("gain", 1.0))
         return 0.0
+
+    def _sim_step(self) -> None:
+        """Add one sample to every block. A wire carries the signal of the block it starts at."""
+        signals = [self._sim_data.setdefault(i, []) for i in range(len(self._blocks))]
+        inputs: List[List[List[float]]] = [[] for _ in self._blocks]
+        for f, t in self._conns:
+            inputs[t].append(signals[f])
+
+        # These depend on earlier samples only, so they go first and can close a feedback loop.
+        held = {i: self._held_output(b, inputs[i], signals[i]) for i, b in enumerate(self._blocks)}
+        for i, value in held.items():
+            if value is not None:
+                signals[i].append(value)
+
+        visited = {i for i, value in held.items() if value is not None}
+
+        def visit(i: int) -> None:
+            if i in visited:
+                return
+            visited.add(i)  # a loop without such a block ends here and uses the previous sample
+            for f, t in self._conns:
+                if t == i:
+                    visit(f)
+            signals[i].append(self._block_output(self._blocks[i], inputs[i], signals[i]))
+
+        for i in range(len(self._blocks)):
+            visit(i)
+
+    def _held_output(self, b: Dict[str, Any], inputs: List[List[float]], own: List[float]) -> Optional[float]:
+        """Output of an integrator or delay from the samples before this one, None for other blocks."""
+        signal = inputs[0] if inputs else []
+        if b["type"] == "integrator":
+            if not own:
+                return float(b["params"].get("ic", 0.0))
+            return own[-1] + self._sim_dt * (signal[-1] if signal else 0.0)
+        if b["type"] == "delay":
+            steps = round(float(b["params"].get("delay", 0.0)) / self._sim_dt)
+            if steps >= 1:
+                return signal[-steps] if len(signal) >= steps else 0.0
+        return None
+
+    def _block_output(self, b: Dict[str, Any], inputs: List[List[float]], own: List[float]) -> float:
+        bt = b["type"]
+        p = b["params"]
+        u = [signal[-1] if signal else 0.0 for signal in inputs]
+        x = u[0] if u else 0.0
+        if bt == "gain":
+            return float(p.get("gain", 1.0)) * x
+        if bt == "sum":
+            signs = str(p.get("signs", ""))
+            return sum(-v if signs[i : i + 1] == "-" else v for i, v in enumerate(u))
+        if bt == "product":
+            return math.prod(u) if u else 0.0
+        if bt == "transfer_fn":
+            return self._transfer_output(
+                _numbers(p.get("num")), _numbers(p.get("den")), inputs[0] if inputs else [], own
+            )
+        if bt == "derivative":
+            return (inputs[0][-1] - inputs[0][-2]) / self._sim_dt if inputs and len(inputs[0]) > 1 else 0.0
+        if bt in ("scope", "delay"):
+            return x
+        if bt == "comparator":
+            compare = _COMPARISONS.get(str(p.get("op", ">")).strip(), operator.gt)
+            return 1.0 if compare(x, float(p.get("threshold", 0.0))) else 0.0
+        if bt == "switch":
+            # Inputs in the order they were wired: first signal, control, second signal.
+            first, control, second = (u + [0.0, 0.0, 0.0])[:3]
+            return first if control >= float(p.get("threshold", 0.0)) else second
+        if bt == "saturation":
+            return max(float(p.get("lower", -1.0)), min(float(p.get("upper", 1.0)), x))
+        if bt == "dead_zone":
+            lower, upper = float(p.get("lower", 0.0)), float(p.get("upper", 0.0))
+            return x - upper if x > upper else x - lower if x < lower else 0.0
+        if bt == "lookup":
+            table = sorted(zip(*(_numbers(points) for points in p.values())))
+            return _interpolate(table, x)
+        return self._eval_block(b, self._sim_t)
+
+    def _transfer_output(self, num: List[float], den: List[float], signal: List[float], own: List[float]) -> float:
+        """Next output of num(s)/den(s), discretised with the bilinear transform s = 2/dt * (z-1)/(z+1)."""
+        order = max(len(num), len(den)) - 1
+
+        def to_z(coefficients: List[float]) -> List[float]:
+            total = [0.0] * (order + 1)
+            for power, value in enumerate(reversed(coefficients)):
+                term = [value * (2.0 / self._sim_dt) ** power]
+                for i in range(order):
+                    root = -1.0 if i < power else 1.0
+                    term = [a + root * c for a, c in zip(term + [0.0], [0.0] + term)]
+                total = [a + c for a, c in zip(total, term)]
+            return total
+
+        b, a = to_z(num), to_z(den)
+        if not a or a[0] == 0.0:
+            return 0.0
+        value = sum(c * signal[-1 - k] for k, c in enumerate(b) if k < len(signal))
+        value -= sum(c * own[-k] for k, c in enumerate(a) if 1 <= k <= len(own))
+        return value / a[0]
 
     def _run(self) -> None:
         self._read_params()
@@ -436,9 +561,7 @@ class SimulationEditor(tk.Frame):
             self._update_status()
             self._draw_scope()
             return
-        for i, b in enumerate(self._blocks):
-            v = self._eval_block(b, self._sim_t)
-            self._sim_data.setdefault(i, []).append(v)
+        self._sim_step()
         self._sim_t += self._sim_dt
         self._update_status()
         if int(self._sim_t / self._sim_dt) % max(1, int(0.05 / self._sim_dt)) == 0:
@@ -459,8 +582,7 @@ class SimulationEditor(tk.Frame):
         if self._sim_state == "stopped":
             self._sim_t = 0.0
             self._sim_data = {i: [] for i in range(len(self._blocks))}
-        for i, b in enumerate(self._blocks):
-            self._sim_data.setdefault(i, []).append(self._eval_block(b, self._sim_t))
+        self._sim_step()
         self._sim_t += self._sim_dt
         self._sim_state = "paused"
         self._update_status()
