@@ -16,6 +16,14 @@
   `--help` did not say which names are valid. The option now lists the ten
   categories in `--help`, ignores case, and answers any other name with a
   usage error. An empty value still means no filter (`eostudio/cli/enhanced_commands.py`).
+- **`EoStudio voice --language javascript` prints JavaScript**: only the
+  function template had a JavaScript form, so a dictated class, import,
+  `print`, `for` loop, `if`, `return` or assignment came out as Python
+  (`voice "print total" --language javascript` printed `print(total)`). These
+  seven now use the same text as the TypeScript templates, which is valid
+  JavaScript. Rust still has only the function template, and any other
+  language name still gets the Python text
+  (`eostudio/core/ai/voice_to_code.py`).
 - **Spring sampling includes the last frame**:
   `SpringSimulator.sample()`, `evaluate()` and `estimated_duration()` added
   `1 / fps` to a float clock and compared it with the requested time. The sum

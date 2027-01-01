@@ -190,30 +190,37 @@ class CodeDictationConverter:
         "create_class": {
             "python": "class {name}:\n    def __init__(self):\n        pass\n",
             "typescript": "class {name} {{\n    constructor() {{\n    }}\n}}\n",
+            "javascript": "class {name} {{\n    constructor() {{\n    }}\n}}\n",
         },
         "import": {
             "python": "import {name}\n",
             "typescript": "import {{ {name} }} from './{name}';\n",
+            "javascript": "import {{ {name} }} from './{name}';\n",
         },
         "for_loop": {
             "python": "for item in {name}:\n    pass\n",
             "typescript": "for (const item of {name}) {{\n    \n}}\n",
+            "javascript": "for (const item of {name}) {{\n    \n}}\n",
         },
         "if_statement": {
             "python": "if {name} == {value}:\n    pass\n",
             "typescript": "if ({name} === {value}) {{\n    \n}}\n",
+            "javascript": "if ({name} === {value}) {{\n    \n}}\n",
         },
         "return_stmt": {
             "python": "return {name}\n",
             "typescript": "return {name};\n",
+            "javascript": "return {name};\n",
         },
         "assignment": {
             "python": "{name} = {value}\n",
             "typescript": "const {name} = {value};\n",
+            "javascript": "const {name} = {value};\n",
         },
         "print_var": {
             "python": "print({name})\n",
             "typescript": "console.log({name});\n",
+            "javascript": "console.log({name});\n",
         },
     }
 
