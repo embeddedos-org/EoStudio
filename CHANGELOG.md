@@ -3,6 +3,13 @@
 ## [Unreleased]
 
 ### Fixed
+- **Web Launchpad ESP32 C export builds and runs**: the exported project used
+  EoS's root CMake build, which is not an ESP32 build, did not link the maths
+  library, and its README gave an `ebuild` command that cannot build it. It now
+  wraps EoS's `sim/qemu_esp32` image build and prints the commands to build,
+  flash and simulate it. Printed numbers appear (newlib-nano's float support is
+  linked). A program that finishes now idles instead of ending in
+  `EOS FATAL code=6` (`web/launchpad/js/cgen.js`).
 - **`EoStudio plugin search --category` names the categories it accepts**: the
   option took any text and passed it to `PluginCategory`, so `--category AI`
   or a category that does not exist ended in a `ValueError` traceback, and

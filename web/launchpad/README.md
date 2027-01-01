@@ -132,7 +132,12 @@ design become an EoS C application (`main.c`, `CMakeLists.txt`, `eos.yaml`,
 host build for testing logic on a PC. EoS has no RP2040/RP2350 HAL yet, so Pico
 boards export for the host only. The ultrasonic ranger (no microsecond timer
 in EoS) and NeoPixel strips (no bit-timing driver) are reported, not faked.
-`test/cgen.test.mjs` compiles every mission against the real EoS headers.
+The ESP32 project wraps EoS's own ESP32 image build (`sim/qemu_esp32`), and its
+README gives the commands to build, flash and run it in QEMU; `ebuild` does not
+build it yet. A program that finishes idles on the ESP32 instead of returning
+from `main`, which the port reports as a fatal error.
+`test/cgen.test.mjs` compiles every mission against the real EoS headers, and
+CI builds two exported programs with the README's commands and boots them.
 
 **Hardware CAD** (`js/cad.js`, `js/kicad.js`, `js/cadview.js`). Export a
 design's BOM (CSV, with power and wiring notes), wiring diagram (SVG) and a
