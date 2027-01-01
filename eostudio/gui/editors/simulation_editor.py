@@ -520,7 +520,7 @@ class SimulationEditor(tk.Frame):
 
     # -- console --
     def _eval_console(self, _ev: tk.Event) -> str:
-        line = self._console.get("end-2l linestart", "end-1c").strip()
+        line = self._console.get("end-1c linestart", "end-1c").strip()
         if line.startswith(">> "):
             line = line[3:]
         result = ""
