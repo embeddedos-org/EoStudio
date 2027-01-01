@@ -25,6 +25,13 @@
   `estimated_duration()` could step past `max_time`. The loops now count whole
   steps and compute each frame time from its index
   (`eostudio/core/animation/spring.py`).
+- **`EoStudio workspace health` lists untested modules the same way wherever the workspace is kept**:
+  the check for modules without tests looked for "test" and for each module's
+  name in the full path of every file. A workspace under a folder such as
+  `latest/` or `tests/` was reported with no untested modules and a higher
+  score, and a folder named like a module made that module count as tested.
+  The paths are now compared from the workspace folder down
+  (`eostudio/core/ai/workspace_intelligence.py`).
 - **Device trees for Cortex-A and RISC-V boards have valid `reg` values**:
   `DeviceTreeGenerator` wrote every `reg` entry as one address cell and one
   size cell. The Cortex-A and RISC-V templates set `#address-cells` and

@@ -417,9 +417,17 @@ class WorkspaceIntelligence:
             if any(idx.path == sym.file and idx.loc > 300 for idx in self._index.all_files())
         ]
 
-        # Check for test coverage
-        test_files = {idx.path for idx in self._index.all_files() if "test" in idx.path.lower()}
-        source_files = [idx.path for idx in self._index.all_files() if "test" not in idx.path.lower()]
+        # Check for test coverage. Paths are compared from the workspace folder
+        # down, so the folders above it do not decide what counts as a test.
+        def in_workspace(path: str) -> str:
+            try:
+                return Path(path).relative_to(self.workspace).as_posix()
+            except ValueError:
+                return Path(path).name
+
+        inside = {idx.path: in_workspace(idx.path) for idx in self._index.all_files()}
+        test_files = {rel for rel in inside.values() if "test" in rel.lower()}
+        source_files = [path for path, rel in inside.items() if "test" not in rel.lower()]
         missing_tests: List[str] = []
         for src in source_files:
             src_name = Path(src).stem
