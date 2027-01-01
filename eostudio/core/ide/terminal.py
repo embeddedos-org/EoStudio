@@ -198,7 +198,13 @@ _MAX_HISTORY = 5000
 
 
 class CommandHistory:
-    """Per-session command history with JSON persistence."""
+    """Per-session command history with JSON persistence.
+
+    All sessions append to one file; a session sees the commands of the
+    others only when it is created.
+    """
+
+    _file_lock = threading.Lock()
 
     def __init__(self, max_entries: int = _MAX_HISTORY) -> None:
         self._entries: List[str] = []
@@ -219,7 +225,7 @@ class CommandHistory:
             self._entries.append(cmd)
             if len(self._entries) > self._max:
                 self._entries = self._entries[-self._max :]
-            self._save()
+            self._append_to_file(cmd)
 
     def search(self, prefix: str) -> List[str]:
         with self._lock:
@@ -232,7 +238,8 @@ class CommandHistory:
     def clear(self) -> None:
         with self._lock:
             self._entries.clear()
-            self._save()
+            with self._file_lock:
+                self._save([])
 
     @property
     def last(self) -> Optional[str]:
@@ -246,19 +253,31 @@ class CommandHistory:
     # -- persistence --
 
     def _load(self) -> None:
+        with self._file_lock:
+            self._entries = self._read_file()
+
+    def _read_file(self) -> List[str]:
         try:
             if _HISTORY_FILE.is_file():
                 data = json.loads(_HISTORY_FILE.read_text(encoding="utf-8"))
                 if isinstance(data, list):
-                    self._entries = [str(e) for e in data[-self._max :]]
+                    return [str(e) for e in data[-self._max :]]
         except (json.JSONDecodeError, OSError):
-            self._entries = []
+            pass
+        return []
 
-    def _save(self) -> None:
+    def _append_to_file(self, cmd: str) -> None:
+        # Read the file again: other sessions may have added to it.
+        with self._file_lock:
+            entries = self._read_file()
+            if not entries or entries[-1] != cmd:
+                self._save([*entries, cmd][-self._max :])
+
+    def _save(self, entries: List[str]) -> None:
         try:
             _HISTORY_DIR.mkdir(parents=True, exist_ok=True)
             _HISTORY_FILE.write_text(
-                json.dumps(self._entries, ensure_ascii=False),
+                json.dumps(entries, ensure_ascii=False),
                 encoding="utf-8",
             )
         except OSError:
