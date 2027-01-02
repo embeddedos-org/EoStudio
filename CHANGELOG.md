@@ -16,6 +16,12 @@
   `--help` did not say which names are valid. The option now lists the ten
   categories in `--help`, ignores case, and answers any other name with a
   usage error. An empty value still means no filter (`eostudio/cli/enhanced_commands.py`).
+- **`EoStudio plugin update` fails when an update fails**: a plugin that
+  could not be updated (for example an id that is not in the catalog) printed
+  its ❌ line on stdout and the command still ended with exit status 0, so a
+  script could not tell. The line now goes to stderr and the exit status is 1,
+  as in `plugin install`; without an id every plugin is still tried first
+  (`eostudio/cli/enhanced_commands.py`).
 - **`EoStudio voice --language javascript` prints JavaScript**: only the
   function template had a JavaScript form, so a dictated class, import,
   `print`, `for` loop, `if`, `return` or assignment came out as Python

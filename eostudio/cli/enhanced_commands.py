@@ -376,15 +376,28 @@ def plugin_update(plugin_id: str) -> None:
     mp = PluginMarketplace()
     if plugin_id:
         result = mp.update(plugin_id)
-        click.echo(f"{'✅' if result.success else '❌'} {result.message}")
+        if result.success:
+            click.echo(f"✅ {result.message}")
+        else:
+            # As in `plugin install`: a failure goes to stderr with exit status 1.
+            click.echo(f"❌ {result.message}", err=True)
+            sys.exit(1)
     else:
         updates = mp.check_updates()
         if not updates:
             click.echo("All plugins are up to date.")
             return
+        failed = False
         for pid in updates:
             result = mp.update(pid)
-            click.echo(f"  {'✅' if result.success else '❌'} {pid}: {result.message}")
+            if result.success:
+                click.echo(f"  ✅ {pid}: {result.message}")
+            else:
+                click.echo(f"  ❌ {pid}: {result.message}", err=True)
+                failed = True
+        # Every plugin is tried; one that could not be updated still fails the command.
+        if failed:
+            sys.exit(1)
 
 
 @plugin_group.command("uninstall")
