@@ -300,3 +300,21 @@ project_path = create_project_from_template("todo-app", "./output")
 | `EoStudio dbgen schema.json --dialect postgresql -o schema.sql` | DB codegen |
 | `EoStudio ide` | Launch IDE |
 | `EoStudio new --template todo-app -o ./my-project` | New from template |
+| `EoStudio voice "go to line 42"` | Interpret a voice command or dictation given as text |
+
+`EoStudio voice` prints the command type, the intent and the confidence. For an
+editor command, a `Value:` line follows with the text that was matched, in lower
+case. For example, it tells `undo` from `redo`, which share an intent, and holds
+the number for `go to line`. The matched text can be shorter than the phrase:
+`save all` prints `Value: save`.
+
+```text
+$ EoStudio voice "go to line 42"
+
+Command type: EDITOR_ACTION
+Intent: goto_line
+Confidence: 90%
+Value: 42
+```
+
+Text recognised as dictation, a design command or a question prints no `Value:` line.

@@ -420,7 +420,7 @@ def voice_cmd(text: Optional[str], audio: Optional[str], language: str, ai: bool
       EoStudio voice "add a button labeled Submit" --language typescript
       EoStudio voice --audio recording.wav --ai
     """
-    from eostudio.core.ai.voice_to_code import VoiceToCode
+    from eostudio.core.ai.voice_to_code import VoiceCommandType, VoiceToCode
 
     vtc = VoiceToCode(language=language)
 
@@ -436,6 +436,13 @@ def voice_cmd(text: Optional[str], audio: Optional[str], language: str, ai: bool
     click.echo(f"\nCommand type: {result.command_type.name}")
     click.echo(f"Intent: {result.intent}")
     click.echo(f"Confidence: {result.confidence:.0%}")
+
+    # Several editor commands share an intent (undo and redo, the zoom and
+    # split commands) and "go to line" carries a number: the matched text is
+    # the only thing that tells them apart.
+    value = result.parameters.get("value")
+    if result.command_type is VoiceCommandType.EDITOR_ACTION and value:
+        click.echo(f"Value: {str(value).lower()}")
 
     if result.generated_code:
         click.echo(f"\nGenerated code:\n{result.generated_code}")
