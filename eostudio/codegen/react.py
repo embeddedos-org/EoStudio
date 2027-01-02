@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List
 
 
@@ -267,11 +268,15 @@ class ReactGenerator:
 
     @staticmethod
     def _component_name(name: str) -> str:
-        return "".join(w.capitalize() for w in name.replace("-", " ").replace("_", " ").split())
+        cname = "".join(w.capitalize() for w in re.split(r"[\W_]+", name) if w)
+        # The name becomes a function next to App's own imports, so it must be a free identifier.
+        if not cname.isidentifier() or cname in ("App", "Link", "React", "Route", "Routes"):
+            cname = f"Screen{cname}"
+        return cname
 
     @staticmethod
     def _kebab(name: str) -> str:
-        return name.lower().replace(" ", "-").replace("_", "-")
+        return re.sub(r"[\W_]+", "-", name.lower()).strip("-") or "screen"
 
     @staticmethod
     def _var_name(label: str) -> str:
