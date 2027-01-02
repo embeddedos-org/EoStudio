@@ -187,6 +187,11 @@ class ReactGenerator:
                 cls = "containerRow" if direction == "row" else "container"
                 child_body = self._render_jsx(children, indent + 1, state_names)
                 lines.append(f"{pad}<div className={{styles.{cls}}}>\n{child_body}{pad}</div>\n")
+            elif children:
+                # Lists, grids, navigation bars and other groups: show the label and everything inside.
+                child_body = f"{pad}  <p>{label}</p>\n" if label else ""
+                child_body += self._render_jsx(children, indent + 1, state_names)
+                lines.append(f"{pad}<div className={{styles.container}}>\n{child_body}{pad}</div>\n")
             else:
                 lines.append(f"{pad}<p>{label}</p>\n")
 

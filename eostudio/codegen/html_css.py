@@ -105,6 +105,11 @@ class HTMLCSSGenerator:
             elif ctype == "Link":
                 href = comp.get("href", "#")
                 lines.append(f'{pad}<a href="{href}" class="link">{label}</a>\n')
+            elif children:
+                # Lists, grids, navigation bars and other groups: show the label and everything inside.
+                child_body = f"{pad}  <p>{label}</p>\n" if label else ""
+                child_body += self._render_components(children, indent + 1)
+                lines.append(f'{pad}<div class="container flex-col">\n{child_body}{pad}</div>\n')
             else:
                 lines.append(f"{pad}<p>{label}</p>\n")
 
