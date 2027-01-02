@@ -104,6 +104,10 @@ _DESIGN_PATTERNS = [
 ]
 
 
+# "define ...", "create ..." and "add ..." describe something new, whose name may hold any word
+_CREATES = re.compile(r"^(?:please )?(?:define|create|add)\b", re.I)
+
+
 class VoiceCommandParser:
     """Parses transcribed text into structured voice commands."""
 
@@ -118,8 +122,11 @@ class VoiceCommandParser:
         """
         text_clean = text.strip()
 
-        # Check editor actions
-        for pattern, intent in _EDITOR_PATTERNS:
+        # Check editor actions, unless the text describes something to create
+        creates = _CREATES.search(text_clean) and any(
+            p.search(text_clean) for p, _ in _CODE_PATTERNS + _DESIGN_PATTERNS
+        )
+        for pattern, intent in [] if creates else _EDITOR_PATTERNS:
             m = pattern.search(text_clean)
             if m:
                 params: Dict[str, Any] = {}
