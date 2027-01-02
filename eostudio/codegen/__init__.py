@@ -54,7 +54,7 @@ def generate_code(
     project = EoStudioProject.load(project_file)
     scene_data = project.scenes.get(project.active_scene, {})
     components = scene_data.get("components", scene_data.get("objects", [])) or project.components
-    screens = scene_data.get("screens", [])
+    screens = scene_data.get("screens", []) or project.screens
     models = scene_data.get("models", [])
     # These targets only read screens, so a design kept as plain components becomes one screen.
     app_screens = screens or ([{"name": "Home", "components": components}] if components else [])
