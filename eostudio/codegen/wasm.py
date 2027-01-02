@@ -53,7 +53,7 @@ class WasmGenerator:
             render_fns.append(
                 f"fn render_{name}(doc: &Document, container: &Element) {{\n"
                 f'    let h = doc.create_element("h2").unwrap();\n'
-                f'    h.set_text_content(Some("{label}"));\n'
+                f"    h.set_text_content(Some({self._literal(label)}));\n"
                 f"    container.append_child(&h).unwrap();\n"
                 f"{body}}}\n"
             )
@@ -98,19 +98,19 @@ class WasmGenerator:
             if ct == "Button":
                 lines.append(
                     f'{pad}let {vn} = doc.create_element("button").unwrap();\n'
-                    f'{pad}{vn}.set_text_content(Some("{lb}"));\n'
+                    f"{pad}{vn}.set_text_content(Some({self._literal(lb)}));\n"
                     f"{pad}container.append_child(&{vn}).unwrap();\n"
                 )
             elif ct == "Text":
                 lines.append(
                     f'{pad}let {vn} = doc.create_element("p").unwrap();\n'
-                    f'{pad}{vn}.set_text_content(Some("{lb}"));\n'
+                    f"{pad}{vn}.set_text_content(Some({self._literal(lb)}));\n"
                     f"{pad}container.append_child(&{vn}).unwrap();\n"
                 )
             elif ct == "Input":
                 lines.append(
                     f'{pad}let {vn} = doc.create_element("input").unwrap();\n'
-                    f'{pad}{vn}.set_attribute("placeholder", "{lb}").unwrap();\n'
+                    f'{pad}{vn}.set_attribute("placeholder", {self._literal(lb)}).unwrap();\n'
                     f"{pad}container.append_child(&{vn}).unwrap();\n"
                 )
             elif ct == "Card":
@@ -122,7 +122,7 @@ class WasmGenerator:
             else:
                 lines.append(
                     f'{pad}let {vn} = doc.create_element("div").unwrap();\n'
-                    f'{pad}{vn}.set_text_content(Some("{lb}"));\n'
+                    f"{pad}{vn}.set_text_content(Some({self._literal(lb)}));\n"
                     f"{pad}container.append_child(&{vn}).unwrap();\n"
                 )
         return "".join(lines)
@@ -147,16 +147,12 @@ class WasmGenerator:
         body_lines: List[str] = []
         for s in screens:
             label = s.get("name", "Home")
-            body_lines.append(f'  trace("{label} screen loaded");')
+            body_lines.append(f"  trace({self._literal(f'{label} screen loaded')});")
             for c in s.get("components", []):
                 ct = c.get("type", "Container")
                 lb = c.get("label", c.get("text", ""))
-                if ct == "Button":
-                    body_lines.append(f'  trace("Button: {lb}");')
-                elif ct == "Text":
-                    body_lines.append(f'  trace("Text: {lb}");')
-                elif ct == "Input":
-                    body_lines.append(f'  trace("Input: {lb}");')
+                if ct in ("Button", "Text", "Input"):
+                    body_lines.append(f"  trace({self._literal(f'{ct}: {lb}')});")
 
         files["assembly/index.ts"] = "export function main(): void {\n" + "\n".join(body_lines) + "\n}\n\nmain();\n"
 
@@ -175,8 +171,16 @@ class WasmGenerator:
         return files
 
     @staticmethod
+    def _literal(text: Any) -> str:
+        """Return *text* as a double-quoted literal that Rust and AssemblyScript both accept."""
+        escapes = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+        return '"' + "".join(escapes.get(char, char) for char in str(text)) + '"'
+
+    @staticmethod
     def _snake(name: str) -> str:
-        return re.sub(r"[\s\-]+", "_", name).lower()
+        snake = re.sub(r"[\W_]+", "_", name).strip("_").lower()
+        # Used as crate and file name, which cannot be empty or start with a digit.
+        return snake if snake.isidentifier() else f"app_{snake}"
 
     @staticmethod
     def _pascal(name: str) -> str:
