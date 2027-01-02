@@ -176,7 +176,7 @@ class SmartDiff:
 
     def render_unified(self, result: DiffResult) -> str:
         """Render a unified diff string."""
-        lines = [f"--- {result.file_a}", f"+++ {result.file_b}", ""]
+        lines = [f"--- {result.file_a}", f"+++ {result.file_b}"]
         for hunk in result.hunks:
             old_count = len(hunk.context_before) + len(hunk.old_lines) + len(hunk.context_after)
             new_count = len(hunk.context_before) + len(hunk.new_lines) + len(hunk.context_after)
