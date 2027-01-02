@@ -379,10 +379,16 @@ Manage plugins.
 
 ```bash
 EoStudio plugin list
+EoStudio plugin search git
 EoStudio plugin install my-plugin
-EoStudio plugin remove my-plugin
-EoStudio plugin info my-plugin
+EoStudio plugin update my-plugin
+EoStudio plugin update              # every plugin that has an update
+EoStudio plugin uninstall my-plugin
 ```
+
+When `install`, `update` or `uninstall` fails, the command prints an error line
+on stderr and exits with status 1. `update` without an id tries every plugin
+that has an update, and exits with status 1 if any of them could not be updated.
 
 ---
 
@@ -1474,7 +1480,7 @@ EoStudio = "eostudio.cli:main"
 | `EoStudio ask` | `<question>`, `--domain` | Ask AI design agent |
 | `EoStudio teach` | `--lesson` | Kids learning mode |
 | `EoStudio export` | `<design>`, `--format`, `-o` | Export design |
-| `EoStudio plugin` | `list/install/remove/info` | Manage plugins |
+| `EoStudio plugin` | `search/list/install/update/uninstall` | Manage plugins |
 
 ## 19.2 Core API
 
