@@ -96,6 +96,18 @@ class AnsiParser:
         97: "bright_white",
     }
 
+    # Codes that switch off an attribute -> the codes they undo
+    _SGR_OFF = {
+        22: (1, 2),
+        23: (3,),
+        24: (4,),
+        27: (7,),
+        28: (8,),
+        29: (9,),
+        39: (*range(30, 38), *range(90, 98)),
+        49: tuple(range(40, 48)),
+    }
+
     @staticmethod
     def strip(text: str) -> str:
         """Remove all ANSI escape sequences from *text*."""
@@ -131,20 +143,45 @@ class AnsiParser:
         from html import escape as html_escape
 
         parts: List[str] = []
-        open_spans = 0
+        active: List[int] = []  # SGR codes in effect, oldest first
         for plain, seq_type, params in cls.parse(text):
             if plain:
+                parts.extend(f'<span class="ansi-{cls._SGR_COLORS[p]}">' for p in active)
                 parts.append(html_escape(plain))
+                parts.append("</span>" * len(active))
             if seq_type == "m":
-                for p in params:
-                    if p == 0:
-                        parts.append("</span>" * open_spans)
-                        open_spans = 0
-                    elif p in cls._SGR_COLORS:
-                        parts.append(f'<span class="ansi-{cls._SGR_COLORS[p]}">')
-                        open_spans += 1
-        parts.append("</span>" * open_spans)
+                active = cls._apply_sgr(active, params)
         return "".join(parts)
+
+    @classmethod
+    def _apply_sgr(cls, active: List[int], params: List[int]) -> List[int]:
+        """Return the codes in effect after an SGR sequence with *params*."""
+        active = list(active)
+        i = 0
+        while i < len(params):
+            p = params[i]
+            i += 1
+            if p == 0:
+                active = []
+                continue
+            if p in (38, 48):
+                # Extended colour: "5;n" or "2;r;g;b" follow and are not codes.
+                off = cls._SGR_OFF[p + 1]
+                mode = params[i] if i < len(params) else None
+                index = params[i + 1] if mode == 5 and i + 1 < len(params) else 256
+                i += {5: 2, 2: 4}.get(mode, 0) if mode is not None else 0
+                # The first 16 of the 256 colours are the named ones; the rest have no class.
+                p += (index - 8 if index < 8 else 52 + index - 8) if index < 16 else 0
+            elif 30 <= p <= 37 or 90 <= p <= 97:
+                off = cls._SGR_OFF[39]
+            elif 40 <= p <= 47:
+                off = cls._SGR_OFF[49]
+            else:
+                off = cls._SGR_OFF.get(p, (p,))
+            active = [code for code in active if code not in off]
+            if p in cls._SGR_COLORS:
+                active.append(p)
+        return active
 
 
 # ---------------------------------------------------------------------------
