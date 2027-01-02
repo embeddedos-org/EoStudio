@@ -6,6 +6,8 @@ import html
 import json
 from typing import Any, Dict, List, Optional
 
+from eostudio.codegen.markup import escape_markup
+
 
 class WebAppGenerator:
     """Generates full-stack web application source files from eostudio screens.
@@ -158,7 +160,7 @@ class WebAppGenerator:
             path = "/" if i == 0 else f"/{self._kebab(screen.get('name', 'home'))}"
             imports.append(f"import {screen_name} from './screens/{screen_name}';")
             routes.append(f'          <Route path="{path}" element={{<{screen_name} />}} />')
-            nav_links.append(f'          <Link to="{path}">{screen.get("name", "Home")}</Link>')
+            nav_links.append(f'          <Link to="{path}">{escape_markup(screen.get("name", "Home"))}</Link>')
 
         files["frontend/src/App.tsx"] = (
             "import React from 'react';\n"
@@ -167,7 +169,7 @@ class WebAppGenerator:
             "  return (\n"
             '    <div className="app">\n'
             '      <nav className="app-nav">\n'
-            '        <span className="app-title">' + app_name + "</span>\n"
+            '        <span className="app-title">' + escape_markup(app_name) + "</span>\n"
             '        <div className="nav-links">\n' + "\n".join(nav_links) + "\n"
             "        </div>\n"
             "      </nav>\n"
@@ -231,7 +233,7 @@ class WebAppGenerator:
                 "import React, { useState } from 'react';\n\n"
                 f"const {screen_name}: React.FC = () => {{\n" + self._collect_react_hooks(comps) + "  return (\n"
                 f'    <div className="screen">\n'
-                f"      <h1>{screen.get('name', 'Home')}</h1>\n" + body + "    </div>\n"
+                f"      <h1>{escape_markup(screen.get('name', 'Home'))}</h1>\n" + body + "    </div>\n"
                 "  );\n"
                 "};\n\n"
                 f"export default {screen_name};\n"
@@ -382,7 +384,8 @@ class WebAppGenerator:
 
         for comp in components:
             ctype = comp.get("type", "Container")
-            label = comp.get("label", comp.get("text", ""))
+            raw_label = comp.get("label", comp.get("text", ""))
+            label = escape_markup(raw_label)
             children = comp.get("children", [])
 
             if ctype == "Button":
@@ -390,9 +393,9 @@ class WebAppGenerator:
             elif ctype == "Text":
                 lines.append(f"{pad}<p>{label}</p>\n")
             elif ctype == "Input":
-                var = self._camel(label or "field")
+                var = self._camel(raw_label or "field")
                 setter = "set" + var[0].upper() + var[1:]
-                placeholder = comp.get("placeholder", label)
+                placeholder = escape_markup(comp.get("placeholder", raw_label))
                 lines.append(
                     f"{pad}<input\n"
                     f'{pad}  placeholder="{placeholder}"\n'
@@ -405,7 +408,7 @@ class WebAppGenerator:
                 lines.append(f'{pad}<div className="card">\n{child_body}{pad}</div>\n')
             elif ctype == "List":
                 items = comp.get("items", [])
-                li_lines = "".join(f"{pad}    <li>{item}</li>\n" for item in items)
+                li_lines = "".join(f"{pad}    <li>{escape_markup(item)}</li>\n" for item in items)
                 if not li_lines:
                     li_lines = f"{pad}    <li>{label}</li>\n"
                 lines.append(f"{pad}<ul>\n{li_lines}{pad}</ul>\n")
@@ -413,18 +416,18 @@ class WebAppGenerator:
                 child_body = self._render_react_jsx(children, indent + 1) if children else f"{pad}  <p>{label}</p>\n"
                 lines.append(f'{pad}<div className="grid">\n{child_body}{pad}</div>\n')
             elif ctype == "Image":
-                src = comp.get("src", "https://via.placeholder.com/400x300")
-                alt = comp.get("alt", label)
+                src = escape_markup(comp.get("src", "https://via.placeholder.com/400x300"))
+                alt = escape_markup(comp.get("alt", raw_label))
                 lines.append(f'{pad}<img src="{src}" alt="{alt}" />\n')
             elif ctype == "Dialog":
                 child_body = self._render_react_jsx(children, indent + 1) if children else f"{pad}  <p>{label}</p>\n"
                 lines.append(f"{pad}<dialog>\n{child_body}{pad}</dialog>\n")
             elif ctype == "AppBar":
-                title = comp.get("title", label)
+                title = escape_markup(comp.get("title", raw_label))
                 lines.append(f'{pad}<header className="app-bar">\n{pad}  <h1>{title}</h1>\n{pad}</header>\n')
             elif ctype == "BottomNav":
                 nav_items = comp.get("items", [])
-                item_lines = "".join(f'{pad}  <a href="#">{item}</a>\n' for item in nav_items)
+                item_lines = "".join(f'{pad}  <a href="#">{escape_markup(item)}</a>\n' for item in nav_items)
                 if not item_lines:
                     item_lines = f'{pad}  <a href="#">{label}</a>\n'
                 lines.append(f'{pad}<nav className="bottom-nav">\n{item_lines}{pad}</nav>\n')
@@ -433,7 +436,7 @@ class WebAppGenerator:
                 tab_lines = ""
                 for j, tab in enumerate(tabs):
                     active = ' className="active"' if j == 0 else ""
-                    tab_lines += f"{pad}  <span{active}>{tab}</span>\n"
+                    tab_lines += f"{pad}  <span{active}>{escape_markup(tab)}</span>\n"
                 if not tab_lines:
                     tab_lines = f'{pad}  <span className="active">{label}</span>\n'
                 lines.append(f'{pad}<div className="tabs">\n{tab_lines}{pad}</div>\n')
@@ -490,7 +493,7 @@ class WebAppGenerator:
         nav_items: List[str] = []
         for i, screen in enumerate(screens):
             path = "/" if i == 0 else f"/{self._kebab(screen.get('name', 'home'))}"
-            label = screen.get("name", "Home")
+            label = escape_markup(screen.get("name", "Home"))
             nav_items.append(f'      <router-link to="{path}">{label}</router-link>')
         nav_str = "\n".join(nav_items)
 
@@ -498,7 +501,7 @@ class WebAppGenerator:
             "<template>\n"
             '  <div id="app">\n'
             '    <nav class="app-nav">\n'
-            f'      <span class="app-title">{app_name}</span>\n' + nav_str + "\n"
+            f'      <span class="app-title">{escape_markup(app_name)}</span>\n' + nav_str + "\n"
             "    </nav>\n"
             '    <main class="app-main">\n'
             "      <router-view />\n"
@@ -551,7 +554,7 @@ class WebAppGenerator:
             files[f"frontend/src/screens/{screen_name}.vue"] = (
                 "<template>\n"
                 '  <div class="screen">\n'
-                f"    <h1>{screen.get('name', 'Home')}</h1>\n" + template_body + "  </div>\n"
+                f"    <h1>{escape_markup(screen.get('name', 'Home'))}</h1>\n" + template_body + "  </div>\n"
                 "</template>\n\n"
                 '<script setup lang="ts">\n'
                 "import { ref } from 'vue';\n" + ref_decls + "</script>\n\n"
@@ -600,7 +603,8 @@ class WebAppGenerator:
 
         for comp in components:
             ctype = comp.get("type", "Container")
-            label = comp.get("label", comp.get("text", ""))
+            raw_label = comp.get("label", comp.get("text", ""))
+            label = escape_markup(raw_label)
             children = comp.get("children", [])
 
             if ctype == "Button":
@@ -608,15 +612,15 @@ class WebAppGenerator:
             elif ctype == "Text":
                 lines.append(f"{pad}<p>{label}</p>\n")
             elif ctype == "Input":
-                var = self._camel(label or "field")
-                placeholder = comp.get("placeholder", label)
+                var = self._camel(raw_label or "field")
+                placeholder = escape_markup(comp.get("placeholder", raw_label))
                 lines.append(f'{pad}<input v-model="{var}" placeholder="{placeholder}" />\n')
             elif ctype == "Card":
                 child_body = self._render_vue_template(children, indent + 1) if children else f"{pad}  <p>{label}</p>\n"
                 lines.append(f'{pad}<div class="card">\n{child_body}{pad}</div>\n')
             elif ctype == "List":
                 items = comp.get("items", [])
-                li_lines = "".join(f"{pad}    <li>{item}</li>\n" for item in items)
+                li_lines = "".join(f"{pad}    <li>{escape_markup(item)}</li>\n" for item in items)
                 if not li_lines:
                     li_lines = f"{pad}    <li>{label}</li>\n"
                 lines.append(f"{pad}<ul>\n{li_lines}{pad}</ul>\n")
@@ -624,18 +628,18 @@ class WebAppGenerator:
                 child_body = self._render_vue_template(children, indent + 1) if children else f"{pad}  <p>{label}</p>\n"
                 lines.append(f'{pad}<div class="grid">\n{child_body}{pad}</div>\n')
             elif ctype == "Image":
-                src = comp.get("src", "https://via.placeholder.com/400x300")
-                alt = comp.get("alt", label)
+                src = escape_markup(comp.get("src", "https://via.placeholder.com/400x300"))
+                alt = escape_markup(comp.get("alt", raw_label))
                 lines.append(f'{pad}<img src="{src}" alt="{alt}" />\n')
             elif ctype == "Dialog":
                 child_body = self._render_vue_template(children, indent + 1) if children else f"{pad}  <p>{label}</p>\n"
                 lines.append(f"{pad}<dialog>\n{child_body}{pad}</dialog>\n")
             elif ctype == "AppBar":
-                title = comp.get("title", label)
+                title = escape_markup(comp.get("title", raw_label))
                 lines.append(f'{pad}<header class="app-bar">\n{pad}  <h1>{title}</h1>\n{pad}</header>\n')
             elif ctype == "BottomNav":
                 nav_items = comp.get("items", [])
-                item_lines = "".join(f'{pad}  <a href="#">{item}</a>\n' for item in nav_items)
+                item_lines = "".join(f'{pad}  <a href="#">{escape_markup(item)}</a>\n' for item in nav_items)
                 if not item_lines:
                     item_lines = f'{pad}  <a href="#">{label}</a>\n'
                 lines.append(f'{pad}<nav class="bottom-nav">\n{item_lines}{pad}</nav>\n')
@@ -644,7 +648,7 @@ class WebAppGenerator:
                 tab_lines = ""
                 for j, tab in enumerate(tabs):
                     active = ' class="active"' if j == 0 else ""
-                    tab_lines += f"{pad}  <span{active}>{tab}</span>\n"
+                    tab_lines += f"{pad}  <span{active}>{escape_markup(tab)}</span>\n"
                 if not tab_lines:
                     tab_lines = f'{pad}  <span class="active">{label}</span>\n'
                 lines.append(f'{pad}<div class="tabs">\n{tab_lines}{pad}</div>\n')
@@ -714,7 +718,7 @@ class WebAppGenerator:
                 f"  selector: 'app-{kebab}',\n"
                 "  template: `\n"
                 '    <div class="screen">\n'
-                f"      <h1>{screen.get('name', 'Home')}</h1>\n" + template_body + "    </div>\n"
+                f"      <h1>{escape_markup(screen.get('name', 'Home'))}</h1>\n" + template_body + "    </div>\n"
                 "  `,\n"
                 "})\n"
                 f"export class {cname}Component {{}}\n"
@@ -751,14 +755,14 @@ class WebAppGenerator:
         nav_items: List[str] = []
         for i, screen in enumerate(screens):
             path = "/" if i == 0 else f"/{self._kebab(screen.get('name', 'home'))}"
-            nav_items.append(f'    <a href="{path}">{screen.get("name", "Home")}</a>')
+            nav_items.append(f'    <a href="{path}">{escape_markup(screen.get("name", "Home"))}</a>')
 
         files["frontend/src/routes/+layout.svelte"] = (
             "<script>\n"
             "  import '../app.css';\n"
             "</script>\n\n"
             '<nav class="app-nav">\n'
-            f'  <span class="app-title">{app_name}</span>\n' + "\n".join(nav_items) + "\n"
+            f'  <span class="app-title">{escape_markup(app_name)}</span>\n' + "\n".join(nav_items) + "\n"
             "</nav>\n"
             '<main class="app-main">\n'
             "  <slot />\n"
@@ -772,7 +776,9 @@ class WebAppGenerator:
             route_path = (
                 f"frontend/src/routes/{route_dir}/+page.svelte" if route_dir else "frontend/src/routes/+page.svelte"
             )
-            files[route_path] = f'<div class="screen">\n  <h1>{screen.get("name", "Home")}</h1>\n' + body + "</div>\n"
+            files[route_path] = (
+                f'<div class="screen">\n  <h1>{escape_markup(screen.get("name", "Home"))}</h1>\n' + body + "</div>\n"
+            )
 
         pkg = {
             "name": self._kebab(app_name),
@@ -805,21 +811,21 @@ class WebAppGenerator:
         nav_items: List[str] = []
         for i, screen in enumerate(screens):
             path = "/" if i == 0 else f"/{self._kebab(screen.get('name', 'home'))}"
-            nav_items.append(f'        <Link href="{path}">{screen.get("name", "Home")}</Link>')
+            nav_items.append(f'        <Link href="{path}">{escape_markup(screen.get("name", "Home"))}</Link>')
 
         files["frontend/src/app/layout.tsx"] = (
             "import React from 'react';\n"
             "import Link from 'next/link';\n"
             "import './globals.css';\n\n"
             "export const metadata = {\n"
-            f"  title: '{app_name}',\n"
+            f"  title: {json.dumps(app_name, ensure_ascii=False)},\n"
             "};\n\n"
             "export default function RootLayout({ children }: { children: React.ReactNode }) {\n"
             "  return (\n"
             '    <html lang="en">\n'
             "      <body>\n"
             '        <nav className="app-nav">\n'
-            f'          <span className="app-title">{app_name}</span>\n' + "\n".join(nav_items) + "\n"
+            f'          <span className="app-title">{escape_markup(app_name)}</span>\n' + "\n".join(nav_items) + "\n"
             "        </nav>\n"
             '        <main className="app-main">{children}</main>\n'
             "      </body>\n"
@@ -843,7 +849,7 @@ class WebAppGenerator:
                 f"export default function {self._pascal(screen.get('name', 'Home'))}Page() {{\n"
                 "  return (\n"
                 '    <div className="screen">\n'
-                f"      <h1>{screen.get('name', 'Home')}</h1>\n" + body + "    </div>\n"
+                f"      <h1>{escape_markup(screen.get('name', 'Home'))}</h1>\n" + body + "    </div>\n"
                 "  );\n"
                 "}\n"
             )

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from eostudio.codegen.markup import escape_markup
+
 
 class ReactGenerator:
     """Generates React JSX + CSS source files from eostudio component trees.
@@ -92,7 +94,7 @@ class ReactGenerator:
         nav_links: List[str] = []
         for i, screen in enumerate(screens):
             path = "/" if i == 0 else f"/{self._kebab(screen.get('name', 'home'))}"
-            label = screen.get("name", "Home")
+            label = escape_markup(screen.get("name", "Home"))
             nav_links.append(f'        <Link to="{path}">{label}</Link>')
         nav_str = "\n".join(nav_links)
 
@@ -143,7 +145,7 @@ class ReactGenerator:
 
         for comp in components:
             ctype = comp.get("type", "Container")
-            label = comp.get("label", comp.get("text", ""))
+            label = escape_markup(comp.get("label", comp.get("text", "")))
             children = comp.get("children", [])
 
             if ctype == "Button":
@@ -155,7 +157,7 @@ class ReactGenerator:
                 lines.append(f"{pad}<p>{label}</p>\n")
             elif ctype == "Input":
                 var_name = state_names[id(comp)]
-                placeholder = comp.get("placeholder", label)
+                placeholder = escape_markup(comp["placeholder"]) if "placeholder" in comp else label
                 lines.append(
                     f"{pad}<input\n"
                     f"{pad}  className={{styles.input}}\n"
@@ -175,7 +177,7 @@ class ReactGenerator:
                     f"{pad}/>\n"
                 )
             elif ctype == "Image":
-                src = comp.get("src", "")
+                src = escape_markup(comp.get("src", ""))
                 lines.append(f'{pad}<img src="{src}" alt="{label}" className={{styles.image}} />\n')
             elif ctype == "Card":
                 child_body = (
