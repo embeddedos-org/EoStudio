@@ -93,8 +93,30 @@ _CODE_PATTERNS = [
     (re.compile(r"\bassign (\w+) (?:to |equals? )?(.+)\b", re.I), "assignment"),
 ]
 
+_COLORS = {
+    "red": "#EF4444",
+    "blue": "#3B82F6",
+    "green": "#22C55E",
+    "yellow": "#EAB308",
+    "purple": "#A855F7",
+    "orange": "#F97316",
+    "pink": "#EC4899",
+    "gray": "#6B7280",
+    "white": "#FFFFFF",
+    "black": "#000000",
+    "teal": "#14B8A6",
+    "indigo": "#6366F1",
+}
+
 _DESIGN_PATTERNS = [
-    (re.compile(r"\badd (?:a |an )?(\w+)\b(?:.*?label(?:ed|led)? ['\"]?([^'\"]+)['\"]?)?", re.I), "add_component"),
+    (
+        re.compile(
+            rf"\badd (?:a |an )?(?:(?P<color>{'|'.join(_COLORS)}) )?(?P<target>\w+)\b"
+            r"(?:.*?label(?:ed|led)? ['\"]?(?P<label>[^'\"]+)['\"]?)?",
+            re.I,
+        ),
+        "add_component",
+    ),
     (re.compile(r"\bchange (?:the )?color (?:to )?(\w+)\b", re.I), "change_color"),
     (re.compile(r"\bset (?:the )?(?:font )?size (?:to )?(\d+)\b", re.I), "set_size"),
     (re.compile(r"\bmove (?:it |this )?(?:to )?(?:the )?(left|right|up|down|center)\b", re.I), "move"),
@@ -155,10 +177,10 @@ class VoiceCommandParser:
             m = pattern.search(text_clean)
             if m:
                 params = {}
-                if m.lastindex and m.lastindex >= 1:
+                if intent == "add_component":
+                    params = {key: value for key, value in m.groupdict().items() if value}
+                elif m.lastindex:
                     params["target"] = m.group(1)
-                if m.lastindex and m.lastindex >= 2:
-                    params["label"] = m.group(2)
                 return VoiceCommand(
                     raw_text=text_clean,
                     command_type=VoiceCommandType.DESIGN_COMMAND,
@@ -268,20 +290,7 @@ class CodeDictationConverter:
 class DesignCommandExecutor:
     """Executes design commands on the active editor."""
 
-    _COLOR_MAP = {
-        "red": "#EF4444",
-        "blue": "#3B82F6",
-        "green": "#22C55E",
-        "yellow": "#EAB308",
-        "purple": "#A855F7",
-        "orange": "#F97316",
-        "pink": "#EC4899",
-        "gray": "#6B7280",
-        "white": "#FFFFFF",
-        "black": "#000000",
-        "teal": "#14B8A6",
-        "indigo": "#6366F1",
-    }
+    _COLOR_MAP = _COLORS
 
     def execute(
         self,
@@ -299,15 +308,15 @@ class DesignCommandExecutor:
         if intent == "add_component":
             comp_type = params.get("target", "container").capitalize()
             label = params.get("label", comp_type)
-            return {
-                "action": "add_component",
-                "component": {
-                    "type": comp_type,
-                    "label": label,
-                    "position": {"x": 100, "y": 100},
-                    "size": {"width": 120, "height": 40},
-                },
+            component = {
+                "type": comp_type,
+                "label": label,
+                "position": {"x": 100, "y": 100},
+                "size": {"width": 120, "height": 40},
             }
+            if "color" in params:
+                component["fill"] = self._COLOR_MAP[params["color"].lower()]
+            return {"action": "add_component", "component": component}
         elif intent == "change_color":
             color_name = params.get("target", "blue").lower()
             hex_color = self._COLOR_MAP.get(color_name, "#3B82F6")
