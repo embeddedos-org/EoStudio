@@ -8,7 +8,7 @@
 // board), saved, exported, pressed (a virtual button) and analog (the knob).
 
 import { makeBlock } from "./core.js";
-import { BOARD_PROFILES, autoPins } from "./hw.js";
+import { BOARD_PROFILES, PART_TYPES, autoPins } from "./hw.js";
 
 // Parts for a mission on the chosen board: fixed names, pins picked from the
 // board's free pins with the right capability. Null if the board lacks them.
@@ -37,6 +37,126 @@ const exported = {
   text: "Export the project for desktop EoStudio",
   check: ({ events }) => events.has("exported"),
 };
+
+// Runs the program without a board and tells whether `output` was on while the
+// sensor gave `reading`, after it had settled on `before`: a set holding true,
+// false or both. The rules are those of sim.js. Other inputs are left alone:
+// buttons up, other sensors at 0, no AI answer. Null if the program has no
+// "repeat forever", or does too much work per pass to follow here.
+const PASSES = 14; // one more than the 13 steps of Radar's sweep
+const MAX_STEPS = 2000000; // for all the readings of one check together
+function outputAt(blocks, { sensor, output }, before, reading, budget) {
+  const vars = new Map();
+  const value = (v) => (typeof v === "number" || /^-?\d/.test(v) ? Number(v) : vars.has(v) ? vars.get(v) : 0);
+  let on = false;
+  let pass = 0;
+  let settled = null; // the state after the pass before, within the same phase
+  const waited = new Set(); // what the output was during the waits
+  const between = new Set(); // what it was at the end of each pass
+  const done = {};
+  const run = (list) => {
+    for (const b of list) {
+      if ((budget.steps -= 1) < 0) throw done;
+      const p = b.params;
+      if (b.type === "forever") {
+        for (;;) {
+          run(b.body);
+          budget.steps -= 1;
+          if (pass >= 2 * PASSES) between.add(on);
+          // A pass that ends in the state it began with repeats for ever, so
+          // go straight to the next phase.
+          const state = JSON.stringify([on, ...vars]);
+          pass = state === settled ? (Math.floor(pass / PASSES) + 1) * PASSES : pass + 1;
+          settled = pass % PASSES === 0 ? null : state;
+          if (pass === 3 * PASSES || budget.steps < 0) throw done;
+        }
+      } else if (b.type === "repeat") {
+        for (let i = 0; i < p.times; i += 1) {
+          if ((budget.steps -= 1) < 0) throw done;
+          run(b.body);
+        }
+      } else if (b.type === "if_compare") {
+        const x = value(p.a);
+        const y = value(p.b);
+        if ({ "<": x < y, "<=": x <= y, ">": x > y, ">=": x >= y, "==": x === y, "!=": x !== y }[p.op]) run(b.body);
+      } else if (b.type === "if_button") {
+        if (p.state !== "pressed") run(b.body);
+      } else if (b.type === "set_var") vars.set(p.var, value(p.value));
+      else if (b.type === "change_var") vars.set(p.var, value(p.var) + value(p.by));
+      else if (b.type === "read") vars.set(p.into, p.part !== sensor ? 0 : pass < PASSES ? before : reading);
+      else if (b.type === "read_imu") vars.set(p.into, 0);
+      else if (b.type === "classify") vars.set(p.into, NaN);
+      else if (b.type === "set_part" && p.part === output) on = value(p.value) > 0;
+      else if (b.type === "wait" && p.seconds > 0 && pass >= 2 * PASSES) waited.add(on);
+    }
+  };
+  try {
+    run(blocks);
+  } catch (err) {
+    if (err !== done) throw err;
+  }
+  if (pass < 3 * PASSES) return null;
+  // Without a wait in the loop, the end of the pass is all there is to see.
+  return waited.size ? waited : between;
+}
+
+// True if the program has the output on at readings below `edge` and off at
+// readings above it, whatever the reading was before. At the edge itself either
+// will do, as long as it does not depend on the reading before. `range` is what
+// the sensor can give, `step` its smallest step, `from` the edge the mission
+// starts with.
+function switchesAt(blocks, parts, { from, edge, step, range: [min, max] }, budget) {
+  // What a program does changes only at the numbers written in it, so try those,
+  // the readings next to them, and an even spread over the range.
+  const marks = [from, edge];
+  const collect = (list) => {
+    for (const b of list) {
+      for (const v of [b.params.a, b.params.b, b.params.value, b.params.by]) if (/^-?\d/.test(v)) marks.push(Number(v));
+      if (b.body) collect(b.body);
+    }
+  };
+  collect(blocks);
+  const readings = new Set([min, max]);
+  for (let i = 1; i < 10; i += 1) readings.add(Math.round(min + ((max - min) * i) / 10));
+  for (const m of marks) {
+    for (const v of [m - step, m, m + step]) {
+      const r = Math.round(v / step) / Math.round(1 / step);
+      if (r >= min && r <= max) readings.add(r);
+    }
+  }
+  return [...readings].every((v) => {
+    const [low, high] = [min, max].map((before) => outputAt(blocks, parts, before, v, budget));
+    if (!low || !high) return false;
+    if (v < edge) return low.has(true) && high.has(true);
+    if (v > edge) return !low.has(true) && !high.has(true);
+    return low.size === high.size && low.has(true) === high.has(true);
+  });
+}
+
+// The part a mission placed under `id`. If the player renamed it, any part of
+// that type may stand in for it.
+function partIds(project, id, type) {
+  const hardware = project.hardware || [];
+  const others = hardware.filter((h) => h.type === type).map((h) => h.id);
+  return hardware.some((h) => h.id === id) || others.length === 0 ? [id] : others;
+}
+
+// switchesAt for a mission's own sensor and output, each given as [id, type].
+// Objectives are checked at every move of a slider, so the last answer is kept
+// until the program or its parts change.
+let lastCheck = {};
+function missionSwitchesAt(project, sensor, output, edges) {
+  const key = JSON.stringify([sensor, output, edges, project.blocks, project.hardware]);
+  if (lastCheck.key !== key) {
+    const range = PART_TYPES[sensor[1]].sim;
+    const budget = { steps: MAX_STEPS };
+    const met = partIds(project, ...sensor).some((s) =>
+      partIds(project, ...output).some((o) => switchesAt(project.blocks, { sensor: s, output: o }, { ...edges, range }, budget)),
+    );
+    lastCheck = { key, met };
+  }
+  return lastCheck.met;
+}
 
 export const STARTERS = [
   {
@@ -195,8 +315,8 @@ export const STARTERS = [
       },
       {
         id: "threshold",
-        text: "Make it switch on sooner: change 30 to 50",
-        check: ({ blocks }) => blocks.some((b) => b.type === "if_compare" && b.params.b === "50"),
+        text: "Make it switch on sooner: change 30 to 50 in both “if level” blocks",
+        check: ({ project }) => missionSwitchesAt(project, ["light1", "light"], ["lamp1", "led"], { from: 30, edge: 50, step: 1 }),
       },
       kept,
     ],
@@ -227,8 +347,8 @@ export const STARTERS = [
       },
       {
         id: "range",
-        text: "Widen the alarm zone to 30 cm",
-        check: ({ blocks }) => blocks.some((b) => b.type === "if_compare" && b.params.a === "cm" && b.params.b === "30"),
+        text: "Widen the alarm zone to 30 cm: change 20 to 30 in both “if cm” blocks",
+        check: ({ project }) => missionSwitchesAt(project, ["sonar1", "distance"], ["beeper1", "buzzer"], { from: 20, edge: 30, step: 0.1 }),
       },
       kept,
     ],
