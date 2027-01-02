@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html as _html
 from typing import Any, Dict, List
 
 
@@ -50,18 +51,19 @@ class HTMLCSSGenerator:
 
     def _generate_page(self, title: str, components: List[Dict[str, Any]]) -> str:
         body = self._render_components(components, indent=3)
+        safe_title = _html.escape(title)
         return (
             "<!DOCTYPE html>\n"
             '<html lang="en">\n'
             "<head>\n"
             '  <meta charset="UTF-8">\n'
             '  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
-            f"  <title>{title}</title>\n"
+            f"  <title>{safe_title}</title>\n"
             '  <link rel="stylesheet" href="styles.css">\n'
             "</head>\n"
             "<body>\n"
             '  <div class="app">\n'
-            f'    <h1 class="app-title">{title}</h1>\n'
+            f'    <h1 class="app-title">{safe_title}</h1>\n'
             '    <main class="main-content">\n'
             f"{body}"
             "    </main>\n"
@@ -76,7 +78,8 @@ class HTMLCSSGenerator:
 
         for comp in components:
             ctype = comp.get("type", "Container")
-            label = comp.get("label", comp.get("text", ""))
+            raw_label = comp.get("label", comp.get("text", ""))
+            label = _html.escape(raw_label)
             children = comp.get("children", [])
 
             if ctype == "Button":
@@ -87,13 +90,13 @@ class HTMLCSSGenerator:
             elif ctype == "Text":
                 lines.append(f"{pad}<p>{label}</p>\n")
             elif ctype == "Input":
-                placeholder = comp.get("placeholder", label)
+                placeholder = _html.escape(comp.get("placeholder", raw_label), quote=True)
                 lines.append(f'{pad}<input type="text" class="input" placeholder="{placeholder}" />\n')
             elif ctype == "TextArea":
-                lines.append(f'{pad}<textarea class="textarea" placeholder="{label}"></textarea>\n')
+                lines.append(f'{pad}<textarea class="textarea" placeholder="{_html.escape(raw_label, quote=True)}"></textarea>\n')
             elif ctype == "Image":
-                src = comp.get("src", "")
-                lines.append(f'{pad}<img src="{src}" alt="{label}" class="image" />\n')
+                src = _html.escape(comp.get("src", ""), quote=True)
+                lines.append(f'{pad}<img src="{src}" alt="{_html.escape(raw_label, quote=True)}" class="image" />\n')
             elif ctype == "Card":
                 child_body = self._render_components(children, indent + 1) if children else f"{pad}  <p>{label}</p>\n"
                 lines.append(f'{pad}<div class="card">\n{child_body}{pad}</div>\n')
@@ -103,7 +106,7 @@ class HTMLCSSGenerator:
                 child_body = self._render_components(children, indent + 1)
                 lines.append(f'{pad}<div class="container {cls}">\n{child_body}{pad}</div>\n')
             elif ctype == "Link":
-                href = comp.get("href", "#")
+                href = _html.escape(comp.get("href", "#"), quote=True)
                 lines.append(f'{pad}<a href="{href}" class="link">{label}</a>\n')
             else:
                 lines.append(f"{pad}<p>{label}</p>\n")
