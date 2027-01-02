@@ -159,15 +159,16 @@ class Deployer:
         )
 
     def _vercel(self, config: DeployConfig) -> DeployResult:
-        vercel_json = json.dumps(
-            {
-                "framework": "vite" if config.framework == "react" else config.framework,
-                "buildCommand": config.build_command,
-                "outputDirectory": config.output_dir,
-                "rewrites": [{"source": "/(.*)", "destination": "/index.html"}],
-            },
-            indent=2,
-        )
+        settings: Dict[str, Any] = {
+            "framework": "vite" if config.framework == "react" else config.framework,
+            "buildCommand": config.build_command,
+            "outputDirectory": config.output_dir,
+            "rewrites": [{"source": "/(.*)", "destination": "/index.html"}],
+        }
+        if config.framework == "next":
+            # Next.js has its own router and output folder; there is no index.html to fall back to.
+            settings = {"framework": "nextjs", "buildCommand": config.build_command}
+        vercel_json = json.dumps(settings, indent=2)
 
         return DeployResult(
             target="vercel",
