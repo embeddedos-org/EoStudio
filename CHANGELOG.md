@@ -3,6 +3,14 @@
 ## [Unreleased]
 
 ### Fixed
+- **`EoStudio voice` says which editor command it recognised**: for an editor
+  command it printed only the command type, the intent and the confidence.
+  Several commands share an intent, so `voice "undo"` and `voice "redo"`
+  printed the same three lines, as did `zoom in`, `zoom out` and `reset zoom`,
+  and `voice "go to line 42"` did not print the line number. A `Value:` line
+  now follows with the text that was matched, in lower case (`Value: redo`,
+  `Value: 42`). Dictation, design commands and questions print what they did
+  before (`eostudio/cli/enhanced_commands.py`).
 - **Web Launchpad ESP32 C export builds and runs**: the exported project used
   EoS's root CMake build, which is not an ESP32 build, did not link the maths
   library, and its README gave an `ebuild` command that cannot build it. It now
