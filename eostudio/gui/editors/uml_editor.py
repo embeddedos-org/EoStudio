@@ -306,8 +306,15 @@ class UMLEditor(tk.Frame):
                 elif rt == "return_msg":
                     dash = (4, 4)
                     clr = "#6c7086"
-            c.create_line(x1, y1, x2, y2, fill=clr, width=2, arrow=tk.LAST, arrowshape=(10, 12, 5), dash=dash)
-            mx, my = (x1 + x2) // 2, (y1 + y2) // 2
+            if fi == ti:
+                # A line between two equal points shows nothing, so leave the element on the right and return.
+                x1 = x2 = fe["x"] + fe["w"]
+                path = [x1, y1 - 10, x1 + 40, y1 - 10, x1 + 40, y1 + 10, x1, y1 + 10]
+                mx, my = x1 + 40, y1 - 10
+            else:
+                path = [x1, y1, x2, y2]
+                mx, my = (x1 + x2) // 2, (y1 + y2) // 2
+            c.create_line(*path, fill=clr, width=2, arrow=tk.LAST, arrowshape=(10, 12, 5), dash=dash)
             if rt == "aggregation":
                 c.create_polygon(x1, y1 - 8, x1 + 8, y1, x1, y1 + 8, x1 - 8, y1, fill="", outline=clr)
             elif rt == "composition":
